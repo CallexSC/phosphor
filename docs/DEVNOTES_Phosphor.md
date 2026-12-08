@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-08  
-**Status:** Environment prepared; baseline compilation pending.
+**Status:** Unmodified baseline compiled successfully; polished Windows build script awaiting regression build.
 
 ## 1. Scope and upstream baseline
 
@@ -23,8 +23,8 @@ Custom firmware for the Waveshare ESP32-S3-Touch-LCD-3.49 V2 (Case A), with 16 M
 | Arduino CLI | 1.6.0 | Installed |
 | Arduino ESP32 core | 3.3.12 | Installed |
 | esptool | 5.7.0 | Installed; module invocation verified |
-| Native PowerShell build | — | Not yet implemented |
-| Baseline firmware build | v2.0.3 | Pending |
+| Native PowerShell build | 5.1 compatible | Baseline passed; diagnostics revision pending validation |
+| Baseline firmware build | v2.0.3-1-g4ae21a8 | Passed on Windows |
 
 Versions above are reported by the developer. Use `python -m esptool` rather than depending on the Python Scripts directory being in PATH. Pip script-location warnings are harmless for module invocations when installation succeeds; other warnings require inspection.
 
@@ -45,9 +45,23 @@ Pinned Library Manager dependencies:
 - WiFiManager 2.0.17
 - SensorLib 0.3.1
 
-Use the existing vendored ESP32-audioI2S and QRCode libraries in `libraries/`. Preserve the firmware version define derived from `PHOSPHOR_VERSION` or `git describe --tags --always`. Validate native argument quoting and check `$LASTEXITCODE` after every external command; PowerShell 5.1 does not automatically throw for native nonzero exit codes.
+Use the existing vendored ESP32-audioI2S and QRCode libraries in `libraries/`. Preserve the firmware version define derived from `PHOSPHOR_VERSION` or `git describe --tags --always`. The Windows port uses explicit Windows argument quoting and `System.Diagnostics.Process.ExitCode` to detect native-command failures; PowerShell 5.1 does not automatically throw for native nonzero exit codes.
 
-Expected outputs: `build/firmware.ino.bin`, `build/phosphor-full.bin`, `build/assets.bin`. Prefer the core-generated merged image; preserve upstream merge offsets if a fallback is required. The asset pack is separate from the merged application image and must also be flashed at `0x910000`. Add USB/OTA deployment only after compile-only behavior works. Never commit secrets, Wi-Fi credentials or generated build artifacts.
+Expected outputs: `build/firmware.ino.bin`, `build/phosphor-full.bin`, `build/assets.bin`. Prefer the core-generated merged image; preserve upstream merge offsets if a fallback is required. The asset pack is separate from the merged application image and must also be flashed at `0x910000`. USB/OTA paths exist in the script but remain untested until hardware arrives. Never commit secrets, Wi-Fi credentials or generated build artifacts.
+
+### Native Windows build workflow
+
+The original PowerShell port successfully compiled the untouched firmware on December 8, 2026. A second revision adds stage timestamps, elapsed durations, a compiler heartbeat after 15 seconds without output, live console output and a persistent latest compilation log (`build/compile.log`, overwritten per compilation). The active log is temporarily outside the build directory so Arduino CLI can clean its build path without deleting an open log. It is moved into `build/` after compilation, including on compiler failure. The log covers compiler stdout/stderr, not OTA credentials or deployment commands. Review verbose logs before sharing, since they may contain local paths or compiler definitions.
+
+```powershell
+.\build.ps1                                        # pinned dependency installation and compile
+.\build.ps1 -SkipLibraryInstall                    # normal incremental development build
+.\build.ps1 -SkipLibraryInstall -VerboseBuild      # detailed compiler output
+.\build.ps1 -SkipLibraryInstall -Jobs 8            # explicit worker limit (example)
+.\build.ps1 -SkipLibraryInstall -Clean             # forced clean build
+```
+
+`-Jobs 0` (default) delegates worker selection to Arduino CLI. The stable `build/` path and Arduino CLI's default cache are retained; actual incremental build speed and cache reuse still need measurement. No custom global cache configuration is introduced. Use `-Clean` only when intentionally testing a full rebuild or troubleshooting stale output. The diagnostics revision preserves the established compiler flags, dependencies, version format and partition checks. It has been statically reviewed but has not yet been executed on Windows. The successful baseline applies to the original script, not the diagnostics revision.
 
 ## 3. Architecture and integration plan
 
@@ -94,7 +108,17 @@ Verified from `firmware/partitions.csv`:
 | ffat | 0xF10000 | 896 KiB |
 | coredump | 0xFF0000 | 64 KiB |
 
-Asset packaging was independently executed successfully on the uploaded source: 76 items, 932,532 bytes (14.82% of 6 MiB). Application binary size and runtime memory are **not measured yet**. Free asset capacity is not executable capacity. Do not repartition unless measurements justify it.
+### Measured baseline — December 8, 2026
+
+Developer-reported successful native Windows build of unmodified firmware, version `v2.0.3-1-g4ae21a8`, Arduino CLI 1.6.0 and ESP32 core 3.3.12.
+
+| Resource | Used | Capacity | Remaining | Utilization |
+|---|---:|---:|---:|---:|
+| Application binary | 2,200,800 B | 4,718,592 B | 2,517,792 B | 46.64% |
+| Static RAM (compiler report) | 120,152 B | 327,680 B | 207,528 B | 36.67% |
+| Asset pack | 932,532 B | 6,291,456 B | 5,358,924 B | 14.82% |
+
+Arduino CLI reported 2,200,646 bytes of sketch program storage; the actual application binary was 2,200,800 bytes. Use actual binary size for the OTA slot check. Asset pack contains 76 items; the size matches the initial asset-only test. The merged image and separate assets were generated successfully. Build duration was not measured. USB/OTA deployment and runtime heap/PSRAM remain unverified. Compiler-reported remaining static RAM is not available runtime heap. Free asset capacity is not executable capacity. Do not repartition unless measurements justify it.
 
 Initial source audit identifies existing PSRAM-heavy display and audio buffers; reuse them. Record baseline and feature-build flash size, static RAM, runtime free/minimum heap, largest internal free block, DMA-capable heap and free PSRAM. Exercise scanning, playback and rendering concurrently. Check OTA slot limits and prevent upstream firmware updates from unintentionally replacing the fork's custom features. Verify OTA preserves configuration.
 
@@ -104,8 +128,10 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] Create personal fork (developer-reported).
 - [x] Install Arduino CLI, pinned ESP32 core and esptool.
 - [x] Verify asset packaging against uploaded baseline.
-- [ ] Create and test native `build.ps1` (compile-only first).
-- [ ] Compile untouched firmware and record actual binary/static RAM sizes.
+- [x] Create and test native `build.ps1` (compile-only baseline passed).
+- [x] Prepare diagnostics revision of `build.ps1`.
+- [ ] Regression-test diagnostics revision, log capture, timings and incremental cache behavior.
+- [x] Compile untouched firmware and record actual binary/static RAM sizes.
 - [ ] Implement non-blocking provisioning and offline startup.
 - [ ] Implement touchscreen Wi-Fi setup and recovery.
 - [ ] Verify V2 SDMMC pin mapping; mount microSD.
@@ -119,7 +145,7 @@ Suggested initial commit: `build: add native Windows PowerShell build support`.
 
 ## 6. Open issues and evidence status
 
-Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, application size, runtime memory, playback quality and final delivery feasibility remain open. No firmware implementation or successful firmware compilation is claimed as of this entry.
+Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, runtime memory, playback quality and final delivery feasibility remain open. Baseline compilation succeeded on the developer’s Windows machine; the diagnostics revision awaits a regression build. No custom firmware features have been implemented yet.
 
 Hardware references:
 
