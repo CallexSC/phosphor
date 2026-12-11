@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-11
-**Status:** A1 offline-startup refactor compiled successfully and pushed (developer-reported); physical validation pending. A2 diagnostics is next. Secure portal, multi-profile networking and touchscreen configuration approved.
+**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 secure on-demand captive portal is next and mandatory before shipping.
 
 ## 1. Scope and upstream baseline
 
@@ -23,7 +23,7 @@ Custom firmware for the Waveshare ESP32-S3-Touch-LCD-3.49 V2 (Case A), with 16 M
 | Arduino CLI | 1.6.0 | Installed |
 | Arduino ESP32 core | 3.3.12 | Installed |
 | esptool | 5.7.0 | Installed; module invocation verified |
-| Native PowerShell build | 5.1 compatible | Baseline, diagnostics regression and A1 builds passed |
+| Native PowerShell build | 5.1 compatible | Baseline, diagnostics regression, A1 and A2 builds passed |
 | Baseline firmware build | v2.0.3-1-g4ae21a8 | Passed on Windows |
 
 Versions above are reported by the developer. Use `python -m esptool` rather than depending on the Python Scripts directory being in PATH. Pip script-location warnings are harmless for module invocations when installation succeeds; other warnings require inspection.
@@ -134,7 +134,9 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] Compile untouched firmware and record actual binary/static RAM sizes.
 - [x] Implement non-blocking provisioning and offline startup (source change; compilation passed; physical validation pending).
 - [x] Compile A1, compare resource usage and push milestone (developer-reported).
-- [ ] A2: Implement bounded system and network diagnostics.
+- [x] A2: Implement bounded system and network diagnostics.
+- [x] Compile A2, compare resource usage and push milestone (developer-reported).
+- [ ] Physically validate A1/A2, including diagnostic backpressure, memory/stack usage and credential exclusion.
 - [ ] A3: Implement secure, explicitly activated captive portal with timeout.
 - [ ] A4: Centralize network operations and implement persistent multi-profile storage.
 - [ ] Investigate hardware-backed NVS encryption with the pinned SDK; validate before irreversible provisioning.
@@ -150,7 +152,7 @@ Suggested initial commit: `build: add native Windows PowerShell build support`.
 
 ## 6. Open issues and evidence status
 
-Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, runtime memory, playback quality and final delivery feasibility remain open. Baseline and diagnostics regression compilation succeeded on the developer’s Windows machine. The first custom firmware change (A1) compiled successfully on December 11 and was pushed to Git by the developer; physical validation remains outstanding. The new commit hash has not been supplied.
+Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, runtime memory, playback quality and final delivery feasibility remain open. Baseline and diagnostics regression compilation succeeded on the developer’s Windows machine. The first custom firmware change (A1) compiled successfully on December 11 and was pushed to Git by the developer; physical validation remains outstanding. A2 also compiled successfully on December 11 and was pushed by the developer. Its build identifies pre-commit HEAD `1daca11`; actual post-A2 HEAD and remote state are not independently verified.
 
 Hardware references:
 
@@ -230,7 +232,7 @@ Hardware-backed NVS encryption is the preferred direction, approved for investig
 - Standard NVS may serve as a temporary development backend with test credentials. If hardware-backed encryption cannot be validated before shipping, document the limitation and obtain an explicit release decision; do not silently claim encryption or downgrade protection.
 - Never log passwords, PSKs, portal passphrases, keys, credential payloads or private appointment data, at any level, including third-party library output, serial traces, HTTP diagnostics, crash reports where controllable, and build/deployment logs. Avoid unnecessary SSID/BSSID/IP disclosure; use profile indices and sanitized event codes by default. Review debug paths and do not dump credential-bearing buffers.
 
-## 9. A2 — Bounded system and network diagnostics (implementation requirements)
+## 9. A2 — Bounded system and network diagnostics (requirements; implementation and build in section 11)
 
 Implement a small reusable logging facility compatible with existing serial output and USB Improv framing. Proposed format: monotonic timestamp, severity (ERROR/WARN/INFO/DEBUG), subsystem and sanitized message. Compile-time verbosity control; retain useful warnings/errors in release builds. Ensure concurrent logging cannot interleave with binary protocol frames, block UI/audio tasks or allocate unbounded memory. Audit library debug output for secret disclosure.
 
@@ -257,7 +259,7 @@ Implement a small reusable logging facility compatible with existing serial outp
 | Disconnect reason codes, retry counts/backoff, RSSI | Connectivity and instability diagnosis |
 | Saved profile count, portal start/stop/timeout, IP acquisition event | Provisioning and recovery diagnosis without credentials |
 
-Capture snapshots after hardware, networking and audio initialization; before/during/after scanning, portal activity and connection attempts; after task cleanup; during internet radio and future local MP3 playback; and periodically during soak tests. Verify capability masks and stack high-water units against the actual pinned ESP-IDF/FreeRTOS APIs. Collect task metrics while handles remain valid; never query deleted tasks. Exact sampling intervals and final logging budget remain implementation decisions. No runtime measurements exist yet.
+Capture snapshots after hardware, networking and audio initialization; before/during/after scanning, portal activity and connection attempts; after task cleanup; during internet radio and future local MP3 playback; and periodically during soak tests. Verify capability masks and stack high-water units against the actual pinned ESP-IDF/FreeRTOS APIs. Collect task metrics while handles remain valid; never query deleted tasks. Implemented sampling intervals and queue limits are recorded in section 11. No runtime measurements exist yet.
 
 ### Physical validation additions
 
@@ -268,8 +270,8 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 | Milestone | Scope | Status |
 |---|---|---|
 | A1 | Offline startup | Compiled and pushed; hardware pending |
-| A2 | Bounded system/network diagnostics | Implemented; compilation and hardware validation pending |
-| A3 | Secure on-demand captive portal | Approved; shipping mandatory |
+| A2 | Bounded system/network diagnostics | Compiled and pushed; hardware pending |
+| A3 | Secure on-demand captive portal | Next; shipping mandatory |
 | A4 | Central network manager and persistent profiles | Approved |
 | A5 | Touchscreen Wi-Fi and saved network UI | Approved |
 | B1 | Verify SDMMC mapping and mount microSD | Planned |
@@ -280,11 +282,11 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 
 Encryption compatibility investigation can proceed alongside A2–A4; irreversible hardware provisioning remains a separate approval gate. Milestones are isolated commits, not mandatory separate flashing cycles. Continue source analysis, implementation, compilation and static review before delivery. Test prepared custom firmware first; keep upstream as diagnostic fallback. Preserve OTA layout, existing features and shared firmware for all three devices.
 
-Next handoff must include A1 compilation numbers and pushed status, the approved requirements in sections 8–9, all diagnostic measurements and validation checkpoints, log retention limits, encryption investigation and irreversible provisioning gate, outstanding A1 security limitations and revised roadmap. Inspect latest branch/HEAD and read this file before implementation; do not repeat the initial feasibility audit. Keep recipient-specific information out of public repository documentation.
+Next handoff must include A1 and A2 compilation numbers and pushed status, A3 as the immediate next task, the approved requirements in sections 8–9, all diagnostic measurements and validation checkpoints, log retention limits, encryption investigation and irreversible provisioning gate, outstanding A1 security limitations and revised roadmap. Inspect latest branch/HEAD and read this file before implementation; do not repeat the initial feasibility audit. Keep recipient-specific information out of public repository documentation.
 
 ## 11. A2 implementation record — 2026-12-11
 
-Source implementation prepared against the A1 patch and the developer-supplied updated development notes. The actual subsequent Git commit IDs are not known. A2 is source-reviewed and packaged; Windows compilation and physical validation are pending. A3 remains a mandatory shipping gate; A2 deliberately does not change provisioning policy.
+Source implementation prepared against the A1 patch and the developer-supplied updated development notes. A2 is source-reviewed, packaged, successfully compiled on Windows and pushed (developer-reported). Physical validation remains pending. Build version `v2.0.3-4-g1daca11` identifies the pre-commit baseline; the post-push A2 commit hash is not supplied. A3 remains a mandatory shipping gate; A2 deliberately does not change provisioning policy.
 
 - `firmware/src/core/Diagnostics.{h,cpp}` introduces numeric-only event records and fixed format strings; producers enqueue without USB writes. A low-priority drain task (3072-byte stack) sends at most ten ordinary records per second plus a periodic loss report. The 48-record pending buffer overwrites oldest entries, counts overwrites/suppression/sink drops, and has an enforced 8192-byte ceiling including buffer metadata. No flash or SD logging. This is a pending-output queue, not a persistent history. Repeated event types are limited to once per second; explicitly scheduled memory/stack samples are exempt. Default diagnostic level 4 (debug); set `PHOSPHOR_DIAG_LEVEL` to 0–3 to reduce output. The logger stack and RTOS overhead are additional to the buffer budget.
 - Boot/reset/revision, internal heap current/minimum/largest, PSRAM current/minimum, DMA current/largest, uptime timestamps, task stack high-water marks, and task allocation failures are instrumented. Periodic sampling is every 30 seconds; additional snapshots cover initialization, provisioning, cleanup, Improv scan/join and radio state transitions. Stack task IDs: 1 loop, 2 Wi-Fi setup, 3 audio init, 4 audio output, 5 radio, 6 logger. Phase IDs are defined in Diagnostics.h. Heap values are bytes; confirm stack units with pinned SDK on hardware.
@@ -292,4 +294,28 @@ Source implementation prepared against the A1 patch and the developer-supplied u
 - Serial sink is best effort. It checks connection and available TX capacity and uses one write per record, following the existing Improv framing convention; USB driver serialization/backpressure and long record delivery need hardware verification. No change to global USB TX timeout. Producers never wait for the sink, but the drain task can wait inside the USB driver. Validate concurrent Improv frames, unplugged/slow host, loss accounting and memory headroom. The fixed queue cannot consume unbounded device memory; host-side serial capture is separate. Build log cap review remains pending.
 - Audio task creation failure now reports an error and does not mark playback ready; ordinary audio behavior unchanged. No partition, dependency or build-script changes. A2 is not evidence that all inherited logs are secret-free or globally rate-limited.
 
-Validation: apply patch against current A1 checkout, run `git diff --check` and `./build.ps1 -SkipLibraryInstall` in PowerShell, compare against A1 (binary 2,203,632 B; static RAM 120,176 B; assets 932,532 B). Commit only after compile succeeds. On hardware, exercise diagnostics enabled/disabled, task allocation, overflow and serial backpressure, Improv, portal, network reconnect and audio playback. Record actual memory/stack measurements and verify no sensitive test values occur in diagnostic output. Keep A1 upstream-security limitations visible until A3/A4 resolve them.
+Validation: Windows compilation and resource comparison are complete (see below); push confirmed by developer. Local final `git diff --check` output was not supplied; patch applicability and whitespace checks passed during packaging. On hardware, exercise diagnostics enabled/disabled, task allocation, overflow and serial backpressure, Improv, portal, network reconnect and audio playback. Record actual memory/stack measurements and verify no sensitive test values occur in diagnostic output. Keep A1 upstream-security limitations visible until A3/A4 resolve them.
+
+
+### A2 compilation and milestone completion — 2026-12-11
+
+Developer-reported successful `./build.ps1 -SkipLibraryInstall` on Windows; build finished at 21:05:41. Build version `v2.0.3-4-g1daca11` describes the pre-commit Git baseline, not the subsequent A2 commit. Developer confirmed push. Intended commit: `feat(diagnostics): add bounded system and network logging`. Verify actual HEAD before the next implementation.
+
+| Resource | Original baseline | A1 | A2 | A2 delta vs A1 | Cumulative delta |
+|---|---:|---:|---:|---:|---:|
+| Compiler sketch size | 2,200,646 B | 2,203,486 B | 2,206,898 B | +3,412 B | +6,252 B |
+| Application binary | 2,200,800 B | 2,203,632 B | 2,207,040 B | +3,408 B | +6,240 B |
+| Application slot remaining | 2,517,792 B | 2,514,960 B | 2,511,552 B | −3,408 B | −6,240 B |
+| Application slot utilization | 46.64% | 46.70% | 46.77% | +0.07 pp | +0.13 pp |
+| Static RAM | 120,152 B | 120,176 B | 122,672 B | +2,496 B | +2,520 B |
+| Compiler-reported RAM remaining | 207,528 B | 207,504 B | 205,008 B | −2,496 B | −2,520 B |
+| Asset pack (76 items) | 932,532 B | 932,532 B | 932,532 B | 0 B | 0 B |
+| Asset partition utilization | 14.82% | 14.82% | 14.82% | unchanged | unchanged |
+| Compilation time | 31.26 s | 625.21 s | 589.27 s | −35.94 s | — |
+| Total build time | 33.44 s | 628.47 s | 591.47 s | −37.00 s | — |
+
+Merged firmware and separate assets generated successfully. Remaining application capacity is approximately 2.40 MiB per OTA slot. Static RAM utilization is 37.44%. The measured static RAM increase is consistent with added diagnostic state but is not a measurement of the queue alone. The 3072-byte logger stack, RTOS overhead and other dynamic allocations are additional runtime costs. Neither the compiler-reported remaining RAM nor the 8 KiB queue ceiling establishes actual runtime heap consumption. No runtime measurements yet. Build times are observations, not proof of cache behavior.
+
+### Next task — A3 secure captive portal
+
+Start from the latest pushed checkout and read this document. Implement the approved on-demand, password-protected portal lifecycle in section 8, including inactivity and absolute timeouts, explicit cancellation and complete AP/DNS/HTTP cleanup. Ensure fresh boot and unavailable saved networks never automatically broadcast an AP. Preserve offline operation, USB Improv and existing network-dependent services. Integrate sanitized lifecycle diagnostics through A2; never log portal passphrases or credential payloads. Review inherited logging paths and avoid introducing a second competing Wi-Fi driver owner. Keep broader multi-profile management and touchscreen keyboard work isolated unless a shared prerequisite is necessary. A1's open automatic portal remains a shipping blocker until resolved. A2 is compile-validated, not hardware-validated; retain all physical test requirements in sections 7, 9 and 11. No irreversible eFuse provisioning without separate explicit approval.
