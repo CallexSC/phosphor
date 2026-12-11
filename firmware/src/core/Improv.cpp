@@ -6,6 +6,7 @@
 // Commands handled: 1 send Wi-Fi settings, 2 current state, 3 device info, 4 scan networks.
 
 #include "Improv.h"
+#include "Diagnostics.h"
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include "net.h"
@@ -132,6 +133,8 @@ void startConnect(const String &ssid, const String &pass)
   want_ssid = ssid;
   job = Job::Connect;
   job_ms = millis();
+  Diag_Event(DiagEvent::JoinStart);
+  Diag_Memory(DiagPhase::JoinStart);
   sendError(ERR_NONE);
   sendState(STATE_PROVISIONING);
   if (Net_Connected()) {
@@ -143,12 +146,14 @@ void startConnect(const String &ssid, const String &pass)
 void finishConnect(bool ok)
 {
   job = Job::None;
+  if (ok) Diag_Event(DiagEvent::JoinEnd, ok, millis()-job_ms);
+  else Diag_Event(DiagEvent::JoinFail, millis()-job_ms);
+  Diag_Memory(DiagPhase::JoinEnd);
   if (ok) {
     String url = settingsUrl();
     const char *strings[] = { url.c_str() };
     sendState(STATE_PROVISIONED);
     sendResult(CMD_WIFI, strings, 1);
-    Serial.printf("improv: joined %s, %s\n", want_ssid.c_str(), Net_Ip().c_str());
     return;
   }
   // Put the previous network back (or forget the bad one) so a typo does not cost the working setup.
@@ -159,7 +164,6 @@ void finishConnect(bool ok)
   }
   sendState(STATE_AUTHORIZED);
   sendError(ERR_UNABLE_TO_CONNECT);
-  Serial.printf("improv: could not join %s\n", want_ssid.c_str());
 }
 
 void pollConnect()
@@ -175,12 +179,17 @@ void pollConnect()
 
 void startScan()
 {
+  const uint32_t started = millis();
+  Diag_Event(DiagEvent::ScanStart);
+  Diag_Memory(DiagPhase::ScanStart);
   if (WiFi.scanNetworks(true, false) == WIFI_SCAN_FAILED) {
+    Diag_Event(DiagEvent::ScanEnd, -1, millis()-started);
+    Diag_Memory(DiagPhase::ScanEnd);
     sendResult(CMD_SCAN, nullptr, 0);
     return;
   }
   job = Job::Scan;
-  job_ms = millis();
+  job_ms = started;
 }
 
 // One result per network (ssid, rssi, "YES" if it needs a password), then an empty one. The installer waits for the
@@ -205,6 +214,8 @@ void finishScan(int found)
     sent++;
   }
   WiFi.scanDelete();
+  Diag_Event(DiagEvent::ScanEnd, found, millis()-job_ms);
+  Diag_Memory(DiagPhase::ScanEnd);
   sendResult(CMD_SCAN, nullptr, 0);
 }
 
@@ -215,11 +226,13 @@ void pollScan()
     if (millis() - job_ms > SCAN_TIMEOUT_MS) {
       WiFi.scanDelete();
       job = Job::None;
+      Diag_Event(DiagEvent::ScanEnd, -2, millis()-job_ms);
+      Diag_Memory(DiagPhase::ScanEnd);
       sendResult(CMD_SCAN, nullptr, 0);
     }
     return;
   }
-  finishScan(found < 0 ? 0 : found);
+  finishScan(found);
 }
 
 // ---- receiving --------------------------------------------------------------------------------------------------

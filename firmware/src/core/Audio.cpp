@@ -1,4 +1,5 @@
 #include "Audio.h"
+#include "Diagnostics.h"
 #include <Preferences.h>
 #include <freertos/ringbuf.h>
 #include "Board.h"
@@ -18,7 +19,9 @@ static int volume = 70;
 static void playbackTask(void *)
 {
   static int16_t stereo[CHUNK_SAMPLES * 2];
+  uint32_t last_diag = 0;
   for (;;) {
+    if (millis()-last_diag >= 30000) { last_diag=millis(); Diag_Stack(DiagTask::AudioOut); }
     size_t bytes = 0;
     int16_t *mono = (int16_t *)xRingbufferReceiveUpTo(queue, &bytes, pdMS_TO_TICKS(5), CHUNK_SAMPLES * 2);
     if (flush_requested) {
@@ -54,11 +57,11 @@ bool Audio_Begin()
   if (!board().hasSpeaker()) {
     return false;
   }
-  Serial.println("audio: opening codecs");
+  Diag_Event(DiagEvent::AudioCodecStart);
   if (!board().audioStart(AUDIO_RATE)) {
     return false;
   }
-  Serial.println("audio: codecs open");
+  Diag_Event(DiagEvent::AudioCodecReady);
   Preferences prefs;
   prefs.begin("rlcd", true);
   volume = prefs.getInt("volume", volume);
@@ -68,7 +71,12 @@ bool Audio_Begin()
   if (!queue) {
     return false;
   }
-  xTaskCreatePinnedToCore(playbackTask, "audio_out", 4096, nullptr, 5, nullptr, 0);
+  if (xTaskCreatePinnedToCore(playbackTask, "audio_out", 4096, nullptr, 5, nullptr, 0) != pdPASS) {
+    Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::AudioOut);
+    vRingbufferDelete(queue);
+    queue = nullptr;
+    return false;
+  }
   ready = true;
   return true;
 }

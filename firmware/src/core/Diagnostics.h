@@ -1,0 +1,48 @@
+#pragma once
+#include <stdint.h>
+
+// Numeric-only events: never pass credentials, SSIDs, URLs or arbitrary text.
+// Task context only, not ISR. Level: 0 off, 1 error, 2 warn, 3 info, 4 debug.
+#ifndef PHOSPHOR_DIAG_LEVEL
+#define PHOSPHOR_DIAG_LEVEL 4
+#endif
+#define DIAG_EVENTS(X) \
+ X(Boot,3,"SYS","boot reset_reason=%ld v2=%ld") \
+ X(AudioInit,3,"AUD","audio init ready=%ld") \
+ X(TaskFailed,1,"SYS","task allocation failed id=%ld") \
+ X(ProvisionStart,3,"NET","provisioning started") \
+ X(ProvisionEnd,3,"NET","provisioning ended elapsed_ms=%ld connected=%ld") \
+ X(PortalStart,3,"NET","portal started") \
+ X(PortalEnd,3,"NET","portal stopped elapsed_ms=%ld") \
+ X(LinkUp,3,"NET","station associated") \
+ X(GotIp,3,"NET","IP acquired") \
+ X(LostIp,2,"NET","IP lost") \
+ X(LinkDown,2,"NET","link down reason=%ld") \
+ X(JoinFail,2,"NET","Improv join failed elapsed_ms=%ld") \
+ X(Retry,3,"NET","saved network retry=%ld interval_ms=%ld") \
+ X(Rssi,4,"NET","rssi_dbm=%ld") \
+ X(Services,3,"NET","network services started") \
+ X(TimeSync,3,"NET","RTC synchronized") \
+ X(Timezone,3,"NET","timezone updated") \
+ X(JoinStart,3,"NET","Improv join started") \
+ X(JoinEnd,3,"NET","Improv join result=%ld elapsed_ms=%ld") \
+ X(ScanStart,3,"NET","Improv scan started") \
+ X(ScanEnd,3,"NET","Improv scan result=%ld elapsed_ms=%ld") \
+ X(Stack,4,"MEM","task=%ld stack_min_free_bytes=%ld") \
+ X(RadioState,4,"AUD","radio state=%ld") \
+ X(AudioCodecStart,3,"AUD","opening audio codec") \
+ X(AudioCodecReady,3,"AUD","audio codec ready") \
+ X(RadioReady,3,"AUD","radio ready") \
+ X(RadioCodecFail,1,"AUD","radio codec unavailable") \
+ X(RadioI2sFail,1,"AUD","radio I2S setup failed") \
+ X(Memory,4,"MEM","")
+#define DIAG_ENUM(n,l,s,f) n,
+enum class DiagEvent : uint8_t { DIAG_EVENTS(DIAG_ENUM) Count };
+#undef DIAG_ENUM
+// IDs are stable for serial decoding; no task handles cross task lifetimes.
+enum class DiagTask : int32_t { Loop=1, WifiSetup, AudioInit, AudioOut, Radio, Logger };
+enum class DiagPhase : int32_t { Hardware=1, NetworkStarted, AudioReady, ProvisionStart, PortalStart, ProvisionEnd, NetworkCleanup, ScanStart, ScanEnd, JoinStart, JoinEnd, RadioChange, Periodic };
+void Diag_Begin();
+void Diag_Event(DiagEvent event, int32_t a=0, int32_t b=0);
+void Diag_Memory(DiagPhase phase);
+void Diag_Stack(DiagTask task);

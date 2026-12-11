@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "Radio.h"
+#include "../../../core/Diagnostics.h"
 #include <Audio.h>
 #include <math.h>
 
@@ -401,8 +402,16 @@ static void radioTask(void *)
   uint32_t last_ok_ms = 0;
   int retries = 0;
   bool amp_on = false;
+  uint32_t last_diag = 0;
+  RadioState last_state = rstate;
   static int16_t beep_buf[480 * 2];
   for (;;) {
+    if (millis()-last_diag >= 30000) { last_diag=millis(); Diag_Stack(DiagTask::Radio); }
+    if (rstate != last_state) {
+      last_state=rstate;
+      Diag_Event(DiagEvent::RadioState, (int32_t)last_state);
+      Diag_Memory(DiagPhase::RadioChange);
+    }
     if (cmd_pending) {
       cmd_pending = false;
       if (want_on) {
@@ -464,7 +473,7 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
   title_mx = xSemaphoreCreateMutex();
   spectrumInit();
   if (!codecBegin()) {
-    Serial.println("radio: ES8311 not answering");
+    Diag_Event(DiagEvent::RadioCodecFail);
   }
   Audio::audio_info_callback = [](Audio::msg_t m) {
     if (m.e == Audio::evt_streamtitle && m.msg) {
@@ -478,15 +487,18 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
   // both tasks share one static TCB and stack, so a delete that was still pending when the new task was created corrupted
   // the scheduler lists (IDLE0 stack canary / uxListRemove panic at boot, depending on layout and timing).
   if (!audio->setPinout(I2S_BCLK_PIN, I2S_LRC_PIN, I2S_DOUT_PIN, I2S_MCLK_PIN)) {
-    Serial.println("radio: I2S pinout failed");
+    Diag_Event(DiagEvent::RadioI2sFail);
   }
   audio->forceMono(true);  // one speaker
   audio->setConnectionTimeout(3000, 6000);
   audio->setVolumeSteps(100);
   audio->setVolume(volume_pct);
-  xTaskCreatePinnedToCore(radioTask, "radio", 8192, nullptr, 3, nullptr, 0);
+  if (xTaskCreatePinnedToCore(radioTask, "radio", 8192, nullptr, 3, nullptr, 0) != pdPASS) {
+    Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::Radio);
+    return;
+  }
   ready = true;
-  Serial.println("radio: ready");
+  Diag_Event(DiagEvent::RadioReady);
 }
 
 bool Radio_Ready() { return ready; }

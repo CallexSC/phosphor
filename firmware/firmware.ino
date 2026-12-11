@@ -9,7 +9,9 @@
 #include "src/core/net.h"
 #include "src/core/Audio.h"
 #include "src/core/Watchdog.h"
+#include "src/core/Diagnostics.h"
 #include <Preferences.h>
+#include <esp_system.h>
 #ifndef BOARD_TOUCH349
 #error "Phosphor only supports the Waveshare ESP32-S3-Touch-LCD-3.49: build with -DBOARD_TOUCH349 (see build.sh)"
 #endif
@@ -183,9 +185,10 @@ static void handleKey()
 
 static void audioInitTask(void *)
 {
-  Serial.println("audio: starting");
   bool ok = Audio_Begin();
-  Serial.printf("audio: %s\n", ok ? "ready" : "unavailable");
+  Diag_Event(DiagEvent::AudioInit, ok);
+  Diag_Memory(DiagPhase::AudioReady);
+  Diag_Stack(DiagTask::AudioInit);
   vTaskDelete(nullptr);
 }
 
@@ -194,7 +197,10 @@ void setup()
   Serial.begin(115200);
   delay(300);
 
+  Diag_Begin();
   board().begin();
+  Diag_Event(DiagEvent::Boot, esp_reset_reason(), board().boardRevision()[0] == 'v' && board().boardRevision()[1] == '2');
+  Diag_Memory(DiagPhase::Hardware);
   Preferences prefs;
   prefs.begin("rlcd", true);
   applyTheme(prefs.getBool("inverted", false));
@@ -205,8 +211,8 @@ void setup()
   board().showNotice("Phosphor", "Starting...");
   Net_Begin(false);
   // Audio starts in its own task: if a codec ever hangs, the screen, HTTP API and OTA keep working.
-  xTaskCreatePinnedToCore(audioInitTask, "audio_init", 6144, nullptr, 3, nullptr, 0);
-  Serial.printf("firmware %s on %s, name %s, last reset: %s\n", FW_VERSION, board().model(), state.name.c_str(), Watchdog_ResetReason());
+  if (xTaskCreatePinnedToCore(audioInitTask, "audio_init", 6144, nullptr, 3, nullptr, 0) != pdPASS)
+    Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::AudioInit);
   Watchdog_Begin();  // provisioning runs separately; the UI loop is now ready
 }
 
@@ -214,6 +220,12 @@ void loop()
 {
   Watchdog_Feed();
   Net_Loop();
+  static uint32_t last_diag = 0;
+  if (millis() - last_diag >= 30000) {
+    last_diag = millis();
+    Diag_Memory(DiagPhase::Periodic);
+    Diag_Stack(DiagTask::Loop);
+  }
   handleKey();
 
   if (state.mode_until_ms && (int32_t)(millis() - state.mode_until_ms) > 0) {

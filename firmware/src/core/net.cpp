@@ -26,6 +26,7 @@
 #include <Preferences.h>
 #include <esp_mac.h>
 #include "net.h"
+#include "Diagnostics.h"
 #include "Board.h"
 #include "Assets.h"
 #include "Audio.h"
@@ -52,6 +53,19 @@ static Preferences prefs;
 static bool services_started = false;
 static uint32_t time_synced_ms = 0;
 static uint32_t last_retry_ms = 0;
+static uint32_t retry_count = 0;
+static uint32_t portal_started_ms = 0; // setup task only
+
+// Arduino event callback runs in task context; numeric data only.
+static void diagnosticWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
+  switch (event) {
+    case ARDUINO_EVENT_WIFI_STA_CONNECTED: Diag_Event(DiagEvent::LinkUp); break;
+    case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: Diag_Event(DiagEvent::LinkDown, info.wifi_sta_disconnected.reason); break;
+    case ARDUINO_EVENT_WIFI_STA_GOT_IP: Diag_Event(DiagEvent::GotIp); break;
+    case ARDUINO_EVENT_WIFI_STA_LOST_IP: Diag_Event(DiagEvent::LostIp); break;
+    default: break;
+  }
+}
 
 // WiFiManager still waits synchronously inside autoConnect() and portal saves.
 // A temporary setup task owns both WiFiManager and Improv until provisioning
@@ -452,7 +466,7 @@ static void startServices()
   setupRoutes();
   server.begin();
   services_started = true;
-  Serial.printf("Online: http://%s.local  (%s)\n", state.name.c_str(), Net_Ip().c_str());
+  Diag_Event(DiagEvent::Services);
 }
 
 // Copies NTP time into the RTC so the clock stays right offline.
@@ -467,7 +481,7 @@ static void syncTime()
   }
   board().setTime({ t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec });
   time_synced_ms = millis() | 1;
-  Serial.printf("RTC synced from NTP: %02d:%02d:%02d\n", t.tm_hour, t.tm_min, t.tm_sec);
+  Diag_Event(DiagEvent::TimeSync);
 }
 
 static void resetWifiAndRestart()
@@ -505,14 +519,23 @@ static String runProvisioning(bool force_portal)
     wm.setConfigPortalBlocking(false);
     wm.setAPCallback([](WiFiManager *) {
       // Do not touch the display or DeviceState from this task.
+      portal_started_ms = millis();
       setup_portal_active.store(true);
+      Diag_Event(DiagEvent::PortalStart);
+      Diag_Memory(DiagPhase::PortalStart);
     });
     wm.setSaveConfigCallback([&]() {
       configured_name = sanitizeName(name_param.getValue());
     });
 
     wm.autoConnect(apName().c_str());
+    uint32_t last_diag = millis();
     while (wm.getConfigPortalActive() && !reset_requested.load()) {
+      if (millis() - last_diag >= 30000) {
+        last_diag = millis();
+        Diag_Stack(DiagTask::WifiSetup);
+        Diag_Memory(DiagPhase::Periodic);
+      }
       Improv_Poll();
       // Do not process portal requests while an Improv scan or join is active.
       if (!Improv_Busy()) {
@@ -529,14 +552,21 @@ static String runProvisioning(bool force_portal)
       ESP.restart();
     }
   }  // release portal resources and restore WiFiManager's persistence policy
-  setup_portal_active.store(false);
+  if (setup_portal_active.exchange(false))
+    Diag_Event(DiagEvent::PortalEnd, millis() - portal_started_ms);
   WiFi.setAutoReconnect(true);
   return configured_name;
 }
 
 static void provisioningTask(void *arg)
 {
+  const uint32_t started = millis();
+  Diag_Event(DiagEvent::ProvisionStart);
+  Diag_Memory(DiagPhase::ProvisionStart);
   saved_setup_name = runProvisioning(*static_cast<const bool *>(arg));
+  Diag_Event(DiagEvent::ProvisionEnd, millis()-started, Net_Connected());
+  Diag_Stack(DiagTask::WifiSetup);
+  Diag_Memory(DiagPhase::ProvisionEnd);
   // Publish the result only after the manager is gone; Net_Loop can now take
   // over Improv, and the normal HTTP server can safely bind to port 80.
   setup_running.store(false);
@@ -554,13 +584,14 @@ void Net_Begin(bool force_portal)
   setenv("TZ", tz.c_str(), 1);
   tzset();
 
+  WiFi.onEvent(diagnosticWifiEvent);
   startup_force_portal = force_portal;
   setup_running.store(true);
   if (xTaskCreatePinnedToCore(provisioningTask, "wifi_setup", 8192,
                               &startup_force_portal, 1, nullptr, 0) != pdPASS) {
     // Keep the device usable even if the setup task cannot be allocated.
     // USB Improv and saved-network retries remain available in Net_Loop.
-    Serial.println("wifi: setup task allocation failed; USB setup available");
+    Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::WifiSetup);
     configureStation();
     if (force_portal) {
       WiFiManager wm;
@@ -571,6 +602,7 @@ void Net_Begin(bool force_portal)
     WiFi.begin();
     setup_running.store(false);
   }
+  Diag_Memory(DiagPhase::NetworkStarted);
   state.dirty = true;
 }
 
@@ -580,6 +612,13 @@ void Net_Loop()
   static bool was_portal_active = false;
   const bool running = setup_running.load();
   const bool portal = setup_portal_active.load();
+  static bool cleanup_pending = false;
+  static uint32_t cleanup_since = 0;
+  if (was_setup_running && !running) { cleanup_pending = true; cleanup_since = millis(); }
+  if (cleanup_pending && millis()-cleanup_since >= 1000) {
+    cleanup_pending = false;
+    Diag_Memory(DiagPhase::NetworkCleanup);
+  }
   if (portal != was_portal_active || running != was_setup_running) {
     state.dirty = true;
     // A dismissible hint replaces the old full-screen provisioning lock.
@@ -613,12 +652,15 @@ void Net_Loop()
 
   Improv_Poll();
   if (WiFi.status() == WL_CONNECTED) {
+    static uint32_t last_rssi = 0;
+    if (millis()-last_rssi >= 30000) { last_rssi=millis(); Diag_Event(DiagEvent::Rssi, WiFi.RSSI()); }
     if (!services_started && !Improv_Busy()) {
       startServices();
     }
     if (services_started) syncTime();
   } else if (!Improv_Busy() && millis() - last_retry_ms > WIFI_RETRY_MS) {
     last_retry_ms = millis();
+    Diag_Event(DiagEvent::Retry, ++retry_count, WIFI_RETRY_MS);
     WiFi.begin();  // retries the saved network
   }
   if (services_started && Net_Connected()) {
@@ -665,5 +707,5 @@ void Net_SetTimezone(const char *posix_tz)
   setenv("TZ", posix_tz, 1);
   tzset();
   time_synced_ms = 0;  // copy the local time into the RTC again
-  Serial.printf("time zone: %s\n", posix_tz);
+  Diag_Event(DiagEvent::Timezone);
 }
