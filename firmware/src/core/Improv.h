@@ -7,5 +7,5 @@
 // Reads incoming bytes and moves a running Wi-Fi join or network scan forward. Cheap when idle: call it every loop.
 void Improv_Poll();
 
-// True while the board is joining a network the installer asked for; the normal reconnect timer should stay out of it.
+// True during a USB-requested join or scan; other Wi-Fi operations must wait.
 bool Improv_Busy();

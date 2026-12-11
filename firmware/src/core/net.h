@@ -2,10 +2,13 @@
 
 #include <Arduino.h>
 
-// Connects to saved Wi-Fi or opens the setup portal, then starts mDNS, NTP and the HTTP API.
+// Starts background provisioning; never waits for a Wi-Fi connection.
 void Net_Begin(bool force_portal);
 void Net_Loop();
 bool Net_Connected();
+// Captive portal status and SSID for the local Wi-Fi settings page.
+bool Net_SetupActive();
+String Net_SetupApName();
 String Net_Ip();
 int Net_Rssi();
 // Forgets Wi-Fi credentials and restarts into the setup portal.

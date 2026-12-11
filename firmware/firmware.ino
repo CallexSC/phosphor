@@ -202,12 +202,12 @@ void setup()
   syncClockFromBuild();
   readSensors();
 
-  board().showNotice("Phosphor", "Connecting to Wi-Fi...");
+  board().showNotice("Phosphor", "Starting...");
   Net_Begin(false);
   // Audio starts in its own task: if a codec ever hangs, the screen, HTTP API and OTA keep working.
   xTaskCreatePinnedToCore(audioInitTask, "audio_init", 6144, nullptr, 3, nullptr, 0);
   Serial.printf("firmware %s on %s, name %s, last reset: %s\n", FW_VERSION, board().model(), state.name.c_str(), Watchdog_ResetReason());
-  Watchdog_Begin();  // after Wi-Fi setup, which may wait for someone at the portal
+  Watchdog_Begin();  // provisioning runs separately; the UI loop is now ready
 }
 
 void loop()

@@ -352,5 +352,5 @@ void Improv_Poll()
 
 bool Improv_Busy()
 {
-  return job == Job::Connect;
+  return job != Job::None;
 }

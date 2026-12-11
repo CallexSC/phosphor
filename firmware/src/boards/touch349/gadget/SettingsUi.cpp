@@ -491,16 +491,29 @@ void SettingsUi_Draw()
     snprintf(corner, sizeof(corner), "%d/%d", help_page + 1, HELP_COUNT);
     drawLines(L(h.title_en, h.title_tr), settings::tr() ? h.tr : h.en, 4, false, corner);
   } else if (sel == WIFI) {
-    String l[4];
-    bool up = WiFi.status() == WL_CONNECTED;
-    l[0] = up ? WiFi.SSID() : String(L("NOT CONNECTED", "BAĞLI DEĞİL"));
-    if (up && l[0].length() > 17) l[0] = l[0].substring(0, 17);  // the QR code takes the right side
-    l[1] = up ? WiFi.localIP().toString() : String();
-    l[2] = up ? String(L("SIGNAL ", "SİNYAL ")) + WiFi.RSSI() + " DBM" : String();
-    l[3] = L("HOLD: NEW WI-FI", "TUT: YENİ WI-FI");
-    const char *p[4] = { l[0].c_str(), l[1].c_str(), l[2].c_str(), l[3].c_str() };
-    drawLines(up ? L("SCAN FOR SETTINGS", "AYARLAR İÇİN OKUT") : L("NETWORK", "AĞ"), p, 4, true);
-    if (up) drawQr("http://" + l[1] + "/settings");  // the IP: Android often cannot resolve .local
+    if (Net_SetupActive()) {
+      String ap = Net_SetupApName();
+      // Fit the SSID and the QR code on the same panel, using the full SSID
+      // at a smaller pitch if needed (the QR occupies the rightmost 172 px).
+      text(L("SCAN TO JOIN", "BAĞLANMAK İÇİN"), PX0, 14, 2, HOT_INK);
+      int pitch = textWidth(ap.c_str(), 2) <= PX1 - 172 - PX0 - 4 ? 2 : 1;
+      text(ap.c_str(), PX0, 46, pitch, LIT_INK);
+      text("192.168.4.1", PX0, 74, 2, DIM_INK);
+      text(L("SET UP ON PHONE", "TELEFONLA KUR"), PX0, 102, 2, DIM_INK);
+      text(L("HOLD: RESET", "TUT: SIFIRLA"), PX0, 130, 2, DIM_INK);
+      drawQr("WIFI:T:nopass;S:" + ap + ";;");
+    } else {
+      String l[4];
+      bool up = WiFi.status() == WL_CONNECTED;
+      l[0] = up ? WiFi.SSID() : String(L("NOT CONNECTED", "BAĞLI DEĞİL"));
+      if (up && l[0].length() > 17) l[0] = l[0].substring(0, 17);  // the QR code takes the right side
+      l[1] = up ? WiFi.localIP().toString() : String();
+      l[2] = up ? String(L("SIGNAL ", "SİNYAL ")) + WiFi.RSSI() + " DBM" : String();
+      l[3] = L("HOLD: NEW WI-FI", "TUT: YENİ WI-FI");
+      const char *p[4] = { l[0].c_str(), l[1].c_str(), l[2].c_str(), l[3].c_str() };
+      drawLines(up ? L("SCAN FOR SETTINGS", "AYARLAR İÇİN OKUT") : L("NETWORK", "AĞ"), p, 4, true);
+      if (up) drawQr("http://" + l[1] + "/settings");  // the IP: Android often cannot resolve .local
+    }
   } else if (sel == ABOUT) {
     String host = state.name + ".local/settings";
     String news = String(L("NEW: ", "YENİ: ")) + UpdateCheck_Newer();

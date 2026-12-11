@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-08  
-**Status:** Unmodified baseline compiled successfully; polished Windows build script awaiting regression build.
+**Last updated:** 2026-12-11
+**Status:** Baseline and Windows regression build passed; initial offline-startup refactor implemented, pending custom firmware compilation and hardware validation.
 
 ## 1. Scope and upstream baseline
 
@@ -61,7 +61,7 @@ The original PowerShell port successfully compiled the untouched firmware on Dec
 .\build.ps1 -SkipLibraryInstall -Clean             # forced clean build
 ```
 
-`-Jobs 0` (default) delegates worker selection to Arduino CLI. The stable `build/` path and Arduino CLI's default cache are retained; actual incremental build speed and cache reuse still need measurement. No custom global cache configuration is introduced. Use `-Clean` only when intentionally testing a full rebuild or troubleshooting stale output. The diagnostics revision preserves the established compiler flags, dependencies, version format and partition checks. It has been statically reviewed but has not yet been executed on Windows. The successful baseline applies to the original script, not the diagnostics revision.
+`-Jobs 0` (default) delegates worker selection to Arduino CLI. The stable `build/` path and Arduino CLI's default cache are retained; actual incremental build speed and cache reuse still need measurement. No custom global cache configuration is introduced. Use `-Clean` only when intentionally testing a full rebuild or troubleshooting stale output. The diagnostics revision preserves the established compiler flags, dependencies, version format and partition checks. The uploaded build log and handoff confirm a successful regression build on Windows.
 
 ## 3. Architecture and integration plan
 
@@ -70,7 +70,7 @@ Existing application registration, lifecycle, rendering, gestures and theme supp
 ### A — On-device Wi-Fi configuration (essential)
 
 - Existing `firmware/src/core/net.cpp` implements WiFiManager provisioning, saved credentials and reconnection. `Net_Begin()` (line 463 in baseline) calls `autoConnect()` and then waits in a portal loop at lines 494–495 onward. This is the principal startup obstacle.
-- Refactor provisioning into the main-loop lifecycle, preserving captive portal and USB Improv fallback (`core/Improv.cpp`). Review all dependent service initialization in `firmware/firmware.ino` before moving startup steps.
+- Offline startup implementation (2026-12-11): WiFiManager provisioning runs in a temporary FreeRTOS task while the normal UI loop starts immediately. See the implementation record below.
 - Allow offline startup and recovery when the configured network is unavailable.
 - Add asynchronous scanning, SSID selection, compact touchscreen password entry (case, digits, symbols, visibility toggle), connection status, persistent credentials and network changes. Hidden SSID entry if practical.
 - Do not expose credentials in logs or status endpoints. Preserve existing working credentials where possible after failed connection attempts.
@@ -130,14 +130,14 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] Verify asset packaging against uploaded baseline.
 - [x] Create and test native `build.ps1` (compile-only baseline passed).
 - [x] Prepare diagnostics revision of `build.ps1`.
-- [ ] Regression-test diagnostics revision, log capture, timings and incremental cache behavior.
+- [x] Regression-test diagnostics revision, log capture, timings and incremental cache behavior.
 - [x] Compile untouched firmware and record actual binary/static RAM sizes.
-- [ ] Implement non-blocking provisioning and offline startup.
+- [x] Implement non-blocking provisioning and offline startup (source change; compilation and hardware validation pending).
 - [ ] Implement touchscreen Wi-Fi setup and recovery.
 - [ ] Verify V2 SDMMC pin mapping; mount microSD.
 - [ ] Extend existing audio engine for local playback and add player UI.
 - [ ] Implement appointment storage, browser editor and display if schedule permits.
-- [ ] On hardware arrival: verify revision detection, display, touch, RTC, charging, Wi-Fi, SD and audio with upstream firmware first.
+- [ ] On hardware arrival: validate revision detection, display, touch, RTC, charging, Wi-Fi, SD and audio on the prepared custom firmware. Keep the upstream build available as a diagnostic fallback.
 - [ ] Test fresh boot, incorrect passwords, unavailable networks, card removal, EOF, long playback, memory pressure, reboots and OTA on custom firmware.
 - [ ] Freeze and ship stable Wi-Fi/music build first; prepare remaining devices with the same tested build.
 
@@ -145,7 +145,7 @@ Suggested initial commit: `build: add native Windows PowerShell build support`.
 
 ## 6. Open issues and evidence status
 
-Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, runtime memory, playback quality and final delivery feasibility remain open. Baseline compilation succeeded on the developer’s Windows machine; the diagnostics revision awaits a regression build. No custom firmware features have been implemented yet.
+Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, runtime memory, playback quality and final delivery feasibility remain open. Baseline and diagnostics regression compilation succeeded on the developer’s Windows machine. The first custom firmware change is implemented but not yet compiled or physically validated.
 
 Hardware references:
 
@@ -154,3 +154,16 @@ Hardware references:
 - https://docs.waveshare.com/ESP32-S3-Touch-LCD-3.49/Resources-And-Documents
 
 Update this file after meaningful decisions, verified builds, measurements and completed milestones. Keep measured results distinct from estimates; avoid including recipient credentials or private appointment data in the repository.
+
+
+## 7. Offline startup implementation record — 2026-12-11
+
+Source baseline: branch `christmas-2026`, commit `d098754` (Windows build support). The extracted tracked files differ from HEAD only in line endings before this change. The uploaded compile log reports 2,200,646 bytes of sketch storage and 120,152 bytes static RAM; application binary is 2,200,800 bytes. Regression timing from handoff: 33.44 s total, 31.26 s compilation. New build measurements pending.
+
+- `Net_Begin()` initializes persistent state, frame buffer and timezone, then starts `wifi_setup` (core 0, priority 1, 8192-byte stack). The UI loop, watchdog and audio initialization can proceed immediately. WiFiManager 2.0.17 still performs synchronous waits during both `autoConnect()` and portal save processing; moving only the outer loop into `Net_Loop()` would not remove these waits from the UI thread. Keep WiFiManager and USB Improv owned by the setup task until it exits; the main loop resumes ownership afterward.
+- Captive portal remains available indefinitely on an unconfigured device, or for the existing 180-second timeout on a configured device with an unavailable network. Set an explicit 20-second WiFiManager save-connect timeout. USB Improv is polled during portal operation and after the task finishes, but not during WiFiManager's synchronous initial connection attempt or save processing. The main UI remains independent of those waits. No new UI framework or decoder dependency.
+- Portal state is communicated using atomics. The worker never renders or modifies `DeviceState`; a dismissible five-second hint and the existing Settings > Wi-Fi page expose the setup SSID and QR. A successful portal name change is published to the main loop and persisted before the existing restart behavior. Normal HTTP starts only after the portal has released port 80. RTC fallback remains independent; mDNS, NTP and HTTP start on connection, weather/update tasks already guard their own network access, and the original saved-network retry path remains. Reset requests during provisioning are serviced by its owner, avoiding simultaneous driver resets.
+- A failed setup-task allocation falls back to normal offline UI, saved-network retries and USB Improv; captive portal is not available in that exceptional case. WiFiManager debug output is disabled. The inherited open captive portal and its existing library endpoints are unchanged; portal security and credential rollback on a failed portal save are not solved by this change. USB Improv already restores previous credentials on failure. Library-internal asynchronous scans may still overlap USB scans and need hardware testing.
+- New runtime cost includes an 8192-byte task stack plus task control/manager allocations while provisioning is active. The task stack is released after provisioning (subject to FreeRTOS idle cleanup); actual heap, largest block, DMA heap, PSRAM and stack high-water mark are unmeasured. No partition or build-script changes. The touchscreen keyboard remains a separate milestone.
+
+Validation required: incremental Windows compile; compare sketch, binary, static RAM and assets with baseline; test fresh offline boot and touch/audio, saved network unavailable, valid and invalid portal credentials, USB Improv success/failure/scan, portal timeout, saved name restart, BOOT and Settings resets, connection recovery, HTTP/mDNS/NTP/weather, concurrent UI while saving credentials, and runtime memory with the setup task alive and after it exits. Use the existing upstream firmware only if needed to isolate a hardware or regression problem.
