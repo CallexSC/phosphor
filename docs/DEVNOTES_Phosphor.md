@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-11
-**Status:** Baseline and Windows regression build passed; initial offline-startup refactor implemented, pending custom firmware compilation and hardware validation.
+**Status:** A1 offline-startup refactor compiled successfully and pushed (developer-reported); physical validation pending. A2 diagnostics is next. Secure portal, multi-profile networking and touchscreen configuration approved.
 
 ## 1. Scope and upstream baseline
 
@@ -23,7 +23,7 @@ Custom firmware for the Waveshare ESP32-S3-Touch-LCD-3.49 V2 (Case A), with 16 M
 | Arduino CLI | 1.6.0 | Installed |
 | Arduino ESP32 core | 3.3.12 | Installed |
 | esptool | 5.7.0 | Installed; module invocation verified |
-| Native PowerShell build | 5.1 compatible | Baseline passed; diagnostics revision pending validation |
+| Native PowerShell build | 5.1 compatible | Baseline, diagnostics regression and A1 builds passed |
 | Baseline firmware build | v2.0.3-1-g4ae21a8 | Passed on Windows |
 
 Versions above are reported by the developer. Use `python -m esptool` rather than depending on the Python Scripts directory being in PATH. Pip script-location warnings are harmless for module invocations when installation succeeds; other warnings require inspection.
@@ -73,7 +73,7 @@ Existing application registration, lifecycle, rendering, gestures and theme supp
 - Offline startup implementation (2026-12-11): WiFiManager provisioning runs in a temporary FreeRTOS task while the normal UI loop starts immediately. See the implementation record below.
 - Allow offline startup and recovery when the configured network is unavailable.
 - Add asynchronous scanning, SSID selection, compact touchscreen password entry (case, digits, symbols, visibility toggle), connection status, persistent credentials and network changes. Hidden SSID entry if practical.
-- Do not expose credentials in logs or status endpoints. Preserve existing working credentials where possible after failed connection attempts.
+- Do not expose credentials in logs or status endpoints. Preserve existing working credentials after failed connection attempts through transactional profile updates. See section 8 for approved requirements.
 - Validate actual keyboard usability on the 640 × 172 display.
 
 ### B — Local MP3 player (high priority)
@@ -118,7 +118,7 @@ Developer-reported successful native Windows build of unmodified firmware, versi
 | Static RAM (compiler report) | 120,152 B | 327,680 B | 207,528 B | 36.67% |
 | Asset pack | 932,532 B | 6,291,456 B | 5,358,924 B | 14.82% |
 
-Arduino CLI reported 2,200,646 bytes of sketch program storage; the actual application binary was 2,200,800 bytes. Use actual binary size for the OTA slot check. Asset pack contains 76 items; the size matches the initial asset-only test. The merged image and separate assets were generated successfully. Build duration was not measured. USB/OTA deployment and runtime heap/PSRAM remain unverified. Compiler-reported remaining static RAM is not available runtime heap. Free asset capacity is not executable capacity. Do not repartition unless measurements justify it.
+Arduino CLI reported 2,200,646 bytes of sketch program storage; the actual application binary was 2,200,800 bytes. Use actual binary size for the OTA slot check. Asset pack contains 76 items; the size matches the initial asset-only test. The merged image and separate assets were generated successfully. Initial build duration was not measured; the subsequent regression timing is recorded in section 7. USB/OTA deployment and runtime heap/PSRAM remain unverified. Compiler-reported remaining static RAM is not available runtime heap. Free asset capacity is not executable capacity. Do not repartition unless measurements justify it.
 
 Initial source audit identifies existing PSRAM-heavy display and audio buffers; reuse them. Record baseline and feature-build flash size, static RAM, runtime free/minimum heap, largest internal free block, DMA-capable heap and free PSRAM. Exercise scanning, playback and rendering concurrently. Check OTA slot limits and prevent upstream firmware updates from unintentionally replacing the fork's custom features. Verify OTA preserves configuration.
 
@@ -132,8 +132,13 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] Prepare diagnostics revision of `build.ps1`.
 - [x] Regression-test diagnostics revision, log capture, timings and incremental cache behavior.
 - [x] Compile untouched firmware and record actual binary/static RAM sizes.
-- [x] Implement non-blocking provisioning and offline startup (source change; compilation and hardware validation pending).
-- [ ] Implement touchscreen Wi-Fi setup and recovery.
+- [x] Implement non-blocking provisioning and offline startup (source change; compilation passed; physical validation pending).
+- [x] Compile A1, compare resource usage and push milestone (developer-reported).
+- [ ] A2: Implement bounded system and network diagnostics.
+- [ ] A3: Implement secure, explicitly activated captive portal with timeout.
+- [ ] A4: Centralize network operations and implement persistent multi-profile storage.
+- [ ] Investigate hardware-backed NVS encryption with the pinned SDK; validate before irreversible provisioning.
+- [ ] A5: Implement touchscreen Wi-Fi setup and saved-network management.
 - [ ] Verify V2 SDMMC pin mapping; mount microSD.
 - [ ] Extend existing audio engine for local playback and add player UI.
 - [ ] Implement appointment storage, browser editor and display if schedule permits.
@@ -145,7 +150,7 @@ Suggested initial commit: `build: add native Windows PowerShell build support`.
 
 ## 6. Open issues and evidence status
 
-Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, runtime memory, playback quality and final delivery feasibility remain open. Baseline and diagnostics regression compilation succeeded on the developer’s Windows machine. The first custom firmware change is implemented but not yet compiled or physically validated.
+Source audit is based on the uploaded checkout, not a live view of the current fork. Hardware specs and delivery dates are from the project handoff; automatic V2 detection was identified in the initial audit but awaits physical validation. Exact SD pin mapping, runtime memory, playback quality and final delivery feasibility remain open. Baseline and diagnostics regression compilation succeeded on the developer’s Windows machine. The first custom firmware change (A1) compiled successfully on December 11 and was pushed to Git by the developer; physical validation remains outstanding. The new commit hash has not been supplied.
 
 Hardware references:
 
@@ -158,7 +163,7 @@ Update this file after meaningful decisions, verified builds, measurements and c
 
 ## 7. Offline startup implementation record — 2026-12-11
 
-Source baseline: branch `christmas-2026`, commit `d098754` (Windows build support). The extracted tracked files differ from HEAD only in line endings before this change. The uploaded compile log reports 2,200,646 bytes of sketch storage and 120,152 bytes static RAM; application binary is 2,200,800 bytes. Regression timing from handoff: 33.44 s total, 31.26 s compilation. New build measurements pending.
+Source baseline: branch `christmas-2026`, commit `d098754` (Windows build support). The extracted tracked files differ from HEAD only in line endings before this change. The uploaded compile log reports 2,200,646 bytes of sketch storage and 120,152 bytes static RAM; application binary is 2,200,800 bytes. Regression timing from handoff: 33.44 s total, 31.26 s compilation. A1 build measurements are recorded below.
 
 - `Net_Begin()` initializes persistent state, frame buffer and timezone, then starts `wifi_setup` (core 0, priority 1, 8192-byte stack). The UI loop, watchdog and audio initialization can proceed immediately. WiFiManager 2.0.17 still performs synchronous waits during both `autoConnect()` and portal save processing; moving only the outer loop into `Net_Loop()` would not remove these waits from the UI thread. Keep WiFiManager and USB Improv owned by the setup task until it exits; the main loop resumes ownership afterward.
 - Captive portal remains available indefinitely on an unconfigured device, or for the existing 180-second timeout on a configured device with an unavailable network. Set an explicit 20-second WiFiManager save-connect timeout. USB Improv is polled during portal operation and after the task finishes, but not during WiFiManager's synchronous initial connection attempt or save processing. The main UI remains independent of those waits. No new UI framework or decoder dependency.
@@ -166,4 +171,113 @@ Source baseline: branch `christmas-2026`, commit `d098754` (Windows build suppor
 - A failed setup-task allocation falls back to normal offline UI, saved-network retries and USB Improv; captive portal is not available in that exceptional case. WiFiManager debug output is disabled. The inherited open captive portal and its existing library endpoints are unchanged; portal security and credential rollback on a failed portal save are not solved by this change. USB Improv already restores previous credentials on failure. Library-internal asynchronous scans may still overlap USB scans and need hardware testing.
 - New runtime cost includes an 8192-byte task stack plus task control/manager allocations while provisioning is active. The task stack is released after provisioning (subject to FreeRTOS idle cleanup); actual heap, largest block, DMA heap, PSRAM and stack high-water mark are unmeasured. No partition or build-script changes. The touchscreen keyboard remains a separate milestone.
 
-Validation required: incremental Windows compile; compare sketch, binary, static RAM and assets with baseline; test fresh offline boot and touch/audio, saved network unavailable, valid and invalid portal credentials, USB Improv success/failure/scan, portal timeout, saved name restart, BOOT and Settings resets, connection recovery, HTTP/mDNS/NTP/weather, concurrent UI while saving credentials, and runtime memory with the setup task alive and after it exits. Use the existing upstream firmware only if needed to isolate a hardware or regression problem.
+Compilation and resource comparison completed (see below). Physical validation required: test fresh offline boot and touch/audio, saved network unavailable, valid and invalid portal credentials, USB Improv success/failure/scan, portal timeout, saved name restart, BOOT and Settings resets, connection recovery, HTTP/mDNS/NTP/weather, concurrent UI while saving credentials, and runtime memory with the setup task alive and after it exits. Use the existing upstream firmware only if needed to isolate a hardware or regression problem.
+
+
+### A1 compilation and milestone completion — 2026-12-11
+
+Developer-reported successful `git apply --check`, patch application and `./build.ps1 -SkipLibraryInstall` on Windows. The unsigned script initially hit PowerShell execution policy; process-scoped bypass permitted the build without a permanent policy change. Build version `v2.0.3-2-gd098754` identifies the pre-commit Git baseline; it is not the hash of the subsequently pushed A1 commit. The developer confirmed changes were pushed. Intended commit: `refactor(network): decouple Wi-Fi provisioning from device startup`. Actual post-push HEAD and remote state have not been independently inspected.
+
+| Resource | Baseline | A1 | Change |
+|---|---:|---:|---:|
+| Compiler sketch size | 2,200,646 B | 2,203,486 B | +2,840 B |
+| Application binary | 2,200,800 B | 2,203,632 B | +2,832 B |
+| Application slot remaining | 2,517,792 B | 2,514,960 B | −2,832 B |
+| Application slot utilization | 46.64% | 46.70% | +0.06 percentage points |
+| Static RAM | 120,152 B | 120,176 B | +24 B |
+| Compiler-reported RAM remaining | 207,528 B | 207,504 B | −24 B |
+| Asset pack (76 items) | 932,532 B | 932,532 B | 0 B |
+| Asset partition utilization | 14.82% | 14.82% | unchanged |
+| Compilation time | 31.26 s | 625.21 s | — |
+| Total build time | 33.44 s | 628.47 s | — |
+
+Merged firmware and separate assets generated successfully. Build timing increase is observed, but its cause (e.g. broader cache invalidation) is not established. A1 is compile-validated, not hardware-validated. The temporary 8192-byte stack and other dynamic allocations are not represented by the static RAM delta. Do not infer runtime headroom from compiler output.
+
+## 8. Approved networking design — 2026-12-11
+
+### Secure captive portal (A3; mandatory shipping requirement)
+
+- Factory-fresh boot, missing credentials and unavailable networks must never automatically start an access point. Normal applications remain usable offline.
+- Activate the portal only through explicit user action in Wi-Fi settings (or an intentional recovery action). Use a temporary password-protected AP with a strong randomly generated per-session password; display connection details and QR code locally, never in logs.
+- Proposed initial inactivity timeout: five minutes. Also enforce a finite absolute session lifetime; exact maximum to be selected during implementation. Do not allow arbitrary background requests to keep the portal alive indefinitely.
+- Stop AP, captive DNS and portal HTTP services on timeout, successful configuration, cancellation or Wi-Fi disable; reboot returns to portal-disabled state. Verify normal HTTP service ownership and recovery afterward.
+- Never fall back to an unsecured portal, including on allocation or initialization failure. Review portal endpoints, access scope and credential transport; AP protection is not equivalent to HTTPS or application authentication.
+- A1 retains the inherited open automatic portal temporarily. This is a known security issue, not acceptable in the shipping build.
+
+### Centralized network manager and saved profiles (A4)
+
+- Support up to 16 persistent Wi-Fi profiles with add, edit, delete, priority and per-profile automatic connection. Provide explicit connection selection, disconnect, Wi-Fi enable/disable and erase-all recovery. The limit is a product decision, not a hardware maximum.
+- Load profiles and scan asynchronously; attempt eligible known networks in priority order, continue to another candidate on failure, and retry with bounded backoff while offline. Keep a working connection rather than roaming solely for stronger RSSI or higher priority. Recover from dropped or persistently unstable connections with hysteresis; avoid rapid switching or interrupting playback unnecessarily.
+- Stage new or edited credentials temporarily, validate connectivity, then commit the profile. On failure preserve all saved profiles and restore the previous connection where possible. Define recoverable persistence and power-loss behavior. Credentials survive ordinary reboot and OTA; explicit deletion and factory reset remove applicable stored profiles.
+- One network manager owns driver operations and serializes scans, connection attempts, portal lifecycle and reconnection. Touchscreen, captive portal and USB Improv use that shared coordination layer. Avoid library-internal races and UI blocking; verify USB Improv protocol compatibility and existing network-dependent services.
+- Isolate credential persistence behind a small profile-store interface. Verify capacity and write behavior of the existing 20 KiB NVS partition, including other users, before selecting storage layout. No partition change without evidence and review.
+
+### Dedicated touchscreen Wi-Fi interface (A5)
+
+- Settings > Wi-Fi: current connection/status, signal, saved networks, add network, disconnect, Wi-Fi enable/disable and explicitly activate setup portal.
+- Saved networks screen: list up to 16 profiles, status, edit/delete, priority and auto-connect controls.
+- Asynchronous network discovery, SSID selection and compact landscape password keyboard supporting upper/lowercase, numbers, punctuation and visibility toggle; clear progress and error feedback. Manual hidden SSID entry desirable.
+- Reuse existing U8g2, theme, touch and lifecycle infrastructure. Validate usability on the actual 640 × 172 display. No external device required for normal setup; retain USB Improv and secure portal as alternatives.
+
+### Credential protection and hardware-backed encryption
+
+Hardware-backed NVS encryption is the preferred direction, approved for investigation. ESP32-S3 HMAC-based NVS key derivation from a protected device-specific eFuse key is the candidate approach; compatibility with Arduino ESP32 core 3.3.12 and its precompiled ESP-IDF configuration is not established. Reference: https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/storage/nvs_encryption.html
+
+- Investigate supported APIs, SDK configuration, available eFuse key blocks/purposes, NVS initialization and capacity, key generation/provisioning, OTA/USB recovery, migration and factory reset. Verify on a designated test device only after reviewing irreversible operations and obtaining explicit approval to burn eFuses. Do not automatically burn eFuses on first boot or during ordinary flashing.
+- Use unique device keys; no shared or hardcoded firmware keys, secrets in repository/build outputs, or keys stored alongside ciphertext in ordinary flash as a substitute for hardware protection.
+- Prevent the Wi-Fi driver, WiFiManager and Improv from independently persisting plaintext copies (investigate RAM-only driver storage, existing saved credentials and migration/cleanup). Verify actual storage behavior, not merely our profile-store encryption.
+- Hardware-backed NVS encryption protects against straightforward offline flash extraction; it does not by itself prevent malicious replacement firmware from requesting decrypted data. Secure boot and full flash encryption are separate decisions, not approved for this milestone.
+- Standard NVS may serve as a temporary development backend with test credentials. If hardware-backed encryption cannot be validated before shipping, document the limitation and obtain an explicit release decision; do not silently claim encryption or downgrade protection.
+- Never log passwords, PSKs, portal passphrases, keys, credential payloads or private appointment data, at any level, including third-party library output, serial traces, HTTP diagnostics, crash reports where controllable, and build/deployment logs. Avoid unnecessary SSID/BSSID/IP disclosure; use profile indices and sanitized event codes by default. Review debug paths and do not dump credential-bearing buffers.
+
+## 9. A2 — Bounded system and network diagnostics (next implementation)
+
+Implement a small reusable logging facility compatible with existing serial output and USB Improv framing. Proposed format: monotonic timestamp, severity (ERROR/WARN/INFO/DEBUG), subsystem and sanitized message. Compile-time verbosity control; retain useful warnings/errors in release builds. Ensure concurrent logging cannot interleave with binary protocol frames, block UI/audio tasks or allocate unbounded memory. Audit library debug output for secret disclosure.
+
+### Retention and resource limits
+
+- Mandatory: no unbounded log accumulation, on device or in any project-managed log file. Serial output is the primary development sink; do not persist firmware logs to internal flash or microSD by default.
+- If recent-event history is needed, use a fixed-capacity RAM ring buffer that overwrites oldest entries, with bounded message length and explicit truncation/drop accounting. Proposed starting budget: at most 8 KiB total for optional retained history, including metadata; validate against runtime headroom before adopting it. A ring buffer is optional, not a prerequisite for serial diagnostics.
+- If persistent diagnostics are introduced later, require explicit opt-in, a hard total byte cap, bounded file count/rotation, oldest-first deletion and safe behavior when full or unavailable. Avoid flash wear and interference with music storage. Set exact limits before implementation; no persistent logger is authorized by this milestone.
+- Rate-limit repeated messages and periodic snapshots; count suppressed messages rather than flood output. Never block critical tasks when a log sink is slow or disconnected. External serial capture is outside firmware retention control; configure host-side capture limits separately. Existing `build/compile.log` is overwritten per build; review a hard size cap for project-managed compiler logs without losing failure diagnostics.
+
+### Measurements and events
+
+| Diagnostic | Purpose |
+|---|---|
+| Free/minimum internal heap | Current and worst observed internal memory headroom |
+| Largest internal free block | Fragmentation and contiguous allocation limits |
+| Free/minimum PSRAM | External memory headroom |
+| Free DMA-capable heap and largest DMA-capable block | Audio/display allocation constraints |
+| Provisioning/network task stack high-water mark | Size task stack using actual observations |
+| Audio task stack high-water mark | Playback stability |
+| Uptime and reset reason | Long-running stability, watchdog/crash investigation |
+| Hardware revision and firmware version | Identify tested configuration |
+| Network state transitions, connection/scan durations | Lifecycle and performance diagnosis |
+| Disconnect reason codes, retry counts/backoff, RSSI | Connectivity and instability diagnosis |
+| Saved profile count, portal start/stop/timeout, IP acquisition event | Provisioning and recovery diagnosis without credentials |
+
+Capture snapshots after hardware, networking and audio initialization; before/during/after scanning, portal activity and connection attempts; after task cleanup; during internet radio and future local MP3 playback; and periodically during soak tests. Verify capability masks and stack high-water units against the actual pinned ESP-IDF/FreeRTOS APIs. Collect task metrics while handles remain valid; never query deleted tasks. Exact sampling intervals and final logging budget remain implementation decisions. No runtime measurements exist yet.
+
+### Physical validation additions
+
+Test log capacity/overwrite, rate limiting, disconnected or slow serial host, concurrent Improv frames, secret exclusion with test credentials, task cleanup and memory recovery, and extended UI/audio/network operation. Test portal disabled by default, password protection, timeout/cancel/success cleanup, restart, failed profile changes, deletion, reconnect/backoff, stable connection retention, profile persistence and OTA preservation. For encryption, verify no plaintext duplicate storage, device-specific key behavior, migration, reset and recovery before release; do not use actual recipient credentials in tests.
+
+## 10. Revised milestone order and handoff requirements
+
+| Milestone | Scope | Status |
+|---|---|---|
+| A1 | Offline startup | Compiled and pushed; hardware pending |
+| A2 | Bounded system/network diagnostics | Next |
+| A3 | Secure on-demand captive portal | Approved; shipping mandatory |
+| A4 | Central network manager and persistent profiles | Approved |
+| A5 | Touchscreen Wi-Fi and saved network UI | Approved |
+| B1 | Verify SDMMC mapping and mount microSD | Planned |
+| B2 | Local MP3 playback through existing engine | Planned |
+| B3 | Retro Hi-Fi player UI | Planned |
+| C1 | Appointment persistence/browser management | Planned |
+| C2 | Appointment display | Planned; must not delay shipping |
+
+Encryption compatibility investigation can proceed alongside A2–A4; irreversible hardware provisioning remains a separate approval gate. Milestones are isolated commits, not mandatory separate flashing cycles. Continue source analysis, implementation, compilation and static review before delivery. Test prepared custom firmware first; keep upstream as diagnostic fallback. Preserve OTA layout, existing features and shared firmware for all three devices.
+
+Next handoff must include A1 compilation numbers and pushed status, the approved requirements in sections 8–9, all diagnostic measurements and validation checkpoints, log retention limits, encryption investigation and irreversible provisioning gate, outstanding A1 security limitations and revised roadmap. Inspect latest branch/HEAD and read this file before implementation; do not repeat the initial feasibility audit. Keep recipient-specific information out of public repository documentation.
