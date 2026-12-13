@@ -1,6 +1,8 @@
 #ifdef BOARD_TOUCH349
 
 #include "Radio.h"
+#include "MediaCard.h"
+#include "../../../core/Board.h"
 #include "../../../core/Diagnostics.h"
 #include <Audio.h>
 #include <math.h>
@@ -399,6 +401,8 @@ static void connect(int idx)
 
 static void radioTask(void *)
 {
+  // Panel detection is complete before Gadget_Begin starts this task.
+  media::boot(!strncmp(board().boardRevision(), "v2", 2));
   uint32_t last_ok_ms = 0;
   int retries = 0;
   bool amp_on = false;

@@ -31,6 +31,7 @@
  X(ScanStart,3,"NET","scan started") \
  X(ScanEnd,3,"NET","scan result=%ld elapsed_ms=%ld") \
  X(Stack,4,"MEM","task=%ld stack_min_free_bytes=%ld") \
+ X(Card,3,"SD","state=%ld tracks=%ld") \
  X(RadioState,4,"AUD","radio state=%ld") \
  X(AudioCodecStart,3,"AUD","opening audio codec") \
  X(AudioCodecReady,3,"AUD","audio codec ready") \

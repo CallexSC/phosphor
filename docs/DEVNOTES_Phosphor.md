@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-13
-**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 compiled. B1 next. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
+**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 compiled. B1 compiled. B2 next. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
 
 ## 1. Scope and upstream baseline
 
@@ -141,7 +141,7 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] A4: Centralize network operations and implement persistent multi-profile storage.
 - [ ] Investigate hardware-backed NVS encryption with the pinned SDK; validate before irreversible provisioning.
 - [x] A5: Implement touchscreen Wi-Fi setup and saved-network management.
-- [ ] Verify V2 SDMMC pin mapping; mount microSD.
+- [x] Verify V2 SDMMC pin mapping and implement mounting (hardware pending).
 - [ ] Extend existing audio engine for local playback and add player UI.
 - [ ] Implement appointment storage, browser editor and display if schedule permits.
 - [ ] On hardware arrival: validate revision detection, display, touch, RTC, charging, Wi-Fi, SD and audio on the prepared custom firmware. Keep the upstream build available as a diagnostic fallback.
@@ -274,7 +274,7 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 | A3 | Secure on-demand captive portal | Compiled, hardware pending |
 | A4 | Central network manager and persistent profiles | Compiled, hardware pending |
 | A5 | Touchscreen Wi-Fi and saved network UI | Compiled, hardware pending |
-| B1 | Verify SDMMC mapping and mount microSD | Planned |
+| B1 | Verify SDMMC mapping and mount microSD | Compiled, hardware pending |
 | B2 | Local MP3 playback through existing engine | Planned |
 | B3 | Retro Hi-Fi player UI | Planned |
 | C1 | Appointment persistence/browser management | Planned |
@@ -373,3 +373,11 @@ The user authorized narrowly scoped linker safeguards and verification. build.ps
 A4 local commit e04e50c. SettingsUi.cpp/h opens WifiUi.cpp/h by tapping the Wi-Fi panel. Touch349Board.cpp shares the existing U8g2 canvas for case-sensitive input, uses the theme palette and keeps active or stale private frames out of snapshots. Wi-Fi setup is local only. The existing QR for browser settings remains on the parent panel. Tap Phone setup AP for the explicit A3 fallback, tap the setup panel to cancel. BOOT and confirmed hold on the parent panel retain recovery.
 
 Home exposes status, RSSI, enable/disable, resume/disconnect, saved and nearby screens. Lists show four rows per page with Prev/Next or vertical swipes. Saved network policies use 0–9 priority (9 highest) and Auto toggle followed by Save policy. Edit name/key requires fresh password entry. Delete and erase-all require confirmation. Add network supports scan, rescan, and manual hidden SSID. Keyboard provides all printable ASCII on four layouts, per-byte limits, deletion, password visibility, validation and asynchronous progress. Non-ASCII names can be selected from discovery, subject to font coverage. New full-screen labels are English. Verify text fit, hit areas and gestures on hardware. No additional framebuffer, driver task or font package. Static draft 97 B plus pointers and small UI state. Wipe on cancel, submission, page exit, screen off or two minutes of inactivity. No password readback. Host checks verified 33 keys per layout, complete printable ASCII and bounds across every key cell. Source and whitespace review passed. A5 Windows PowerShell .\build.ps1 -SkipLibraryInstall v2.0.3-8-ge04e50c passed including the privacy check. Compile 539.99 s, total 542.40 s, no compiler warnings. Sketch 2,122,570 B (+6,100), application 2,122,720 B (+6,096), OTA remaining 2,595,872 B (-6,096), static RAM 122,960 B (+144), compiler remaining 204,720 B (-144). Merged image 16,777,216 B and 76 assets 932,532 B unchanged. Physical validation pending. B1 next.
+
+## 15. B1 microSD lifecycle — 2026-12-13
+
+A5 local commit b63a4b9. Verified the [Waveshare V2 drawing](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-3.49-V2/blob/main/schematic/ESP32-S3-Touch-LCD-3.49%20V2.pdf), TF1 and GPIO table against [04_SD_Card](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-3.49-V2/blob/main/Arduino/examples/04_SD_Card/sdcard_bsp.cpp) and board source. One-bit SDMMC CLK 41, CMD 39, D0 40. Socket pin 9 CD is tied to ground. GPIO38 is DAT3, not a switch. Leave GPIO8 alone. The PCB drawing carries Rev1.1. Preserve the existing TE test and only attempt storage on detected V2.
+
+MediaCard.cpp/h and Radio.cpp use the existing core-0 radio task as single filesystem owner. Mount once at startup without waiting in the UI. Use pinned IDF FAT VFS and Arduino FS wrapper at /music, normal frequency, three files maximum, 500 ms per command, no format or application writes. Do not equate this timeout with a total mount deadline. Check status when opened, retry missing/stale media, support explicit remount, and probe at 1.8 s intervals only during use. Close the decoder file before unmount. Timeout/not-found indicates no response, including some bad cards. Other failures map to card error. Diagnostics.h records state and count. B2 supplies active player calls and B3 the confirmation dialog.
+
+Bounded browser uses batches of eight root entries, first 128 supported paths among at most 1,024 entries, 159 filename bytes maximum, skipping hidden and out-of-scope paths. No recursion. A PSRAM list of 20,608 B is allocated only when browsing, retained during playback and freed on exit/error. One card descriptor, VFS wrapper/mutex, FAT volume and driver buffers while mounted. No extra task or audio buffers. Actual DMA and stack headroom pending. Verify startup with/without card, large directories, first-boot inserts, read errors, failure cleanup, speaker responsiveness and repeated remount. A host model checked count limits and batch boundaries. Reviewed source ownership, pin map, error paths and git diff --check. B1 Windows PowerShell .\build.ps1 -SkipLibraryInstall v2.0.3-9-gb63a4b9 passed including the privacy check. Compile 543.30 s, total 545.56 s, no compiler warnings. Sketch 2,172,982 B (+50,412), application 2,173,136 B (+50,416), OTA remaining 2,545,456 B (-50,416), static RAM 123,288 B (+328), compiler remaining 204,392 B (-328). Merged image 16,777,216 B and 76 assets 932,532 B unchanged. Physical validation pending. B2 next.
