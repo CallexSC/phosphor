@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "SettingsUi.h"
+#include "WifiUi.h"
 #include <HTTPClient.h>
 #include <Preferences.h>
 #include <WiFi.h>
@@ -84,7 +85,7 @@ static const HelpPage HELP_PAGES[] = {
     { "21: 10 HANDS, MOST WINS TAKES IT", "KNOCK ONCE: STAND, TWICE: HIT", "RUNNER: TOP JUMPS, BOTTOM DUCKS", "SWIPE SIDEWAYS: BACK TO TILES" },
     { "21: 10 EL, EN ÇOK KAZANAN ALIR", "1 VURUŞ: DUR, 2 VURUŞ: KART", "KOŞU: ÜST ZIPLAR, ALT EĞİLİR", "YANA KAYDIR: KUTULARA DÖN" } },
   { "BUTTONS", "TUŞLAR",
-    { "BOOT: BRIGHTNESS", "HOLD BOOT 5 S: NEW WI-FI", "PWR: SCREEN ON/OFF", "WI-FI VIEW: TAP = SETUP" },
+    { "BOOT: BRIGHTNESS", "HOLD BOOT 5 S: NEW WI-FI", "PWR: SCREEN ON/OFF", "WI-FI VIEW: TAP = MANAGE" },
     { "BOOT: PARLAKLIK", "BOOT 5 SN BASILI: YENİ WI-FI", "PWR: EKRAN AÇ/KAPA", "WI-FI: BASILI TUT = YENİ AĞ" } },
 };
 static constexpr int HELP_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
@@ -278,6 +279,7 @@ static String cityLine(const char *name, float lat, float lon)
 
 void SettingsUi_Tick()
 {
+  wifiui::tick(state.mode == Mode::Settings && sel == WIFI && board().displayOn());
   if (city_save_at && (int32_t)(millis() - city_save_at) >= 0) {
     city_save_at = 0;
     const City &c = CITIES[city_idx];
@@ -487,6 +489,7 @@ static void drawQr(const char *url)
 
 void SettingsUi_Draw()
 {
+  if (wifiui::active() && sel == WIFI) return wifiui::draw();
   clear();
   drawList();
   clip(PX0 - 4, 0, W, H);
@@ -518,7 +521,7 @@ void SettingsUi_Draw()
       if (up && l[0].length() > 17) l[0] = l[0].substring(0, 17);  // the QR code takes the right side
       l[1] = up ? WiFi.localIP().toString() : String();
       l[2] = up ? String(L("SIGNAL ", "SİNYAL ")) + WiFi.RSSI() + " DBM" : String();
-      l[3] = Net_SetupStatus() == 4 ? "ERROR: TAP RETRY" : L("TAP: SETUP AP", "DOKUN: KURULUM");
+      l[3] = Net_SetupStatus() == 4 ? "ERROR: TAP RETRY" : L("TAP: MANAGE", "DOKUN: YONET");
       const char *p[4] = { l[0].c_str(), l[1].c_str(), l[2].c_str(), l[3].c_str() };
       drawLines(up ? L("SCAN FOR SETTINGS", "AYARLAR İÇİN OKUT") : L("NETWORK", "AĞ"), p, 4, true);
       if (up) drawQr(("http://" + l[1] + "/settings").c_str());  // the IP: Android often cannot resolve .local
@@ -549,13 +552,14 @@ void SettingsUi_Draw()
 
 void SettingsUi_Step(int dir)
 {
+  if (wifiui::active()) return wifiui::step(dir);
   sel = constrain(sel + dir, 0, ITEM_COUNT - 1);
 }
 
 // Same path as holding BOOT for 5 s: notice, then forget the network and restart offline.
 void SettingsUi_Hold()
 {
-  if (sel != WIFI) return;
+  if (sel != WIFI || wifiui::active()) return;
   if (!wifiConfirming()) {
     wifi_confirm_until = millis() + 5000;
     return;
@@ -569,18 +573,24 @@ void SettingsUi_Hold()
 
 void SettingsUi_Select(int item, int page)
 {
+  wifiui::close();
   sel = constrain(item, 0, ITEM_COUNT - 1);
   help_page = constrain(page, 0, HELP_COUNT - 1);
 }
 
 void SettingsUi_Tap(int x, int y)
 {
+  if (wifiui::active()) return wifiui::tap(x, y);
   if (x < DIV_X + 8) {
     int r = constrain((y - ROW_Y + ROW_H / 4) / ROW_H, 0, ROWS - 1);
     sel = listTop() + r;
     return;
   }
-  if (sel == WIFI) { Net_TogglePortal(); return; }
+  if (sel == WIFI) {
+    if (Net_SetupActive()) Net_TogglePortal();
+    else wifiui::open();
+    return;
+  }
   if (sel == ABOUT) return;
   if (sel == HELP) {
     change(x < (PX0 + PX1) / 2 ? -1 : 1);

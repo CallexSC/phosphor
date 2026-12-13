@@ -3,7 +3,7 @@
 // The settings page on the device itself, last in the ring: the items on the left, the chosen one's value on the
 // right between two big tap zones (left = back, right = next, the value itself = next, or "find me" for the city).
 // Everything takes effect at once; a new theme repaints the page you are looking at. Swipe up/down walks the list.
-// Help holds the gesture tutorial; Wi-Fi and About say where the phone settings live.
+// Help holds the gesture tutorial; Wi-Fi opens the local network manager. About includes the phone settings address.
 
 #include <Arduino.h>
 

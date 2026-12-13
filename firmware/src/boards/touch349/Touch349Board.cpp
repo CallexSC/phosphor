@@ -6,6 +6,7 @@
 #include "Touch349Board.h"
 #include "gadget/Apps.h"
 #include "gadget/Settings.h"
+#include "gadget/WifiUi.h"
 #include <Preferences.h>
 #include <driver/gpio.h>
 #include <driver/ledc.h>
@@ -100,6 +101,7 @@ void Touch349Board::begin()
     return;
   }
   page_.begin(canvas_, WIDTH, HEIGHT);
+  wifiui::begin(page_);
   // Light text on a near-black ground.
   page_.setColors(0xEF5D, 0x0841);
 
@@ -465,6 +467,8 @@ void Touch349Board::show(const uint16_t *landscape)
   if (!landscape) {
     return;
   }
+  // The framebuffer may be reused even when the panel is powered down.
+  if (Net_SetupActive() || wifiui::active()) shown_private_ = true;
   const uint16_t *out = landscape;
   if (level_until_ms_ && scratch_) {
     drawLevelOverlay(landscape);
@@ -480,13 +484,13 @@ void Touch349Board::show(const uint16_t *landscape)
   }
   unfold_next_ = false;
   push(out);
-  shown_private_ = Net_SetupActive();
+  shown_private_ = Net_SetupActive() || wifiui::active();
   shown_ = out;
 }
 
 bool Touch349Board::snapshot(uint8_t *out)
 {
-  if (!shown_ || shown_private_) {
+  if (!shown_ || shown_private_ || wifiui::active() || Net_SetupActive()) {
     return false;
   }
   memcpy(out, shown_, frameBytes());

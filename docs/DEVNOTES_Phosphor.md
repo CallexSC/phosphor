@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-13
-**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 next. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
+**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 compiled. B1 next. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
 
 ## 1. Scope and upstream baseline
 
@@ -140,7 +140,7 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] A3: Implement secure, explicitly activated captive portal with timeout.
 - [x] A4: Centralize network operations and implement persistent multi-profile storage.
 - [ ] Investigate hardware-backed NVS encryption with the pinned SDK; validate before irreversible provisioning.
-- [ ] A5: Implement touchscreen Wi-Fi setup and saved-network management.
+- [x] A5: Implement touchscreen Wi-Fi setup and saved-network management.
 - [ ] Verify V2 SDMMC pin mapping; mount microSD.
 - [ ] Extend existing audio engine for local playback and add player UI.
 - [ ] Implement appointment storage, browser editor and display if schedule permits.
@@ -273,7 +273,7 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 | A2 | Bounded system/network diagnostics | Compiled and pushed; hardware pending |
 | A3 | Secure on-demand captive portal | Compiled, hardware pending |
 | A4 | Central network manager and persistent profiles | Compiled, hardware pending |
-| A5 | Touchscreen Wi-Fi and saved network UI | Approved |
+| A5 | Touchscreen Wi-Fi and saved network UI | Compiled, hardware pending |
 | B1 | Verify SDMMC mapping and mount microSD | Planned |
 | B2 | Local MP3 playback through existing engine | Planned |
 | B3 | Retro Hi-Fi player UI | Planned |
@@ -367,3 +367,9 @@ The asynchronous IDF scan consumes one driver result at a time (up to 96), dedup
 Temporary ordinary NVS only. A 100 B versioned record per slot uses about six 32 B entries including blob metadata, approximately 96 entries for 16 profiles plus namespace/control records, another six for replacement and possible page splits. Five 4096 B pages provide 630 nominal entries before reserve, fragmentation, compaction, other namespaces and SDK users. nvs_get_stats reports aggregate used and available entry counts on writes. Reject short capacity and check actual write outcomes. Profile selection, portal, Improv and touch share association plus a new IP event without requiring Internet. Save one NVS blob only after success, restore previous connection on failure where possible. One profile per SSID. Separate policy-only edits need no rejoin. A3 station or legacy driver import is verified before removing its source. Erase-all uses a durable intent flag and repeats on interrupted boot. Reboot and normal app-only OTA keep the namespace. Power-cut, garbage collection, legacy removal and capacity tests are pending. A failed storage operation must be treated as a fault. Logical deletion is not physical sanitization. Section 12 encryption limits and release gate still apply.
 
 The user authorized narrowly scoped linker safeguards and verification. build.ps1 now calls tools/check_crash_privacy.py before packaging. Upstream build.sh, linker flags and SDK remain unchanged. Source review, ownership searches and whitespace checks passed. A4 Windows PowerShell build .\build.ps1 -SkipLibraryInstall v2.0.3-7-gcff55b9 passed including the privacy check, 538.14 s compile and 540.67 s total. No compiler warnings. Sketch 2,116,470 B (+7,384), application 2,116,624 B (+7,392), OTA remaining 2,601,968 B (−7,392), static RAM 122,816 B (+2,968), compiler remaining 204,864 B (−2,968). Merged image 16,777,216 B and 76 assets 932,532 B unchanged. Hardware untested. A5 next.
+
+## 14. A5 touchscreen management — 2026-12-13
+
+A4 local commit e04e50c. SettingsUi.cpp/h opens WifiUi.cpp/h by tapping the Wi-Fi panel. Touch349Board.cpp shares the existing U8g2 canvas for case-sensitive input, uses the theme palette and keeps active or stale private frames out of snapshots. Wi-Fi setup is local only. The existing QR for browser settings remains on the parent panel. Tap Phone setup AP for the explicit A3 fallback, tap the setup panel to cancel. BOOT and confirmed hold on the parent panel retain recovery.
+
+Home exposes status, RSSI, enable/disable, resume/disconnect, saved and nearby screens. Lists show four rows per page with Prev/Next or vertical swipes. Saved network policies use 0–9 priority (9 highest) and Auto toggle followed by Save policy. Edit name/key requires fresh password entry. Delete and erase-all require confirmation. Add network supports scan, rescan, and manual hidden SSID. Keyboard provides all printable ASCII on four layouts, per-byte limits, deletion, password visibility, validation and asynchronous progress. Non-ASCII names can be selected from discovery, subject to font coverage. New full-screen labels are English. Verify text fit, hit areas and gestures on hardware. No additional framebuffer, driver task or font package. Static draft 97 B plus pointers and small UI state. Wipe on cancel, submission, page exit, screen off or two minutes of inactivity. No password readback. Host checks verified 33 keys per layout, complete printable ASCII and bounds across every key cell. Source and whitespace review passed. A5 Windows PowerShell .\build.ps1 -SkipLibraryInstall v2.0.3-8-ge04e50c passed including the privacy check. Compile 539.99 s, total 542.40 s, no compiler warnings. Sketch 2,122,570 B (+6,100), application 2,122,720 B (+6,096), OTA remaining 2,595,872 B (-6,096), static RAM 122,960 B (+144), compiler remaining 204,720 B (-144). Merged image 16,777,216 B and 76 assets 932,532 B unchanged. Physical validation pending. B1 next.
