@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-11
-**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 secure on-demand captive portal is next and mandatory before shipping.
+**Last updated:** 2026-12-13
+**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 next. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
 
 ## 1. Scope and upstream baseline
 
@@ -137,7 +137,7 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] A2: Implement bounded system and network diagnostics.
 - [x] Compile A2, compare resource usage and push milestone (developer-reported).
 - [ ] Physically validate A1/A2, including diagnostic backpressure, memory/stack usage and credential exclusion.
-- [ ] A3: Implement secure, explicitly activated captive portal with timeout.
+- [x] A3: Implement secure, explicitly activated captive portal with timeout.
 - [ ] A4: Centralize network operations and implement persistent multi-profile storage.
 - [ ] Investigate hardware-backed NVS encryption with the pinned SDK; validate before irreversible provisioning.
 - [ ] A5: Implement touchscreen Wi-Fi setup and saved-network management.
@@ -271,7 +271,7 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 |---|---|---|
 | A1 | Offline startup | Compiled and pushed; hardware pending |
 | A2 | Bounded system/network diagnostics | Compiled and pushed; hardware pending |
-| A3 | Secure on-demand captive portal | Next; shipping mandatory |
+| A3 | Secure on-demand captive portal | Compiled, hardware pending |
 | A4 | Central network manager and persistent profiles | Approved |
 | A5 | Touchscreen Wi-Fi and saved network UI | Approved |
 | B1 | Verify SDMMC mapping and mount microSD | Planned |
@@ -319,3 +319,41 @@ Merged firmware and separate assets generated successfully. Remaining applicatio
 ### Next task — A3 secure captive portal
 
 Start from the latest pushed checkout and read this document. Implement the approved on-demand, password-protected portal lifecycle in section 8, including inactivity and absolute timeouts, explicit cancellation and complete AP/DNS/HTTP cleanup. Ensure fresh boot and unavailable saved networks never automatically broadcast an AP. Preserve offline operation, USB Improv and existing network-dependent services. Integrate sanitized lifecycle diagnostics through A2; never log portal passphrases or credential payloads. Review inherited logging paths and avoid introducing a second competing Wi-Fi driver owner. Keep broader multi-profile management and touchscreen keyboard work isolated unless a shared prerequisite is necessary. A1's open automatic portal remains a shipping blocker until resolved. A2 is compile-validated, not hardware-validated; retain all physical test requirements in sections 7, 9 and 11. No irreversible eFuse provisioning without separate explicit approval.
+
+## 12. A3 secure on-demand portal — 2026-12-13
+
+Started from christmas-2026 at ce0e0c3, matching the local origin tracking ref. No tracked changes. Leave the supplied untracked instructions and handoff alone. The older schedules and push procedures above are historical. Only the user pushes. See [consolidated physical procedure](PHYSICAL_TEST_PLAN.md) for all stages.
+
+### Source decisions
+
+- net.cpp/h and SettingsUi.cpp use explicit local Settings > Wi-Fi tap to activate/cancel, confirmed hold or BOOT to forget and restart offline. Startup and ordinary retries are STA only. Touch349Board.cpp/h protect the last private frame from /screen, including during service handback. /cmd touch is denied in Settings. Touch349Ui.cpp retires the obsolete open-network QR. The settings QR uses version 5-M and a 20-character uppercase/digit key. Verify small type, actual scan distance and local display clearing on hardware.
+- WiFiManager 2.0.17 enables AP mode before applying its password, has a broad route set and synchronous save waits. Portal.cpp/h instead use the existing IDF and lwIP facilities. Generate 100 random bits using esp_fill_random with STA running. Stop the radio, configure WPA2-PSK/CCMP, then start AP+STA, one peer. No open fallback. One nonblocking HTTP client with a four-second request deadline, 2048-byte request ceiling, bounded DNS A replies, AP device/address binding, canonical host redirect and a separate random form token. Only a valid candidate submission refreshes the 300 s idle clock. Absolute maximum 900 s, subject to scheduling and driver teardown. No captive scans. Test Android/iOS portal probes, interface isolation and DHCP. The PSK and form token are not TLS or user authentication. Use a trusted setup phone. Normal LAN HTTP remains a trusted-network interface. The update checker only advertises a version, no automatic install. No firmware/secrets.h in this build. Do not embed real OTA tokens.
+- Portal shutdown releases clients, listeners and AP, clears owned key buffers and returns normal services to the loop. Route registration is once-only. Diagnostics.h records duration and reason (0 saved, 1 cancel/reset, 2 idle, 3 absolute, 4 error, 5 USB). Improv.cpp/h hand off a framed USB request after teardown, reject overlapping scans and clear RX buffers. Check the first automatic retry in pinned STA.cpp even with auto-reconnect off. A2 diagnostics use single writes. HWCDC.cpp uses a TX mutex and potentially repeated timeout waits. Slow receivers, completed frames, queue pressure and driver-level copies remain hardware checks. Keep host capture bounded and free of raw protocol traffic. build.ps1 overwrites compile.log but has no hard byte ceiling.
+- Station.cpp/h are a prerequisite for shared rollback. WiFi.persistent(false) plus explicit WIFI_STORAGE_RAM. Credentials are staged and checked for association and IP before a development-only ordinary NVS blob is written. Legacy driver import precedes restore. Validate driver cleanup, failed writes, same-SSID wrong passwords and interrupted migration before use. Clearing logical keys cannot remove stale flash pages. Owned buffers use mbedtls_platform_zeroize. This cannot clear all stack, QR library, USB, lwIP, framebuffer and SDK copies.
+- Estimated transient costs include the existing 8192 B worker stack plus RTOS overhead. The portal session on that stack includes 2049 B receive storage, a 21 B token and counters. Nested response, form and DNS buffers are 900, 530 and 320 B respectively. Two 97 B station records plus 21 B published key, control state and one Preferences handle persist. Two listeners and one client, Wi-Fi/netif buffers, TLS for other services and dynamic allocation peaks require measurement. No runtime measurements.
+
+### Security findings and open gates
+
+Pinned ESP32-S3 3.3.12 SDK reports IDF 5.5.5. sdkconfig enables ELF core dump to flash, CRC32, up to 64 tasks, boot checking and PANIC_PRINT_REBOOT. UART full dump, GDB stub and complete DRAM capture are off. Task stacks and registers can still contain secrets. IDF panic.c calls esp_core_dump_write. Arduino platform.txt wraps esp_panic_handler and esp32-hal-misc.c walks the backtrace then invokes a registered callback before calling the real handler. CrashPrivacy.cpp supplies esp_core_dump_init at the IDF startup hook before Arduino NVS and installs a non-returning ROM reset callback with a numeric panic hint. It also supplies esp_core_dump_write as a reset-only fallback. No printing or allocation in the callback. This leaves the installed SDK configuration unchanged. Early ROM/bootloader output before this hook is outside application control and precedes credential loading. Check actual reset behavior, stale dump presence and serial output before credential tests. Never assume NVS protection covers the dump partition. No dump read, erase or panic test performed.
+
+The installed libnvs_flash.a exports secure initialization and libnvs_sec_provider.a exports nvs_sec_provider_register_hmac and references esp_efuse_write_key. S3 KEY0 through KEY5 support purpose HMAC_UP subject to actual device availability and restrictions. CONFIG_NVS_ENCRYPTION is off. initArduino initializes shared NVS before setup and may erase it on no-free-pages or new-version errors. A provider symbol alone does not establish a safe encrypted default partition. Do not invoke generation. A future migration must validate per-device protected key purpose, use read/derive only, preserve other namespaces (rlcd, ui, gadget, games, play, radio, SDK users), survive power loss, and prevent old USB/OTA images from treating ciphertext as corrupt. Prefer a clean authorized conversion before real data. Reset must retain the hardware key. No shared or adjacent flash key. Encryption does not protect against hostile replacement firmware. Unvalidated encryption requires explicit release decision. Development only, disposable credentials after dump gate.
+
+References include [IDF panic source](https://github.com/espressif/esp-idf/blob/v5.5.5/components/esp_system/panic.c), [dump partition implementation](https://github.com/espressif/esp-idf/blob/v5.5.5/components/espcoredump/src/core_dump_flash.c), [NVS encryption](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/storage/nvs_encryption.html) and [random source requirements](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-reference/system/random.html).
+
+### A3 checks
+
+Pinned versions confirmed, no dependency, partition or global changes. Source review, QR capacity, request prefix lengths, automatic AP search and git diff --check passed. First build attempt failed during pinned tool extraction (VCRUNTIME140.dll access denied). Retried the same compile-only Windows PowerShell command with approved sandbox escalation. The first compile passed (542.60 s, 544.96 s total, 2,121,568 B binary, 122,672 B static), but the map still contained SDK dump writers. The new map check rejected it. Targeted retry after replacing both entry points passed. No hardware activity.
+
+Final A3 Windows PowerShell 5.1 build `.\build.ps1 -SkipLibraryInstall` v2.0.3-6-gce0e0c3, compile 543.62 s and total 545.92 s, no compiler warnings. Verified outputs and packaging. Deltas from A2 below.
+
+| Metric | A3 | Delta |
+|---|---:|---:|
+| Sketch | 2,109,086 B | −97,812 B |
+| Application | 2,109,232 B | −97,808 B |
+| OTA remaining | 2,609,360 B | +97,808 B |
+| Static RAM | 119,848 B | −2,824 B |
+| Compiler RAM remaining | 207,832 B | +2,824 B |
+| Assets (76) | 932,532 B | 0 B |
+| Merged image | 16,777,216 B | — |
+
+Run `python tools/check_crash_privacy.py` after each build. It passed, nm confirmed only the project init/write dump symbols and objdump confirmed registration in the early initializer. No linker flag or SDK change needed. Pinned FreeRTOS task.h documents stack high-water in bytes. Physical confirmation still pending. A4 is next. For B1, the [manufacturer V2 example](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-3.49-V2/blob/main/Arduino/examples/04_SD_Card/sdcard_bsp.cpp) specifies one-bit CLK 41, CMD 39 and D0 40. Confirm detection wiring separately.

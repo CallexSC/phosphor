@@ -4,7 +4,6 @@
 // brightness overlay. Pushed images are full RGB565 pictures and go to the panel untouched (the overlay
 // is drawn over a copy).
 
-#include <qrcode.h>
 #include "Touch349Board.h"
 #include "../../core/net.h"
 
@@ -328,62 +327,9 @@ void Touch349Board::drawLevelOverlay(const uint16_t *under)
   page_.paint(scratch_, INK);
 }
 
-static int qr_x, qr_y, qr_box;
-
-static void drawQr(esp_qrcode_handle_t qrcode)
+void Touch349Board::showSetup(const char *)
 {
-  int size = esp_qrcode_get_size(qrcode);
-  int scale = qr_box / (size + 2);
-  int offset = (qr_box - size * scale) / 2;
-  for (int my = 0; my < size; my++) {
-    for (int mx = 0; mx < size; mx++) {
-      if (esp_qrcode_get_module(qrcode, mx, my)) {
-        u8g2->drawBox(qr_x + offset + mx * scale, qr_y + offset + my * scale, scale, scale);
-      }
-    }
-  }
-}
-
-void Touch349Board::showSetup(const char *ap_name)
-{
-  setDisplayOn(true);  // the portal needs someone to read it
-  u8g2 = page_.u8g2();
-  u8g2->clearBuffer();
-  u8g2->setDrawColor(1);
-  u8g2->setFont(u8g2_font_helvB18_te);
-  u8g2->drawUTF8(MARGIN, 30, L("Wi-Fi setup", "Wi-Fi kurulumu"));
-  u8g2->drawHLine(MARGIN, 40, W - 2 * MARGIN);
-
-  u8g2->setFont(u8g2_font_helvR10_te);
-  int y = 64;
-  u8g2->drawUTF8(MARGIN, y, L("1. Join this network with your phone, or scan the QR code:", "1. Telefonla bu ağa bağlan, ya da QR kodu okut:"));
-  y += 20;
-  u8g2->setFont(u8g2_font_helvB12_te);
-  u8g2->drawUTF8(MARGIN + 14, y, ap_name);
-  y += 22;
-  u8g2->setFont(u8g2_font_helvR10_te);
-  u8g2->drawUTF8(MARGIN, y, L("2. On the page that opens: Configure WiFi, pick your network, enter its password", "2. Açılan sayfada Configure WiFi, ağını seç, şifreni gir"));
-  y += 20;
-  u8g2->drawUTF8(MARGIN, y, L("3. Device name, e.g. desk (then open desk.local/settings)", "3. Cihaz adı, ör. masa (sonra masa.local/settings)"));
-  y += 20;
-  u8g2->drawUTF8(MARGIN, y, "4. Save");
-
-  u8g2->setFont(u8g2_font_6x13_te);
-  u8g2->drawUTF8(MARGIN, 162, L("If no page opens, go to 192.168.4.1 in a browser", "Sayfa açılmazsa tarayıcıda: 192.168.4.1"));
-
-  qr_box = 116;
-  qr_x = W - qr_box - MARGIN;
-  qr_y = 48;
-  char payload[64];
-  snprintf(payload, sizeof(payload), "WIFI:T:nopass;S:%s;;", ap_name);
-  esp_qrcode_config_t cfg = {};
-  cfg.display_func = drawQr;
-  cfg.max_qrcode_version = 6;
-  cfg.qrcode_ecc_level = ESP_QRCODE_ECC_LOW;
-  esp_qrcode_generate(&cfg, payload);
-
-  u8g2->sendBuffer();
-  pushCanvas();
+  showNotice("Wi-Fi", "Open Settings > Wi-Fi");
 }
 
 void Touch349Board::showNotice(const char *title, const char *line)

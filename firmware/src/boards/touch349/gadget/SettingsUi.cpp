@@ -5,6 +5,8 @@
 #include <Preferences.h>
 #include <WiFi.h>
 #include <ricmoo_qrcode.h>
+#include "../../../core/Portal.h"
+#include <mbedtls/platform_util.h>
 #include "ClockFaces.h"
 #include "../../../core/net.h"
 #include "../../../core/Board.h"
@@ -82,7 +84,7 @@ static const HelpPage HELP_PAGES[] = {
     { "21: 10 HANDS, MOST WINS TAKES IT", "KNOCK ONCE: STAND, TWICE: HIT", "RUNNER: TOP JUMPS, BOTTOM DUCKS", "SWIPE SIDEWAYS: BACK TO TILES" },
     { "21: 10 EL, EN ÇOK KAZANAN ALIR", "1 VURUŞ: DUR, 2 VURUŞ: KART", "KOŞU: ÜST ZIPLAR, ALT EĞİLİR", "YANA KAYDIR: KUTULARA DÖN" } },
   { "BUTTONS", "TUŞLAR",
-    { "BOOT: BRIGHTNESS", "HOLD BOOT 5 S: NEW WI-FI", "PWR: SCREEN ON/OFF", "WI-FI VIEW: HOLD = NEW WI-FI" },
+    { "BOOT: BRIGHTNESS", "HOLD BOOT 5 S: NEW WI-FI", "PWR: SCREEN ON/OFF", "WI-FI VIEW: TAP = SETUP" },
     { "BOOT: PARLAKLIK", "BOOT 5 SN BASILI: YENİ WI-FI", "PWR: EKRAN AÇ/KAPA", "WI-FI: BASILI TUT = YENİ AĞ" } },
 };
 static constexpr int HELP_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
@@ -464,20 +466,23 @@ static void drawValue()
   }
 }
 
-// A QR code of the text at the right end of the panel: dark modules on a light square even in the dark themes, 5 px per
-// module (a phone camera reads that off this panel from arm's length), with a quiet zone of the rest of the 172 px.
-static void drawQr(const String &url)
+// Version 5-M fits the WPA payload with a quiet zone on the 172 px panel.
+static void drawQr(const char *url)
 {
   QRCode qr;
-  static uint8_t modules[160];
-  if (qrcode_getBufferSize(3) > sizeof(modules) || qrcode_initText(&qr, modules, 3, ECC_MEDIUM, url.c_str()) != 0) return;
-  const int M = 5, SIDE = 172, X0 = PX1 - SIDE, off = (SIDE - qr.size * M) / 2;
+  uint8_t modules[180]{};
+  if (qrcode_getBufferSize(5) > sizeof(modules) || qrcode_initText(&qr, modules, 5, ECC_MEDIUM, url) != 0) {
+    mbedtls_platform_zeroize(modules, sizeof(modules));
+    return;
+  }
+  const int M = 3, SIDE = 172, X0 = PX1 - SIDE, off = (SIDE - qr.size * M) / 2;
   rect(X0, 0, SIDE, SIDE, 0xFFFF);
   for (int y = 0; y < qr.size; y++) {
     for (int x = 0; x < qr.size; x++) {
       if (qrcode_getModule(&qr, x, y)) rect(X0 + off + x * M, off + y * M, M, M, 0x0000);
     }
   }
+  mbedtls_platform_zeroize(modules, sizeof(modules));
 }
 
 void SettingsUi_Draw()
@@ -492,16 +497,20 @@ void SettingsUi_Draw()
     drawLines(L(h.title_en, h.title_tr), settings::tr() ? h.tr : h.en, 4, false, corner);
   } else if (sel == WIFI) {
     if (Net_SetupActive()) {
-      String ap = Net_SetupApName();
-      // Fit the SSID and the QR code on the same panel, using the full SSID
-      // at a smaller pitch if needed (the QR occupies the rightmost 172 px).
-      text(L("SCAN TO JOIN", "BAĞLANMAK İÇİN"), PX0, 14, 2, HOT_INK);
-      int pitch = textWidth(ap.c_str(), 2) <= PX1 - 172 - PX0 - 4 ? 2 : 1;
-      text(ap.c_str(), PX0, 46, pitch, LIT_INK);
-      text("192.168.4.1", PX0, 74, 2, DIM_INK);
-      text(L("SET UP ON PHONE", "TELEFONLA KUR"), PX0, 102, 2, DIM_INK);
-      text(L("HOLD: RESET", "TUT: SIFIRLA"), PX0, 130, 2, DIM_INK);
-      drawQr("WIFI:T:nopass;S:" + ap + ";;");
+      char key[21];
+      if (Portal_Key(key)) {
+        String ap = Net_SetupApName();
+        char payload[96];
+        snprintf(payload, sizeof(payload), "WIFI:T:WPA;S:%s;P:%s;;", ap.c_str(), key);
+        text(Portal_Failed() ? "FAILED - RETRY" : "SCAN TO JOIN", PX0, 14, 2, HOT_INK);
+        text(ap.c_str(), PX0, 46, 1, LIT_INK);
+        text(key, PX0, 70, 1, LIT_INK);
+        text("192.168.4.1", PX0, 98, 2, DIM_INK);
+        drawQr(payload);
+        mbedtls_platform_zeroize(payload, sizeof(payload));
+      } else text("STARTING...", PX0, 46, 2, HOT_INK);
+      mbedtls_platform_zeroize(key, sizeof(key));
+      text(L("TAP TO CANCEL", "IPTAL ICIN DOKUN"), PX0, 130, 2, HOT_INK);
     } else {
       String l[4];
       bool up = WiFi.status() == WL_CONNECTED;
@@ -509,10 +518,10 @@ void SettingsUi_Draw()
       if (up && l[0].length() > 17) l[0] = l[0].substring(0, 17);  // the QR code takes the right side
       l[1] = up ? WiFi.localIP().toString() : String();
       l[2] = up ? String(L("SIGNAL ", "SİNYAL ")) + WiFi.RSSI() + " DBM" : String();
-      l[3] = L("HOLD: NEW WI-FI", "TUT: YENİ WI-FI");
+      l[3] = Net_SetupStatus() == 4 ? "ERROR: TAP RETRY" : L("TAP: SETUP AP", "DOKUN: KURULUM");
       const char *p[4] = { l[0].c_str(), l[1].c_str(), l[2].c_str(), l[3].c_str() };
       drawLines(up ? L("SCAN FOR SETTINGS", "AYARLAR İÇİN OKUT") : L("NETWORK", "AĞ"), p, 4, true);
-      if (up) drawQr("http://" + l[1] + "/settings");  // the IP: Android often cannot resolve .local
+      if (up) drawQr(("http://" + l[1] + "/settings").c_str());  // the IP: Android often cannot resolve .local
     }
   } else if (sel == ABOUT) {
     String host = state.name + ".local/settings";
@@ -530,7 +539,7 @@ void SettingsUi_Draw()
   }
   noClip();
   if (sel == WIFI && wifiConfirming()) {
-    ClockFaces_Banner(L("HOLD AGAIN: FORGET WI-FI + SETUP", "TEKRAR BASILI TUT: WI-FI UNUT + KURULUM"));
+    ClockFaces_Banner(L("HOLD AGAIN: FORGET WI-FI", "TEKRAR BASILI TUT: WI-FI UNUT"));
   }
 }
 
@@ -543,7 +552,7 @@ void SettingsUi_Step(int dir)
   sel = constrain(sel + dir, 0, ITEM_COUNT - 1);
 }
 
-// Same path as holding BOOT for 5 s: notice, then forget the network and open the setup portal.
+// Same path as holding BOOT for 5 s: notice, then forget the network and restart offline.
 void SettingsUi_Hold()
 {
   if (sel != WIFI) return;
@@ -553,7 +562,7 @@ void SettingsUi_Hold()
   }
   wifi_confirm_until = 0;
   board().setDisplayOn(true);
-  board().showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("The setup network will open", "Kurulum ağı açılacak"));
+  board().showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Open Settings > Wi-Fi", "Ayarlar > Wi-Fi"));
   delay(1500);
   Net_ResetWifi();
 }
@@ -571,7 +580,8 @@ void SettingsUi_Tap(int x, int y)
     sel = listTop() + r;
     return;
   }
-  if (sel == WIFI || sel == ABOUT) return;
+  if (sel == WIFI) { Net_TogglePortal(); return; }
+  if (sel == ABOUT) return;
   if (sel == HELP) {
     change(x < (PX0 + PX1) / 2 ? -1 : 1);
     return;

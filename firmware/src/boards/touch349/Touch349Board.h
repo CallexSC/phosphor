@@ -124,6 +124,7 @@ class Touch349Board : public Board {
   uint16_t *canvas_ = nullptr;  // pages drawn on the board, PSRAM
   uint16_t *scratch_ = nullptr; // picture with the overlay on it, PSRAM
   uint16_t *anim_ = nullptr;    // transition frames, PSRAM
+  bool shown_private_ = false;
   const uint16_t *shown_ = nullptr;  // what the panel shows now (for /screen and the power-off transition)
   U8g2Canvas page_;
 

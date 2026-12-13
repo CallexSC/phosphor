@@ -8,6 +8,7 @@
 #include "Improv.h"
 #include "Diagnostics.h"
 #include <WiFi.h>
+#include "Station.h"
 #include <esp_wifi.h>
 #include "net.h"
 #include "state.h"
@@ -18,8 +19,6 @@ namespace {
 const char FIRMWARE_NAME[] = "Phosphor";
 const char CHIP_NAME[] = "ESP32-S3";
 
-const uint32_t CONNECT_TIMEOUT_MS = 20000;  // the installer itself gives up after 30 s
-const uint32_t FAST_FAIL_AFTER_MS = 2000;   // a rejected password reports failure at once, but not from a stale status
 const uint32_t SCAN_TIMEOUT_MS = 10000;
 const uint32_t RX_GAP_MS = 1000;            // a half packet is dropped after this long without a byte
 const size_t MAX_SCAN_RESULTS = 20;
@@ -37,13 +36,11 @@ enum class Job { None, Connect, Scan };
 
 uint8_t rx[HEAD_LEN + 255 + 1];
 size_t rx_n = 0;
+bool defer = false, pending = false;
 uint32_t rx_ms = 0;
 
 Job job = Job::None;
 uint32_t job_ms = 0;
-String want_ssid;                 // the network being joined
-String old_ssid, old_pass;        // what was saved before, put back if the join fails
-
 // ---- sending ----------------------------------------------------------------------------------------------------
 
 // One Serial.write per packet so a debug line from another task cannot land in the middle of it.
@@ -111,36 +108,18 @@ uint8_t currentState()
 
 // ---- Wi-Fi join and scan ----------------------------------------------------------------------------------------
 
-// The network saved in the Wi-Fi driver, whether or not it is connected right now.
-void savedNetwork(String &ssid, String &pass)
+void startConnect(const Credential &entry)
 {
-  wifi_config_t conf;
-  memset(&conf, 0, sizeof(conf));
-  if (esp_wifi_get_config(WIFI_IF_STA, &conf) == ESP_OK) {
-    ssid = String(reinterpret_cast<char *>(conf.sta.ssid));
-    pass = String(reinterpret_cast<char *>(conf.sta.password));
-  } else {
-    ssid = "";
-    pass = "";
+  if (!Station_Try(entry)) {
+    sendError(ERR_UNABLE_TO_CONNECT);
+    return;
   }
-}
-
-// The esp32 core keeps the network in NVS on every begin() (storage is chosen once, when Wi-Fi first starts, and
-// Net_Begin starts it with persistence on), so this is the same place the setup portal saves to.
-void startConnect(const String &ssid, const String &pass)
-{
-  savedNetwork(old_ssid, old_pass);
-  want_ssid = ssid;
   job = Job::Connect;
   job_ms = millis();
   Diag_Event(DiagEvent::JoinStart);
   Diag_Memory(DiagPhase::JoinStart);
   sendError(ERR_NONE);
   sendState(STATE_PROVISIONING);
-  if (Net_Connected()) {
-    WiFi.disconnect(false, false);  // a fresh attempt, even for the network we are on (new password, same name)
-  }
-  WiFi.begin(ssid.c_str(), pass.length() ? pass.c_str() : nullptr);
 }
 
 void finishConnect(bool ok)
@@ -156,25 +135,14 @@ void finishConnect(bool ok)
     sendResult(CMD_WIFI, strings, 1);
     return;
   }
-  // Put the previous network back (or forget the bad one) so a typo does not cost the working setup.
-  if (old_ssid.length()) {
-    WiFi.begin(old_ssid.c_str(), old_pass.length() ? old_pass.c_str() : nullptr);
-  } else {
-    WiFi.disconnect(false, true);
-  }
   sendState(STATE_AUTHORIZED);
   sendError(ERR_UNABLE_TO_CONNECT);
 }
 
 void pollConnect()
 {
-  wl_status_t status = WiFi.status();
-  uint32_t waited = millis() - job_ms;
-  if (status == WL_CONNECTED && WiFi.SSID() == want_ssid) {
-    finishConnect(true);
-  } else if (waited > CONNECT_TIMEOUT_MS || (status == WL_CONNECT_FAILED && waited > FAST_FAIL_AFTER_MS)) {
-    finishConnect(false);
-  }
+  int result = Station_Result();
+  if (result) finishConnect(result > 0);
 }
 
 void startScan()
@@ -198,7 +166,7 @@ void finishScan(int found)
 {
   job = Job::None;
   size_t sent = 0;
-  for (int i = 0; i < found && sent < MAX_SCAN_RESULTS; i++) {
+  for (int i = 0; i < found && i < 64 && sent < MAX_SCAN_RESULTS; i++) {
     String ssid = WiFi.SSID(i);
     bool dup = false;
     for (int j = 0; j < i && !dup; j++) {
@@ -224,6 +192,7 @@ void pollScan()
   int found = WiFi.scanComplete();
   if (found == WIFI_SCAN_RUNNING) {
     if (millis() - job_ms > SCAN_TIMEOUT_MS) {
+      esp_wifi_scan_stop();
       WiFi.scanDelete();
       job = Job::None;
       Diag_Event(DiagEvent::ScanEnd, -2, millis()-job_ms);
@@ -253,17 +222,15 @@ void handleCommand(uint8_t command, const uint8_t *data, size_t len)
         sendError(ERR_INVALID_RPC);
         return;
       }
-      if (job == Job::Connect) {
-        return;  // already joining; the answer to that attempt is on its way
+      if (job != Job::None || memchr(data + 1, 0, ssid_len) ||
+          memchr(data + 2 + ssid_len, 0, pass_len)) {
+        sendError(ERR_INVALID_RPC);
+        return;
       }
-      String ssid, pass;
-      for (size_t i = 0; i < ssid_len; i++) {
-        ssid += (char)data[1 + i];
-      }
-      for (size_t i = 0; i < pass_len; i++) {
-        pass += (char)data[2 + ssid_len + i];
-      }
-      startConnect(ssid, pass);
+      Credential entry;
+      memcpy(entry.ssid, data + 1, ssid_len);
+      memcpy(entry.password, data + 2 + ssid_len, pass_len);
+      startConnect(entry);
       return;
     }
     case CMD_STATE: {
@@ -327,7 +294,16 @@ bool accept(uint8_t b)
   rx[rx_n++] = b;
   if (rx_n >= HEAD_LEN && rx_n == HEAD_LEN + (size_t)rx[8] + 1) {
     rx_n = 0;
-    handlePacket();
+    if (defer) {
+      uint8_t sum = 0;
+      for (size_t i = 0; i < HEAD_LEN + rx[8]; ++i) sum += rx[i];
+      if (sum == rx[HEAD_LEN + rx[8]] && rx[7] == TYPE_RPC && rx[8] >= 2 &&
+          rx[HEAD_LEN + 1] == rx[8] - 2) {
+        pending = true;
+        return true;
+      }
+    } else handlePacket();
+    mbedtls_platform_zeroize(rx, sizeof(rx));
   }
   return true;
 }
@@ -337,6 +313,7 @@ void feed(uint8_t b)
   uint32_t now = millis();
   if (rx_n && now - rx_ms > RX_GAP_MS) {
     rx_n = 0;
+    mbedtls_platform_zeroize(rx, sizeof(rx));
   }
   rx_ms = now;
   // A byte that breaks a packet may itself start the next one ("I" of a lost packet followed by a whole one).
@@ -348,8 +325,34 @@ void feed(uint8_t b)
 
 }  // namespace
 
+// Do not write to USB or start a second driver job inside the portal.
+// A framed installer request takes ownership once AP cleanup has finished.
+bool Improv_Requested()
+{
+  defer = true;
+  for (int i = 0; !pending && i < 64 && Serial.available() > 0; i++) {
+    int b = Serial.read();
+    if (b >= 0) feed(uint8_t(b));
+  }
+  defer = false;
+  if (rx_n && millis() - rx_ms > RX_GAP_MS) {
+    rx_n = 0;
+    mbedtls_platform_zeroize(rx, sizeof(rx));
+  }
+  return pending;
+}
+
 void Improv_Poll()
 {
+  if (pending) {
+    pending = false;
+    handlePacket();
+    mbedtls_platform_zeroize(rx, sizeof(rx));
+  }
+  if (rx_n && millis() - rx_ms > RX_GAP_MS) {
+    rx_n = 0;
+    mbedtls_platform_zeroize(rx, sizeof(rx));
+  }
   for (int i = 0; i < 512 && Serial.available() > 0; i++) {
     int b = Serial.read();
     if (b >= 0) {

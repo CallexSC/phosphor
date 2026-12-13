@@ -9,3 +9,6 @@ void Improv_Poll();
 
 // True during a USB-requested join or scan; other Wi-Fi operations must wait.
 bool Improv_Busy();
+
+// Hand off a complete installer request after portal shutdown.
+bool Improv_Requested();

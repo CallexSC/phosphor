@@ -15,11 +15,12 @@
 //   POST /update   multipart firmware .bin            (X-Token header)
 //   POST /assets   multipart asset pack (build/assets.bin), restarts (X-Token header)
 //   POST /name     name=phosphor-desk, restarts          (X-Token header)
-//   POST /wifi-reset  forget Wi-Fi, restarts to setup (X-Token header)
+//   POST /wifi-reset  forget Wi-Fi, restarts offline (X-Token header)
 
 #include <WiFi.h>
 #include <atomic>
-#include <WiFiManager.h>
+#include "Portal.h"
+#include "Station.h"
 #include <ESPmDNS.h>
 #include <WebServer.h>
 #include <Update.h>
@@ -54,7 +55,7 @@ static bool services_started = false;
 static uint32_t time_synced_ms = 0;
 static uint32_t last_retry_ms = 0;
 static uint32_t retry_count = 0;
-static uint32_t portal_started_ms = 0; // setup task only
+
 
 // Arduino event callback runs in task context; numeric data only.
 static void diagnosticWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
@@ -67,14 +68,14 @@ static void diagnosticWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
   }
 }
 
-// WiFiManager still waits synchronously inside autoConnect() and portal saves.
-// A temporary setup task owns both WiFiManager and Improv until provisioning
-// ends. The Arduino loop owns rendering, HTTP, NTP and subsequent reconnects.
+// Only the loop starts a worker. It suspends normal HTTP and hands off
+// exclusive station/USB ownership until the worker publishes completion.
 static std::atomic<bool> setup_running{false};
-static std::atomic<bool> setup_portal_active{false};
 static std::atomic<bool> reset_requested{false};
-static bool startup_force_portal = false;
-static String saved_setup_name;  // published before setup_running becomes false
+static bool portal_requested = false;
+static bool station_ready = false;
+static bool portal_error = false;
+static char saved_setup_name[32];
 
 static bool ota_authorized = false;
 static bool assets_ok = false;  // the asset pack upload so far
@@ -356,6 +357,11 @@ static void setupRoutes()
   });
 
   server.on("/cmd", HTTP_POST, []() {
+    // Synthetic input must never authorize setup, reset or password display.
+    if (state.mode == Mode::Settings && server.arg("name") == "touch") {
+      server.send(403, "text/plain", "physical touch required");
+      return;
+    }
     String reply = board().command(server.arg("name"), server.arg("arg"));
     if (reply.length()) {
       server.send(200, "application/json", reply + "\n");
@@ -447,7 +453,7 @@ static void setupRoutes()
       server.send(401, "text/plain", "unauthorized\n");
       return;
     }
-    server.send(200, "text/plain", "OK, opening setup portal\n");
+    server.send(200, "text/plain", "OK, restarting offline\n");
     delay(300);
     Net_ResetWifi();
   });
@@ -463,7 +469,8 @@ static void startServices()
   MDNS.addService("http", "tcp", 80);
   MDNS.addServiceTxt("http", "tcp", "device", "phosphor");
   configTzTime(prefs.getString("tz", TZ_ISTANBUL).c_str(), "pool.ntp.org", "time.google.com");
-  setupRoutes();
+  static bool registered = false;
+  if (!registered) { setupRoutes(); registered = true; }
   server.begin();
   services_started = true;
   Diag_Event(DiagEvent::Services);
@@ -486,94 +493,53 @@ static void syncTime()
 
 static void resetWifiAndRestart()
 {
-  WiFiManager wm;
-  wm.setDebugOutput(false);
-  wm.resetSettings();
-  ESP.restart();
+  if (Station_Reset()) ESP.restart();
+  reset_requested = false;
+  board().showNotice("Reset failed", "Check storage");
 }
 
-static void configureStation()
+static void provisioningTask(void *)
 {
-  WiFi.persistent(true);
-  WiFi.setHostname(state.name.c_str());
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-}
-
-static String runProvisioning(bool force_portal)
-{
-  String configured_name;
-  configureStation();
-  {
-    // Keep the parameter alive until after the manager is destroyed.
-    WiFiManagerParameter name_param("name", "Device name (e.g. desk)", state.name.c_str(), 31);
-    WiFiManager wm;
-    wm.setDebugOutput(false);
-    if (force_portal) wm.resetSettings();
-    wm.addParameter(&name_param);
-    wm.setTitle("Setup");
-    wm.setHostname(state.name.c_str());
-    wm.setConnectTimeout(20);
-    wm.setSaveConnectTimeout(20);
-    wm.setConfigPortalTimeout(wm.getWiFiIsSaved() ? 180 : 0);
-    wm.setConfigPortalBlocking(false);
-    wm.setAPCallback([](WiFiManager *) {
-      // Do not touch the display or DeviceState from this task.
-      portal_started_ms = millis();
-      setup_portal_active.store(true);
-      Diag_Event(DiagEvent::PortalStart);
-      Diag_Memory(DiagPhase::PortalStart);
-    });
-    wm.setSaveConfigCallback([&]() {
-      configured_name = sanitizeName(name_param.getValue());
-    });
-
-    wm.autoConnect(apName().c_str());
-    uint32_t last_diag = millis();
-    while (wm.getConfigPortalActive() && !reset_requested.load()) {
-      if (millis() - last_diag >= 30000) {
-        last_diag = millis();
-        Diag_Stack(DiagTask::WifiSetup);
-        Diag_Memory(DiagPhase::Periodic);
-      }
-      Improv_Poll();
-      // Do not process portal requests while an Improv scan or join is active.
-      if (!Improv_Busy()) {
-        if (Net_Connected()) {
-          wm.stopConfigPortal();
-        } else {
-          wm.process();
-        }
-      }
-      delay(5);
-    }
-    if (reset_requested.load()) {
-      wm.resetSettings();
-      ESP.restart();
-    }
-  }  // release portal resources and restore WiFiManager's persistence policy
-  if (setup_portal_active.exchange(false))
-    Diag_Event(DiagEvent::PortalEnd, millis() - portal_started_ms);
-  WiFi.setAutoReconnect(true);
-  return configured_name;
-}
-
-static void provisioningTask(void *arg)
-{
-  const uint32_t started = millis();
+  uint32_t started = millis();
   Diag_Event(DiagEvent::ProvisionStart);
   Diag_Memory(DiagPhase::ProvisionStart);
-  saved_setup_name = runProvisioning(*static_cast<const bool *>(arg));
+  if (!station_ready) station_ready = Station_Begin(state.name.c_str());
+  if (portal_requested && station_ready) {
+    char name[32]{};
+    auto reason = Portal_Run(apName().c_str(), name);
+    if (reason == PortalStop::Saved) memcpy(saved_setup_name, name, sizeof(name));
+    portal_error = reason == PortalStop::Error;
+  } else if (station_ready) {
+    Station_Retry();
+  } else {
+    portal_error = true;
+  }
   Diag_Event(DiagEvent::ProvisionEnd, millis()-started, Net_Connected());
   Diag_Stack(DiagTask::WifiSetup);
   Diag_Memory(DiagPhase::ProvisionEnd);
-  // Publish the result only after the manager is gone; Net_Loop can now take
-  // over Improv, and the normal HTTP server can safely bind to port 80.
   setup_running.store(false);
   vTaskDelete(nullptr);
 }
 
-void Net_Begin(bool force_portal)
+static void startWorker(bool portal)
+{
+  portal_requested = portal;
+  portal_error = false;
+  Portal_Prepare();
+  setup_running = true;
+  if (xTaskCreatePinnedToCore(provisioningTask, "wifi_setup", 8192,
+                              nullptr, 1, nullptr, 0) != pdPASS) {
+    Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::WifiSetup);
+    portal_error = true;
+    if (!station_ready) {
+      station_ready = Station_Begin(state.name.c_str());
+      if (station_ready) Station_Retry();
+    }
+    setup_running = false;
+  }
+}
+
+void Net_Begin()
 {
   prefs.begin("rlcd", false);
   state.name = prefs.getString("name", defaultName());
@@ -585,62 +551,40 @@ void Net_Begin(bool force_portal)
   tzset();
 
   WiFi.onEvent(diagnosticWifiEvent);
-  startup_force_portal = force_portal;
-  setup_running.store(true);
-  if (xTaskCreatePinnedToCore(provisioningTask, "wifi_setup", 8192,
-                              &startup_force_portal, 1, nullptr, 0) != pdPASS) {
-    // Keep the device usable even if the setup task cannot be allocated.
-    // USB Improv and saved-network retries remain available in Net_Loop.
-    Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::WifiSetup);
-    configureStation();
-    if (force_portal) {
-      WiFiManager wm;
-      wm.setDebugOutput(false);
-      wm.resetSettings();
-      configureStation();
-    }
-    WiFi.begin();
-    setup_running.store(false);
-  }
+  startWorker(false);
   Diag_Memory(DiagPhase::NetworkStarted);
   state.dirty = true;
 }
 
 void Net_Loop()
 {
-  static bool was_setup_running = false;
-  static bool was_portal_active = false;
-  const bool running = setup_running.load();
-  const bool portal = setup_portal_active.load();
   static bool cleanup_pending = false;
   static uint32_t cleanup_since = 0;
-  if (was_setup_running && !running) { cleanup_pending = true; cleanup_since = millis(); }
+  static int last_status = -1;
+  int status = Net_SetupStatus();
+  if (last_status != status) {
+    last_status = status;
+    state.dirty = true;
+  }
+  if (setup_running.load()) return;
+  if (portal_requested) {
+    portal_requested = false;
+    cleanup_pending = true;
+    cleanup_since = last_retry_ms = millis();
+    state.dirty = true;
+  }
   if (cleanup_pending && millis()-cleanup_since >= 1000) {
     cleanup_pending = false;
     Diag_Memory(DiagPhase::NetworkCleanup);
   }
-  if (portal != was_portal_active || running != was_setup_running) {
-    state.dirty = true;
-    // A dismissible hint replaces the old full-screen provisioning lock.
-    // Do not interrupt an application the user has already opened.
-    if (portal && !was_portal_active && state.mode == Mode::Clock && board().displayOn()) {
-      state.message_title = "Wi-Fi setup";
-      state.message = apName() + " | Settings > Wi-Fi for QR code";
-      state.mode = Mode::Message;
-      state.mode_until_ms = millis() + 5000;
-    }
-    was_portal_active = portal;
-    was_setup_running = running;
-  }
-  if (running) return;  // provisioning task owns Wi-Fi and Improv
 
   if (reset_requested.load()) {
     resetWifiAndRestart();
     return;
   }
-  if (saved_setup_name.length()) {
-    String name = saved_setup_name;
-    saved_setup_name = "";
+  if (saved_setup_name[0]) {
+    String name = sanitizeName(saved_setup_name);
+    saved_setup_name[0] = 0;
     if (name != state.name) {
       prefs.putString("name", name);
       board().showNotice("Saved", (name + ".local").c_str());
@@ -661,7 +605,7 @@ void Net_Loop()
   } else if (!Improv_Busy() && millis() - last_retry_ms > WIFI_RETRY_MS) {
     last_retry_ms = millis();
     Diag_Event(DiagEvent::Retry, ++retry_count, WIFI_RETRY_MS);
-    WiFi.begin();  // retries the saved network
+    Station_Retry();
   }
   if (services_started && Net_Connected()) {
     server.handleClient();
@@ -670,7 +614,36 @@ void Net_Loop()
 
 bool Net_SetupActive()
 {
-  return setup_portal_active.load();
+  return portal_requested;
+}
+
+int Net_SetupStatus()
+{
+  if (setup_running.load()) {
+    if (Portal_Failed()) return 3;
+    char key[21];
+    bool showing = Portal_Key(key);
+    mbedtls_platform_zeroize(key, sizeof(key));
+    return showing ? 2 : 1;
+  }
+  return portal_error ? 4 : 0;
+}
+
+void Net_TogglePortal()
+{
+  if (portal_requested) {
+    Portal_Cancel();
+    return;
+  }
+  if (setup_running || Improv_Busy() || reset_requested) return;
+  if (services_started) {
+    server.client().stop();
+    server.stop();
+    MDNS.end();
+    services_started = false;
+  }
+  startWorker(true);
+  state.dirty = true;
 }
 
 String Net_SetupApName()
@@ -695,10 +668,8 @@ int Net_Rssi()
 
 void Net_ResetWifi()
 {
-  // Never reset the driver from the UI while WiFiManager is using it.
-  // If the task finishes between these operations, Net_Loop handles the request.
-  reset_requested.store(true);
-  if (!setup_running.load()) resetWifiAndRestart();
+  reset_requested = true;
+  Portal_Cancel();
 }
 
 void Net_SetTimezone(const char *posix_tz)

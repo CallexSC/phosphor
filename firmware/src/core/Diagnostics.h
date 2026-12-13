@@ -13,19 +13,19 @@
  X(ProvisionStart,3,"NET","provisioning started") \
  X(ProvisionEnd,3,"NET","provisioning ended elapsed_ms=%ld connected=%ld") \
  X(PortalStart,3,"NET","portal started") \
- X(PortalEnd,3,"NET","portal stopped elapsed_ms=%ld") \
+ X(PortalEnd,3,"NET","portal stopped elapsed_ms=%ld reason=%ld") \
  X(LinkUp,3,"NET","station associated") \
  X(GotIp,3,"NET","IP acquired") \
  X(LostIp,2,"NET","IP lost") \
  X(LinkDown,2,"NET","link down reason=%ld") \
- X(JoinFail,2,"NET","Improv join failed elapsed_ms=%ld") \
+ X(JoinFail,2,"NET","candidate join failed elapsed_ms=%ld") \
  X(Retry,3,"NET","saved network retry=%ld interval_ms=%ld") \
  X(Rssi,4,"NET","rssi_dbm=%ld") \
  X(Services,3,"NET","network services started") \
  X(TimeSync,3,"NET","RTC synchronized") \
  X(Timezone,3,"NET","timezone updated") \
- X(JoinStart,3,"NET","Improv join started") \
- X(JoinEnd,3,"NET","Improv join result=%ld elapsed_ms=%ld") \
+ X(JoinStart,3,"NET","candidate join started") \
+ X(JoinEnd,3,"NET","candidate join result=%ld elapsed_ms=%ld") \
  X(ScanStart,3,"NET","Improv scan started") \
  X(ScanEnd,3,"NET","Improv scan result=%ld elapsed_ms=%ld") \
  X(Stack,4,"MEM","task=%ld stack_min_free_bytes=%ld") \

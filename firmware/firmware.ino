@@ -154,7 +154,7 @@ static void handleKey()
   }
   if (down && !long_done && now - down_ms > LONG_PRESS_MS) {
     long_done = true;
-    board().showNotice("Resetting Wi-Fi", "Setup network will open");
+    board().showNotice("Resetting Wi-Fi", "Open Settings > Wi-Fi");
     delay(1500);
     Net_ResetWifi();
   }
@@ -209,7 +209,7 @@ void setup()
   readSensors();
 
   board().showNotice("Phosphor", "Starting...");
-  Net_Begin(false);
+  Net_Begin();
   // Audio starts in its own task: if a codec ever hangs, the screen, HTTP API and OTA keep working.
   if (xTaskCreatePinnedToCore(audioInitTask, "audio_init", 6144, nullptr, 3, nullptr, 0) != pdPASS)
     Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::AudioInit);

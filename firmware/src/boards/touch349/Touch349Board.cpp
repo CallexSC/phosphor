@@ -480,12 +480,13 @@ void Touch349Board::show(const uint16_t *landscape)
   }
   unfold_next_ = false;
   push(out);
+  shown_private_ = Net_SetupActive();
   shown_ = out;
 }
 
 bool Touch349Board::snapshot(uint8_t *out)
 {
-  if (!shown_) {
+  if (!shown_ || shown_private_) {
     return false;
   }
   memcpy(out, shown_, frameBytes());
@@ -672,7 +673,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     if (!boot_held_ && now_ms - boot_down_ms_ >= WIFI_RESET_HOLD_MS) {
       boot_held_ = true;
       setDisplayOn(true);
-      showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("The setup network will open", "Kurulum ağı açılacak"));
+      showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Open Settings > Wi-Fi", "Ayarlar > Wi-Fi"));
       delay(1500);
       Net_ResetWifi();
     }
