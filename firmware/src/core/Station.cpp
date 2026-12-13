@@ -402,7 +402,7 @@ int Station_Result()
   return -1;
 }
 
-bool Station_Scan()
+static bool startScan(bool automatic)
 {
   if (!ready || !statusNow.enabled || job == Job::Save || job == Job::Select) return false;
   if (job == Job::AutoScan) { job = Job::Scan; publish(NetResult::Scanning); return true; }
@@ -416,10 +416,14 @@ bool Station_Scan()
   if (esp_wifi_scan_start(&cfg, false) != ESP_OK) return false;
   Diag_Event(DiagEvent::ScanStart);
   Diag_Memory(DiagPhase::ScanStart);
-  job = Job::Scan;
-  publish(NetResult::Scanning);
+  // Only an explicit scan owns the foreground result. Automatic recovery
+  // carries that result through completion, backoff and reassociation.
+  job = automatic ? Job::AutoScan : Job::Scan;
+  if (!automatic) publish(NetResult::Scanning);
   return true;
 }
+
+bool Station_Scan() { return startScan(false); }
 
 int Station_ScanResult()
 {
@@ -507,6 +511,5 @@ void Station_Tick(bool usbBusy)
   for (const auto &p : slots) if (p.ssid[0] && p.automatic) eligible = true;
   if (!eligible) { retryAt = now + 30000; return; }
   attempted = 0;
-  if (Station_Scan()) job = Job::AutoScan;
-  else schedule();
+  if (!startScan(true)) schedule();
 }
