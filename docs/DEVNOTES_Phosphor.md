@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-13
-**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 compiled. B1 compiled. B2 compiled. B3 in progress. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
+**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 compiled. B1 compiled. B2 compiled. B3 compiled. C1/C2 deferred. Next gates are credential protection and authorized hardware validation. See sections 12–17 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
 
 ## 1. Scope and upstream baseline
 
@@ -139,10 +139,11 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [ ] Physically validate A1/A2, including diagnostic backpressure, memory/stack usage and credential exclusion.
 - [x] A3: Implement secure, explicitly activated captive portal with timeout.
 - [x] A4: Centralize network operations and implement persistent multi-profile storage.
-- [ ] Investigate hardware-backed NVS encryption with the pinned SDK; validate before irreversible provisioning.
+- [x] Investigate hardware-backed NVS encryption with the pinned SDK (sections 12–13).
+- [ ] Validate protection and recovery on hardware before real credentials or irreversible provisioning.
 - [x] A5: Implement touchscreen Wi-Fi setup and saved-network management.
 - [x] Verify V2 SDMMC pin mapping and implement mounting (hardware pending).
-- [ ] Extend existing audio engine for local playback and add player UI.
+- [x] Extend existing audio engine for local playback and add player UI.
 - [ ] Implement appointment storage, browser editor and display if schedule permits.
 - [ ] On hardware arrival: validate revision detection, display, touch, RTC, charging, Wi-Fi, SD and audio on the prepared custom firmware. Keep the upstream build available as a diagnostic fallback.
 - [ ] Test fresh boot, incorrect passwords, unavailable networks, card removal, EOF, long playback, memory pressure, reboots and OTA on custom firmware.
@@ -276,9 +277,9 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 | A5 | Touchscreen Wi-Fi and saved network UI | Compiled, hardware pending |
 | B1 | Verify SDMMC mapping and mount microSD | Compiled, hardware pending |
 | B2 | Local MP3 playback through existing engine | Compiled, hardware pending |
-| B3 | Retro Hi-Fi player UI | Planned |
-| C1 | Appointment persistence/browser management | Planned |
-| C2 | Appointment display | Planned; must not delay shipping |
+| B3 | Retro Hi-Fi player UI | Compiled, hardware pending |
+| C1 | Appointment persistence/browser management | Deferred pending privacy and recovery work |
+| C2 | Appointment display | Deferred with C1 |
 
 Encryption compatibility investigation can proceed alongside A2–A4; irreversible hardware provisioning remains a separate approval gate. Milestones are isolated commits, not mandatory separate flashing cycles. Continue source analysis, implementation, compilation and static review before delivery. Test prepared custom firmware first; keep upstream as diagnostic fallback. Preserve OTA layout, existing features and shared firmware for all three devices.
 
@@ -393,3 +394,14 @@ Targeted vendored Audio.cpp/h fixes cover invalid opens, short reads, paused-fil
 ## 17. B3 integration and MD-349 — 2026-12-13
 
 B2 committed locally at 90d497b. During cross-feature recovery review found an A4 regression. Station.cpp published Scanning before switching to AutoScan, then retained Scanning through retries or successful connections, blocking later foreground commands. Separated foreground and automatic scan startup. A manual request can still adopt an automatic scan. Checked call sites, result paths and whitespace. No new allocations. Isolate this fix in Git and verify with the B3 boundary build. On hardware check manual scan and setup immediately after automatic recovery with and without local audio.
+
+The B3 build includes the isolated Station.cpp fix 976129d. Md349.cpp uses the existing 640 × 172 VFD canvas with a turquoise, green or amber face, PHOSPHOR / MD-349 / DIGITAL AUDIO SYSTEM, clipped scrolling filename, index and list-limit indicator (+), file extension, engine bitrate and sample rate when available during play, volume, elapsed/total and progress. Unavailable duration shows dashes. Display text follows VFD uppercase and glyph coverage. One 14-band analyzer uses existing mono-output player data. Six 100 × 48 controls share drawing and hit rectangles. No new task, canvas or decoder. A few timer/flag fields plus short stack strings, a view and 14 levels. Check visual contrast, text fit, actual refresh, audio and input timing on device.
+
+NO CARD opens “Restart MP3 player?” on tap. No dismisses, Yes sends only the player retry. CARD ERROR and NO TRACKS have direct retry. LocalPlayer.cpp clears the published view only when the mailbox accepts retry. Existing owner halts, remounts and refreshes without automatic playback or a network restart. Host checks covered key geometry inside the theme border, no overlaps, long-name scroll range, metadata bounds, labels, No path and scan call sites. Reviewed source changes and git diff --check. See PHYSICAL_TEST_PLAN.md for pending stress, I/O fault and setup tests.
+First B3 attempt exited with Windows 0xc0000142 without a source diagnostic. Unchanged Windows PowerShell retry .\build.ps1 -SkipLibraryInstall passed including the privacy check, no compiler warnings. Build ID v2.0.3-12-g976129d reflects the pre-commit HEAD. Compile 556.34 s, total 558.68 s. Sketch 2,182,446 B (+1,620 vs B2), application 2,182,592 B (+1,616), OTA remaining 2,536,000 B (-1,616), static RAM 123,728 B (+8), compiler remaining 203,952 B (-8). Verified 16,777,216 B merged and separate 932,532 B asset pack (76 items), both sizes unchanged. Application SHA-256 F754803F35561A019196692AE4F44C4C40896F7A33504899257B0B0FE383411F. Below soft limits for application, static RAM and assets. Physical performance, NVS utilization, runtime memory margins and security remain unverified. Local work only, no push or deployment.
+
+### Scope after B3
+
+Keep the shipping checkpoint free of C1/C2. The existing LAN HTTP routes in core/net.cpp expose settings reads and allow a custom header for writes without authenticating a user. Remote screenshots and synthetic commands would also need explicit appointment privacy controls. In gadget/Settings.cpp the ffat partition is actually mounted as LittleFS with format-on-failure and settings replacement deletes before rename. Do not copy those behaviors for private records. The settings time zone converter produces a fixed POSIX offset even though the network time service accepts POSIX rules. Adding private calendar data safely would expand the security, storage recovery and timekeeping test scope before the first hardware pass. No appointment data or endpoints added.
+
+For later C1, address authenticated private editing, non-destructive mount handling, bounded versioned records with recoverable replacement and offline civil-time semantics including DST gaps, overlaps and zone changes first. C2 requires a valid clock indication, chronological local display and snapshot protection. Prioritize the consolidated hardware plan and credential gates over both.

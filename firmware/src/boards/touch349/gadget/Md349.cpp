@@ -2,7 +2,7 @@
 #include "LocalPlayer.h"
 #include "Apps.h"
 #include "Radio.h"
-#include "Vfd.h"
+#include "Theme.h"
 
 namespace {
 using namespace vfd;
@@ -17,8 +17,12 @@ void icon(int x, int y, uint16_t color)
   }
 }
 
-void enter() { player::request(Action::Open); }
-void leave() { player::request(Action::Close); }
+bool confirming, meterLive;
+int lastIndex;
+uint32_t shownAt;
+
+void enter() { confirming = false; lastIndex = -1; player::request(Action::Open); }
+void leave() { confirming = false; player::request(Action::Close); }
 
 const char *cardText(media::State s)
 {
@@ -31,32 +35,124 @@ const char *cardText(media::State s)
   }
 }
 
+using player::Mode;
+using media::State;
+using px::rgb;
+constexpr uint16_t glass = rgb(4, 12, 16), edge = rgb(46, 73, 78);
+constexpr Ink label{rgb(176, 199, 193)};
+
+Ink phosphor()
+{
+  switch (theme::current()) {
+    case theme::VFD: return {rgb(85, 255, 232), rgb(12, 79, 78)};
+    case theme::C64: return {rgb(143, 255, 125)};
+    default: return {rgb(255, 191, 74)};
+  }
+}
+
+void center(const char *s, int x, int y, int pitch, Ink ink)
+{
+  text(s, x - textWidth(s, pitch) / 2, y, pitch, ink);
+}
+
+struct Key {
+  int x, y, w, h;
+  bool hit(int tx, int ty) const { return tx >= x && tx < x+w && ty >= y && ty < y+h; }
+  void draw(const char *title, Ink ink, bool primary = false) const
+  {
+    rect(x, y, w, h, primary ? ink.c : rgb(19, 34, 39));
+    frame(x, y, w, h, primary ? ink.c : edge);
+    center(title, x+w/2, y+h/2-7, 2, primary ? Ink{glass} : ink);
+  }
+};
+constexpr Key retry{125, 44, 390, 105}, yes{135, 101, 175, 56}, no{330, 101, 175, 56};
+Key transport(int i) { return {10 + 104*i, 115, 100, 48}; }
+
+bool canRetry(State s) { return s == State::NoCard || s == State::Error || s == State::Empty; }
+
+void counter(char *dst, uint32_t seconds)
+{
+  if (seconds >= 3600000) strlcpy(dst, "--:--", 8);
+  else if (seconds >= 60000) snprintf(dst, 8, "%luh", (unsigned long)seconds / 3600);
+  else snprintf(dst, 8, "%lu:%02lu", (unsigned long)seconds / 60, (unsigned long)seconds % 60);
+}
+
+void deck(const player::View &v, Ink ink)
+{
+  char line[48], elapsed[8], duration[8] = "--:--";
+  snprintf(line, sizeof(line), "%03d/%03d%s", v.index+1, v.count, v.limited ? "+" : "");
+  text(line, 12, 39, 2, ink);
+  if (v.index != lastIndex) { shownAt = millis(); lastIndex = v.index; }
+  int spill = textWidth(v.name, 2) - 342;
+  int offset = 0;
+  if (spill > 0) {
+    int t = ((millis() - shownAt) / 36) % (spill + 90);
+    offset = constrain(t - 40, 0, spill);
+  }
+  clip(118, 34, 462, 58);
+  text(v.name, 118-offset, 39, 2, ink);
+  noClip();
+
+  counter(elapsed, v.elapsed);
+  if (v.duration) counter(duration, v.duration);
+  snprintf(line, sizeof(line), "%s / %s", elapsed, duration);
+  text(line, 12, 65, 2, label);
+  const char *ext = strrchr(v.name, '.');
+  int x = text(ext ? ext+1 : "", 205, 65, 2, ink);
+  if (v.mode == Mode::Invalid) text("INVALID TRACK", x+14, 65, 2, ink);
+  else if (v.mode == Mode::Ended) text("END", x+14, 65, 2, ink);
+  else if (v.mode == Mode::Paused) text("PAUSED", x+14, 65, 2, ink);
+  else if (v.mode == Mode::Playing) {
+    if (v.bitrate >= 1000 && v.bitrate < 10000000) {
+      snprintf(line, sizeof(line), "%lu KBPS", (unsigned long)v.bitrate/1000);
+      x = text(line, x+8, 65, 2, label);
+    }
+    if (v.rate && v.rate < 1000000) {
+      snprintf(line, sizeof(line), "%lu HZ", (unsigned long)v.rate);
+      text(line, x+8, 65, 2, label);
+    }
+  } else text("BROWSE", x+14, 65, 2, label);
+
+  int progress = v.duration ? uint64_t(min(v.elapsed, v.duration))*56/v.duration : 0;
+  for (int i = 0; i < 56; ++i) rect(12+8*i, 94, 6, 6, i < progress ? ink.c : edge);
+  uint8_t levels[RADIO_BANDS]{};
+  if (v.mode == Mode::Playing) Radio_Levels(levels);
+  for (int i = 0; i < RADIO_BANDS; ++i)
+    for (int j = 0; j < 10; ++j)
+      rect(477+11*i, 96-6*j, 8, 4, j < levels[i] ? ink.c : rgb(22, 43, 45));
+
+  const char *buttons[] = {"PREV", v.mode == Mode::Playing ? "PAUSE" : "PLAY", "NEXT", "STOP", "VOL-", "VOL+"};
+  for (int i = 0; i < 6; ++i) transport(i).draw(buttons[i], ink, i == 1);
+}
+
 void draw(const DateTime &)
 {
-  clear();
+  clear(glass);
   auto v = player::snapshot();
-  text("MD-349", 12, 9, 2, HOT_INK);
-  if (v.mode == player::Mode::Unavailable) {
-    text("AUDIO BUSY - REOPEN", 90, 72, 2, LIT_INK);
-    return;
-  }
-  if (v.card != media::State::Ready) {
-    text(cardText(v.card), 110, 56, 3, LIT_INK);
-    if (v.card != media::State::Checking) text("TAP TO RETRY", 110, 110, 2, DIM_INK);
-    return;
-  }
-  char line[64];
-  snprintf(line, sizeof(line), "%d/%d   %lu:%02lu / %lu:%02lu    VOL %d", v.index + 1, v.count,
-           (unsigned long)v.elapsed / 60, (unsigned long)v.elapsed % 60,
-           (unsigned long)v.duration / 60, (unsigned long)v.duration % 60, Radio_Volume());
-  text(line, 120, 9, 2, DIM_INK);
-  text(v.name, 12, 44, 2, LIT_INK);
-  if (v.mode == player::Mode::Invalid) text("INVALID TRACK", 12, 77, 2, HOT_INK);
-  else if (v.mode == player::Mode::Ended) text("END", 12, 77, 2, HOT_INK);
-  const char *buttons[] = {"PREV", v.mode == player::Mode::Playing ? "PAUSE" : "PLAY", "NEXT", "STOP", "VOL-", "VOL+"};
-  for (int i = 0; i < 6; ++i) {
-    frame(4 + i * 106, 112, 101, 54, DIM);
-    text(buttons[i], 12 + i * 106, 130, 2, LIT_INK);
+  meterLive = v.mode == Mode::Playing;
+  Ink ink = phosphor();
+  text("PHOSPHOR", 12, 11, 2, label);
+  text("MD-349", 124, 11, 2, ink);
+  text("DIGITAL AUDIO SYSTEM", 215, 11, 2, label);
+  char volume[12];
+  snprintf(volume, sizeof(volume), "VOL %03d", Radio_Volume());
+  text(volume, 545, 11, 2, ink);
+  rect(11, 30, 618, 1, edge);
+
+  if (v.card != State::NoCard || v.mode == Mode::Unavailable) confirming = false;
+  if (v.mode == Mode::Unavailable) center("AUDIO BUSY - REOPEN", 320, 86, 2, label);
+  else if (confirming) {
+    center("Restart MP3 player?", 320, 56, 3, ink);
+    yes.draw("Yes", ink);
+    no.draw("No", ink);
+  } else if (v.card == State::Ready) deck(v, ink);
+  else {
+    lastIndex = -1;
+    center(cardText(v.card), 320, 72, 3, ink);
+    if (canRetry(v.card)) {
+      frame(retry.x, retry.y, retry.w, retry.h, edge);
+      center("TAP TO RETRY", 320, 111, 2, label);
+    }
   }
 }
 
@@ -64,23 +160,32 @@ bool gesture(Gesture g, int x, int y)
 {
   if (g != Gesture::Tap) return false;
   auto v = player::snapshot();
-  if (v.mode == player::Mode::Unavailable) return true;
-  if (v.card != media::State::Ready) {
-    if (v.card != media::State::Checking) player::request(Action::Retry);
+  if (v.mode == Mode::Unavailable) return true;
+  if (confirming) {
+    if (no.hit(x,y)) confirming = false;
+    else if (yes.hit(x,y)) {
+      confirming = false;
+      if (v.card == State::NoCard) player::request(Action::Retry);
+    }
     return true;
   }
-  if (y < 110) return true;
-  switch (x / 106) {
-    case 0: player::request(Action::Previous); break;
-    case 1: player::request(Action::Toggle); break;
-    case 2: player::request(Action::Next); break;
-    case 3: player::request(Action::Stop); break;
-    case 4: Radio_SetVolume(Radio_Volume() - 5); break;
-    case 5: Radio_SetVolume(Radio_Volume() + 5); break;
+  if (v.card != State::Ready) {
+    if (retry.hit(x,y) && canRetry(v.card)) {
+      if (v.card == State::NoCard) confirming = true;
+      else player::request(Action::Retry);
+    }
+    return true;
+  }
+  for (int i = 0; i < 6; ++i) {
+    if (!transport(i).hit(x,y)) continue;
+    constexpr Action controls[] = {Action::Previous, Action::Toggle, Action::Next, Action::Stop};
+    if (i < 4) player::request(controls[i]);
+    else Radio_SetVolume(Radio_Volume() + (i == 4 ? -5 : 5));
+    break;
   }
   return true;
 }
-uint32_t interval() { return 150; }
+uint32_t interval() { return meterLive ? 66 : 150; }
 }
 
 const App APP_MD349 = {"md349", "MD-349", "MD-349", icon, true, true, enter, leave, draw, gesture, nullptr, interval};

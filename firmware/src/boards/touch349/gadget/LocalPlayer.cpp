@@ -135,8 +135,10 @@ void command(Audio &audio, Action action)
 void request(Action action)
 {
   portENTER_CRITICAL(&lock);
-  if (action == Action::Open || action == Action::Close || pending == Action::None) pending = action;
-  if (action == Action::Open || action == Action::Retry) published = {};
+  if (action == Action::Open || action == Action::Close || pending == Action::None) {
+    pending = action;
+    if (action == Action::Open || action == Action::Retry) published = {};
+  }
   portEXIT_CRITICAL(&lock);
 }
 
