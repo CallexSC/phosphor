@@ -273,15 +273,15 @@ PortalStop Portal_Run(const char *ssid, char name[32])
 {
   uint32_t start = millis();
   if (cancel.load()) return PortalStop::Cancel;
+  Station_Interrupt();
   PortalStop reason = startRadio(ssid) ? serve(name) : PortalStop::Error;
   portENTER_CRITICAL(&lock);
   mbedtls_platform_zeroize(key, sizeof(key));
   portEXIT_CRITICAL(&lock);
   if (reason != PortalStop::Saved) {
-    Station_Cancel();
     if (esp_wifi_stop() != ESP_OK || esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK ||
         esp_wifi_start() != ESP_OK) ESP.restart();
-    if (reason != PortalStop::Usb) Station_Retry();
+    Station_Restore();
   } else if (esp_wifi_set_mode(WIFI_MODE_STA) != ESP_OK) ESP.restart();
   Diag_Event(DiagEvent::PortalEnd, millis() - start, int(reason));
   return reason;

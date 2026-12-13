@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-13
-**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 next. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
+**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 next. See section 12 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
 
 ## 1. Scope and upstream baseline
 
@@ -138,7 +138,7 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] Compile A2, compare resource usage and push milestone (developer-reported).
 - [ ] Physically validate A1/A2, including diagnostic backpressure, memory/stack usage and credential exclusion.
 - [x] A3: Implement secure, explicitly activated captive portal with timeout.
-- [ ] A4: Centralize network operations and implement persistent multi-profile storage.
+- [x] A4: Centralize network operations and implement persistent multi-profile storage.
 - [ ] Investigate hardware-backed NVS encryption with the pinned SDK; validate before irreversible provisioning.
 - [ ] A5: Implement touchscreen Wi-Fi setup and saved-network management.
 - [ ] Verify V2 SDMMC pin mapping; mount microSD.
@@ -272,7 +272,7 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 | A1 | Offline startup | Compiled and pushed; hardware pending |
 | A2 | Bounded system/network diagnostics | Compiled and pushed; hardware pending |
 | A3 | Secure on-demand captive portal | Compiled, hardware pending |
-| A4 | Central network manager and persistent profiles | Approved |
+| A4 | Central network manager and persistent profiles | Compiled, hardware pending |
 | A5 | Touchscreen Wi-Fi and saved network UI | Approved |
 | B1 | Verify SDMMC mapping and mount microSD | Planned |
 | B2 | Local MP3 playback through existing engine | Planned |
@@ -357,3 +357,13 @@ Final A3 Windows PowerShell 5.1 build `.\build.ps1 -SkipLibraryInstall` v2.0.3-6
 | Merged image | 16,777,216 B | — |
 
 Run `python tools/check_crash_privacy.py` after each build. It passed, nm confirmed only the project init/write dump symbols and objdump confirmed registration in the early initializer. No linker flag or SDK change needed. Pinned FreeRTOS task.h documents stack high-water in bytes. Physical confirmation still pending. A4 is next. For B1, the [manufacturer V2 example](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-3.49-V2/blob/main/Arduino/examples/04_SD_Card/sdcard_bsp.cpp) specifies one-bit CLK 41, CMD 39 and D0 40. Confirm detection wiring separately.
+
+## 13. A4 network manager and saved profiles — 2026-12-13
+
+A3 local commit cff55b9, no push. Station.cpp/h, ProfileStore.cpp/h, net.cpp, Portal.cpp, Improv.cpp and Diagnostics.h now use one network task on core 0 (priority 1). The loop owns HTTP, mDNS, NTP, RTC and UI. It suspends normal HTTP before requesting AP mode. Callers post one bounded command or receive busy, and read only published metadata. The manager owns the Improv parser, setup and recovery. No cross-task task handles. The pinned core still has one internal first-failure retry. Verify event ordering under repeated cancellation. Network-task allocation failure leaves local apps usable, reports failure and needs restart. A3's temporary task becomes a resident 8192 B stack plus TCB. Portal buffers stay on that stack. Two copies of 16 × 36 B profile metadata and 24 × 35 B scan rows, status, a one-command mailbox, staged credential, timers and flags are static. Full profile passwords are read on demand. No additional framebuffer or library.
+
+The asynchronous IDF scan consumes one driver result at a time (up to 96), deduplicates the first 24, checks visibility for all slots, then releases the SDK list. No allocation proportional to all results in the app. Ten-second scan deadline. Automatic selection prefers visible eligible profiles by descending priority 9–0 and slot order. Demote a link lost within a minute for the next pass. Try one rotating invisible candidate per pass for hidden networks. Automatic joins get 10 s, manual joins 20 s. Recovery waits 5–120 s with doubling, resets after 60 s stable and does not roam away from a working link. Explicit disconnect suppresses retries until enable, a successful manual connection or reboot. Disabled state persists, shuts down radio and cancels setup. Reset forgets profiles, re-enables and restarts offline. USB responses use a capacity check and single TX call. Test backpressure and protocol integrity.
+
+Temporary ordinary NVS only. A 100 B versioned record per slot uses about six 32 B entries including blob metadata, approximately 96 entries for 16 profiles plus namespace/control records, another six for replacement and possible page splits. Five 4096 B pages provide 630 nominal entries before reserve, fragmentation, compaction, other namespaces and SDK users. nvs_get_stats reports aggregate used and available entry counts on writes. Reject short capacity and check actual write outcomes. Profile selection, portal, Improv and touch share association plus a new IP event without requiring Internet. Save one NVS blob only after success, restore previous connection on failure where possible. One profile per SSID. Separate policy-only edits need no rejoin. A3 station or legacy driver import is verified before removing its source. Erase-all uses a durable intent flag and repeats on interrupted boot. Reboot and normal app-only OTA keep the namespace. Power-cut, garbage collection, legacy removal and capacity tests are pending. A failed storage operation must be treated as a fault. Logical deletion is not physical sanitization. Section 12 encryption limits and release gate still apply.
+
+The user authorized narrowly scoped linker safeguards and verification. build.ps1 now calls tools/check_crash_privacy.py before packaging. Upstream build.sh, linker flags and SDK remain unchanged. Source review, ownership searches and whitespace checks passed. A4 Windows PowerShell build .\build.ps1 -SkipLibraryInstall v2.0.3-7-gcff55b9 passed including the privacy check, 538.14 s compile and 540.67 s total. No compiler warnings. Sketch 2,116,470 B (+7,384), application 2,116,624 B (+7,392), OTA remaining 2,601,968 B (−7,392), static RAM 122,816 B (+2,968), compiler remaining 204,864 B (−2,968). Merged image 16,777,216 B and 76 assets 932,532 B unchanged. Hardware untested. A5 next.

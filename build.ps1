@@ -235,6 +235,8 @@ try {
         Move-Item -LiteralPath $activeLog -Destination $compileLog -Force
     }
     Assert-Binary -Path $app -Maximum $appMax
+    # Fail before packaging if the SDK's memory-bearing dump writer returned.
+    Invoke-Native -Program python -Arguments @('tools/check_crash_privacy.py')
     Complete-BuildStage 'Firmware compilation' $stage
 
     $stage = Start-BuildStage 'Preparing merged firmware image'

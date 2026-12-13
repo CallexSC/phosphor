@@ -19,6 +19,8 @@
  X(LostIp,2,"NET","IP lost") \
  X(LinkDown,2,"NET","link down reason=%ld") \
  X(JoinFail,2,"NET","candidate join failed elapsed_ms=%ld") \
+ X(Profiles,3,"NET","profiles=%ld active=%ld") \
+ X(Nvs,3,"NET","NVS used_entries=%ld available=%ld") \
  X(Retry,3,"NET","saved network retry=%ld interval_ms=%ld") \
  X(Rssi,4,"NET","rssi_dbm=%ld") \
  X(Services,3,"NET","network services started") \
@@ -26,8 +28,8 @@
  X(Timezone,3,"NET","timezone updated") \
  X(JoinStart,3,"NET","candidate join started") \
  X(JoinEnd,3,"NET","candidate join result=%ld elapsed_ms=%ld") \
- X(ScanStart,3,"NET","Improv scan started") \
- X(ScanEnd,3,"NET","Improv scan result=%ld elapsed_ms=%ld") \
+ X(ScanStart,3,"NET","scan started") \
+ X(ScanEnd,3,"NET","scan result=%ld elapsed_ms=%ld") \
  X(Stack,4,"MEM","task=%ld stack_min_free_bytes=%ld") \
  X(RadioState,4,"AUD","radio state=%ld") \
  X(AudioCodecStart,3,"AUD","opening audio codec") \

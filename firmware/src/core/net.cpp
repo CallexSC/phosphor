@@ -47,14 +47,13 @@
 
 #define TZ_ISTANBUL "<+03>-3"
 #define TIME_RESYNC_MS (6UL * 3600 * 1000)
-#define WIFI_RETRY_MS 30000
+
 
 static WebServer server(80);
 static Preferences prefs;
 static bool services_started = false;
 static uint32_t time_synced_ms = 0;
-static uint32_t last_retry_ms = 0;
-static uint32_t retry_count = 0;
+
 
 
 // Arduino event callback runs in task context; numeric data only.
@@ -62,19 +61,19 @@ static void diagnosticWifiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
   switch (event) {
     case ARDUINO_EVENT_WIFI_STA_CONNECTED: Diag_Event(DiagEvent::LinkUp); break;
     case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: Diag_Event(DiagEvent::LinkDown, info.wifi_sta_disconnected.reason); break;
-    case ARDUINO_EVENT_WIFI_STA_GOT_IP: Diag_Event(DiagEvent::GotIp); break;
+    case ARDUINO_EVENT_WIFI_SCAN_DONE: Station_ScanDone(); break;
+    case ARDUINO_EVENT_WIFI_STA_GOT_IP: Station_GotIp(); Diag_Event(DiagEvent::GotIp); break;
     case ARDUINO_EVENT_WIFI_STA_LOST_IP: Diag_Event(DiagEvent::LostIp); break;
     default: break;
   }
 }
 
-// Only the loop starts a worker. It suspends normal HTTP and hands off
-// exclusive station/USB ownership until the worker publishes completion.
-static std::atomic<bool> setup_running{false};
-static std::atomic<bool> reset_requested{false};
-static bool portal_requested = false;
-static bool station_ready = false;
-static bool portal_error = false;
+// HTTP and display remain on the loop. The network task can enter AP
+// mode only after the loop stops its listener and publishes a request.
+enum class Setup { Idle, Requested, Active, Finished };
+static std::atomic<Setup> setupState{Setup::Idle};
+static std::atomic<bool> reset_requested{false}, reset_failed{false};
+static std::atomic<bool> worker_ready{false}, portal_error{false};
 static char saved_setup_name[32];
 
 static bool ota_authorized = false;
@@ -491,51 +490,43 @@ static void syncTime()
   Diag_Event(DiagEvent::TimeSync);
 }
 
-static void resetWifiAndRestart()
-{
-  if (Station_Reset()) ESP.restart();
-  reset_requested = false;
-  board().showNotice("Reset failed", "Check storage");
-}
-
-static void provisioningTask(void *)
+static void networkTask(void *)
 {
   uint32_t started = millis();
   Diag_Event(DiagEvent::ProvisionStart);
   Diag_Memory(DiagPhase::ProvisionStart);
-  if (!station_ready) station_ready = Station_Begin(state.name.c_str());
-  if (portal_requested && station_ready) {
-    char name[32]{};
-    auto reason = Portal_Run(apName().c_str(), name);
-    if (reason == PortalStop::Saved) memcpy(saved_setup_name, name, sizeof(name));
-    portal_error = reason == PortalStop::Error;
-  } else if (station_ready) {
-    Station_Retry();
-  } else {
-    portal_error = true;
-  }
-  Diag_Event(DiagEvent::ProvisionEnd, millis()-started, Net_Connected());
-  Diag_Stack(DiagTask::WifiSetup);
+  worker_ready = Station_Begin(state.name.c_str());
+  portal_error = !worker_ready;
+  Diag_Event(DiagEvent::ProvisionEnd, millis() - started, Net_Connected());
   Diag_Memory(DiagPhase::ProvisionEnd);
-  setup_running.store(false);
-  vTaskDelete(nullptr);
-}
-
-static void startWorker(bool portal)
-{
-  portal_requested = portal;
-  portal_error = false;
-  Portal_Prepare();
-  setup_running = true;
-  if (xTaskCreatePinnedToCore(provisioningTask, "wifi_setup", 8192,
-                              nullptr, 1, nullptr, 0) != pdPASS) {
-    Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::WifiSetup);
-    portal_error = true;
-    if (!station_ready) {
-      station_ready = Station_Begin(state.name.c_str());
-      if (station_ready) Station_Retry();
+  uint32_t sample = 0;
+  for (;;) {
+    if (reset_requested.exchange(false)) {
+      if (Station_Reset()) ESP.restart();
+      reset_failed = true;
     }
-    setup_running = false;
+    if (setupState.load() == Setup::Requested && !Improv_Busy()) {
+      setupState = Setup::Active;
+      PortalStop reason = PortalStop::Error;
+      if (Net_Status().enabled) {
+        char name[32]{};
+        reason = Portal_Run(apName().c_str(), name);
+        if (reason == PortalStop::Saved) memcpy(saved_setup_name, name, sizeof(name));
+      }
+      portal_error = reason == PortalStop::Error;
+      setupState = Setup::Finished;
+      Diag_Memory(DiagPhase::NetworkCleanup);
+    }
+    if (worker_ready) {
+      Improv_Poll();
+      Station_Tick(Improv_Busy());
+    }
+    if (millis() - sample >= 30000) {
+      sample = millis();
+      Diag_Stack(DiagTask::WifiSetup);
+      if (Net_Connected()) Diag_Event(DiagEvent::Rssi, WiFi.RSSI());
+    }
+    delay(Improv_Busy() ? 10 : 40);
   }
 }
 
@@ -551,36 +542,31 @@ void Net_Begin()
   tzset();
 
   WiFi.onEvent(diagnosticWifiEvent);
-  startWorker(false);
+  if (xTaskCreatePinnedToCore(networkTask, "network", 8192, nullptr, 1, nullptr, 0) != pdPASS) {
+    Diag_Event(DiagEvent::TaskFailed, int(DiagTask::WifiSetup));
+    portal_error = true;
+  }
   Diag_Memory(DiagPhase::NetworkStarted);
   state.dirty = true;
 }
 
 void Net_Loop()
 {
-  static bool cleanup_pending = false;
-  static uint32_t cleanup_since = 0;
   static int last_status = -1;
+  static uint32_t revision = 0;
+  auto network = Net_Status();
   int status = Net_SetupStatus();
-  if (last_status != status) {
+  if (last_status != status || revision != network.revision) {
     last_status = status;
+    revision = network.revision;
     state.dirty = true;
   }
-  if (setup_running.load()) return;
-  if (portal_requested) {
-    portal_requested = false;
-    cleanup_pending = true;
-    cleanup_since = last_retry_ms = millis();
+  if (reset_failed.exchange(false)) board().showNotice("Reset failed", "Check storage");
+  Setup phase = setupState.load();
+  if (phase == Setup::Requested || phase == Setup::Active) return;
+  if (phase == Setup::Finished) {
+    setupState = Setup::Idle;
     state.dirty = true;
-  }
-  if (cleanup_pending && millis()-cleanup_since >= 1000) {
-    cleanup_pending = false;
-    Diag_Memory(DiagPhase::NetworkCleanup);
-  }
-
-  if (reset_requested.load()) {
-    resetWifiAndRestart();
-    return;
   }
   if (saved_setup_name[0]) {
     String name = sanitizeName(saved_setup_name);
@@ -594,32 +580,28 @@ void Net_Loop()
     }
   }
 
-  Improv_Poll();
-  if (WiFi.status() == WL_CONNECTED) {
-    static uint32_t last_rssi = 0;
-    if (millis()-last_rssi >= 30000) { last_rssi=millis(); Diag_Event(DiagEvent::Rssi, WiFi.RSSI()); }
-    if (!services_started && !Improv_Busy()) {
-      startServices();
+  if (!network.enabled || !Net_Connected()) {
+    if (services_started) {
+      server.client().stop();
+      server.stop();
+      MDNS.end();
+      services_started = false;
     }
-    if (services_started) syncTime();
-  } else if (!Improv_Busy() && millis() - last_retry_ms > WIFI_RETRY_MS) {
-    last_retry_ms = millis();
-    Diag_Event(DiagEvent::Retry, ++retry_count, WIFI_RETRY_MS);
-    Station_Retry();
+    return;
   }
-  if (services_started && Net_Connected()) {
-    server.handleClient();
-  }
+  if (!services_started) startServices();
+  syncTime();
+  server.handleClient();
 }
 
 bool Net_SetupActive()
 {
-  return portal_requested;
+  return setupState.load() != Setup::Idle;
 }
 
 int Net_SetupStatus()
 {
-  if (setup_running.load()) {
+  if (Net_SetupActive()) {
     if (Portal_Failed()) return 3;
     char key[21];
     bool showing = Portal_Key(key);
@@ -631,18 +613,22 @@ int Net_SetupStatus()
 
 void Net_TogglePortal()
 {
-  if (portal_requested) {
+  if (Net_SetupActive()) {
     Portal_Cancel();
     return;
   }
-  if (setup_running || Improv_Busy() || reset_requested) return;
+  auto net = Net_Status();
+  if (!worker_ready || !net.enabled || net.result == NetResult::Joining ||
+      net.result == NetResult::Scanning || reset_requested) return;
   if (services_started) {
     server.client().stop();
     server.stop();
     MDNS.end();
     services_started = false;
   }
-  startWorker(true);
+  portal_error = false;
+  Portal_Prepare();
+  setupState = Setup::Requested;
   state.dirty = true;
 }
 

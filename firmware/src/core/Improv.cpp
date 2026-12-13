@@ -7,9 +7,8 @@
 
 #include "Improv.h"
 #include "Diagnostics.h"
-#include <WiFi.h>
+#include <Arduino.h>
 #include "Station.h"
-#include <esp_wifi.h>
 #include "net.h"
 #include "state.h"
 
@@ -19,7 +18,6 @@ namespace {
 const char FIRMWARE_NAME[] = "Phosphor";
 const char CHIP_NAME[] = "ESP32-S3";
 
-const uint32_t SCAN_TIMEOUT_MS = 10000;
 const uint32_t RX_GAP_MS = 1000;            // a half packet is dropped after this long without a byte
 const size_t MAX_SCAN_RESULTS = 20;
 
@@ -58,7 +56,12 @@ void sendPacket(uint8_t type, const uint8_t *data, size_t len)
   }
   out[HEAD_LEN + len] = sum;
   out[HEAD_LEN + len + 1] = '\n';
-  Serial.write(out, HEAD_LEN + len + 2);
+  // Bound waiting for hosts that stop reading. Keep a packet in one
+  // write under the pinned HWCDC TX mutex, never interleave fragments.
+  size_t bytes = HEAD_LEN + len + 2;
+  uint32_t wait = millis();
+  while (Serial && Serial.availableForWrite() < int(bytes) && millis() - wait < 30) delay(1);
+  if (Serial && Serial.availableForWrite() >= int(bytes)) Serial.write(out, bytes);
 }
 
 void sendState(uint8_t value)
@@ -147,61 +150,26 @@ void pollConnect()
 
 void startScan()
 {
-  const uint32_t started = millis();
-  Diag_Event(DiagEvent::ScanStart);
-  Diag_Memory(DiagPhase::ScanStart);
-  if (WiFi.scanNetworks(true, false) == WIFI_SCAN_FAILED) {
-    Diag_Event(DiagEvent::ScanEnd, -1, millis()-started);
-    Diag_Memory(DiagPhase::ScanEnd);
+  if (!Station_Scan()) {
     sendResult(CMD_SCAN, nullptr, 0);
     return;
   }
   job = Job::Scan;
-  job_ms = started;
-}
-
-// One result per network (ssid, rssi, "YES" if it needs a password), then an empty one. The installer waits for the
-// empty one, so every way out of a scan ends here.
-void finishScan(int found)
-{
-  job = Job::None;
-  size_t sent = 0;
-  for (int i = 0; i < found && i < 64 && sent < MAX_SCAN_RESULTS; i++) {
-    String ssid = WiFi.SSID(i);
-    bool dup = false;
-    for (int j = 0; j < i && !dup; j++) {
-      dup = WiFi.SSID(j) == ssid;
-    }
-    if (!ssid.length() || dup) {
-      continue;
-    }
-    char rssi[8];
-    snprintf(rssi, sizeof(rssi), "%d", (int)WiFi.RSSI(i));
-    const char *strings[] = { ssid.c_str(), rssi, WiFi.encryptionType(i) == WIFI_AUTH_OPEN ? "NO" : "YES" };
-    sendResult(CMD_SCAN, strings, 3);
-    sent++;
-  }
-  WiFi.scanDelete();
-  Diag_Event(DiagEvent::ScanEnd, found, millis()-job_ms);
-  Diag_Memory(DiagPhase::ScanEnd);
-  sendResult(CMD_SCAN, nullptr, 0);
 }
 
 void pollScan()
 {
-  int found = WiFi.scanComplete();
-  if (found == WIFI_SCAN_RUNNING) {
-    if (millis() - job_ms > SCAN_TIMEOUT_MS) {
-      esp_wifi_scan_stop();
-      WiFi.scanDelete();
-      job = Job::None;
-      Diag_Event(DiagEvent::ScanEnd, -2, millis()-job_ms);
-      Diag_Memory(DiagPhase::ScanEnd);
-      sendResult(CMD_SCAN, nullptr, 0);
-    }
-    return;
+  int found = Station_ScanResult();
+  if (found == -2) return;
+  job = Job::None;
+  for (int i = 0; i < found && i < int(MAX_SCAN_RESULTS); ++i) {
+    auto entry = Net_Nearby(i);
+    char rssi[8];
+    snprintf(rssi, sizeof(rssi), "%d", int(entry.rssi));
+    const char *strings[] = { entry.ssid, rssi, entry.secure ? "YES" : "NO" };
+    sendResult(CMD_SCAN, strings, 3);
   }
-  finishScan(found);
+  sendResult(CMD_SCAN, nullptr, 0);
 }
 
 // ---- receiving --------------------------------------------------------------------------------------------------
