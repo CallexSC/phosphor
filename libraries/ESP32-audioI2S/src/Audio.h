@@ -141,6 +141,7 @@ class Audio {
     //bool             setPinout(uint8_t BCLK, uint8_t LRC, uint8_t DOUT, int8_t MCLK = I2S_GPIO_UNUSED, int8_t DIN = I2S_GPIO_UNUSED);
     bool             setPinout(uint8_t BCLK, uint8_t LRC, uint8_t DOUT, int8_t MCLK = -1, int8_t DIN = -1);
     bool             pauseResume();
+    bool             localReadError() const { return m_localReadError; }
     bool             isRunning() { return m_f_running; }
     void             loop();
     uint32_t         stopSong();
@@ -338,6 +339,7 @@ class Audio {
     } pid_array;
 
     File                m_audiofile;
+    bool                m_localReadError = false;
     NetworkClient       client;
     NetworkClientSecure clientsecure;
     NetworkClient*      m_client = nullptr;

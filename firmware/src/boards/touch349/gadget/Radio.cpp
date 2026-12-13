@@ -2,9 +2,11 @@
 
 #include "Radio.h"
 #include "MediaCard.h"
+#include "LocalPlayer.h"
 #include "../../../core/Board.h"
 #include "../../../core/Diagnostics.h"
 #include <Audio.h>
+#include <atomic>
 #include <math.h>
 
 // Waveshare ESP32-S3-Touch-LCD-3.49 audio: ES8311 DAC on the main I2C bus, I2S pins as in the vendor demo.
@@ -25,8 +27,9 @@ static void (*amp)(bool) = nullptr;
 static Audio *audio = nullptr;
 static volatile bool ready = false;
 
-static volatile bool cmd_pending = false;
-static volatile bool want_on = false;
+static portMUX_TYPE commandLock = portMUX_INITIALIZER_UNLOCKED;
+static std::atomic<bool> cmd_pending{false}, localSound{false};
+static std::atomic<bool> want_on{false};
 static volatile int want_station = 3;
 static volatile int station = 3;
 static char want_url[256] = "", url_cur[256] = "";  // set by the UI thread, copied by the radio task
@@ -417,18 +420,32 @@ static void radioTask(void *)
       Diag_Memory(DiagPhase::RadioChange);
     }
     if (cmd_pending) {
+      portENTER_CRITICAL(&commandLock);
+      bool play = want_on.load();
+      int selected = want_station;
+      if (play) memcpy(url_cur, want_url, sizeof(url_cur));
       cmd_pending = false;
-      if (want_on) {
+      portEXIT_CRITICAL(&commandLock);
+      if (play) {
+        player::yieldToRadio(*audio);
         retries = 0;
         last_ok_ms = millis();
-        strlcpy(url_cur, want_url, sizeof(url_cur));
-        connect(want_station);
+        connect(selected);
       } else {
         audio->stopSong();
         rstate = RadioState::Off;
       }
     }
     bool streaming = rstate == RadioState::Connecting || rstate == RadioState::Playing;
+    bool local = false;
+    if (!streaming) {
+      local = player::pump(*audio);
+      if (local) {
+        applyVolume();
+        last_sound_ms = millis();
+      }
+    }
+    localSound = local;
     if (streaming) {
       applyVolume();
       audio->loop();
@@ -461,12 +478,12 @@ static void radioTask(void *)
       last_sound_ms = millis();
       continue;
     }
-    bool sounding = streaming || millis() - last_sound_ms < AMP_OFF_AFTER_MS;
+    bool sounding = local || streaming || millis() - last_sound_ms < AMP_OFF_AFTER_MS;
     if (sounding != amp_on) {
       amp(sounding);
       amp_on = sounding;
     }
-    delay(streaming ? 1 : 15);
+    delay(local || streaming ? 1 : 15);
   }
 }
 
@@ -480,6 +497,7 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
     Diag_Event(DiagEvent::RadioCodecFail);
   }
   Audio::audio_info_callback = [](Audio::msg_t m) {
+    if (m.e == Audio::evt_eof) player::eof();
     if (m.e == Audio::evt_streamtitle && m.msg) {
       xSemaphoreTake(title_mx, portMAX_DELAY);
       strlcpy(title, m.msg, sizeof(title));
@@ -512,26 +530,32 @@ void Radio_Play(int idx)
   if (idx < 0 || idx >= settings::stationCount()) {
     return;
   }
+  portENTER_CRITICAL(&commandLock);
   strlcpy(want_url, settings::station(idx).url.c_str(), sizeof(want_url));
   want_station = idx;
   station = idx;
   want_on = true;
   cmd_pending = true;
+  portEXIT_CRITICAL(&commandLock);
 }
 
 void Radio_PlayUrl(const char *url)
 {
+  portENTER_CRITICAL(&commandLock);
   strlcpy(want_url, url, sizeof(want_url));
   want_station = -1;
   want_on = true;
   cmd_pending = true;
+  portEXIT_CRITICAL(&commandLock);
 }
 
 void Radio_Stop()
 {
+  portENTER_CRITICAL(&commandLock);
   want_on = false;
   ramp_ms = 0;
   cmd_pending = true;
+  portEXIT_CRITICAL(&commandLock);
 }
 
 void Radio_Toggle()
@@ -575,7 +599,7 @@ void Radio_RampVolume(uint32_t ms)
 
 void Radio_Levels(uint8_t out[RADIO_BANDS])
 {
-  bool live = rstate == RadioState::Playing;
+  bool live = rstate == RadioState::Playing || localSound.load();
   for (int i = 0; i < RADIO_BANDS; i++) {
     out[i] = live ? levels[i] : 0;
   }

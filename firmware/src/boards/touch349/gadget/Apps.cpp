@@ -3,6 +3,7 @@
 #include "Apps.h"
 #include "../../../core/state.h"
 #include "Radio.h"
+#include "LocalPlayer.h"
 #include "GameBlackjack.h"
 #include "GameRunner.h"
 #include "Settings.h"
@@ -13,7 +14,7 @@
 
 using namespace vfd;
 
-static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP };
+static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP, &APP_MD349 };
 // The Play page joins the ring once this lists a game.
 static const App *const PLAY[] = {
   &APP_FENER,
@@ -136,13 +137,15 @@ bool Apps_Open(const char *key)
   Mode menu;
   const App *a = find(key, menu);
   if (!a) return false;
+  bool resume = radio_paused;
   if (cur) {  // another one is open (a /cmd): close it quietly first
     if (cur->exit) cur->exit();
     cur = nullptr;
   }
   from_menu = menu;
   cur = a;
-  radio_paused = false;
+  radio_paused = resume && a->needs_speaker;
+  if (resume && !a->needs_speaker && !Radio_On()) Radio_Play(Radio_Station());
   if (a->needs_speaker && Radio_On()) {
     radio_paused = true;
     Radio_Stop();
@@ -162,7 +165,7 @@ static void finish()
   cur = nullptr;
   if (radio_paused) {
     radio_paused = false;
-    Radio_Play(Radio_Station());
+    if (!Radio_On()) Radio_Play(Radio_Station());
   }
 }
 

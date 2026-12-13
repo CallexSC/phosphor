@@ -180,7 +180,7 @@ uint32_t AudioBuffer::getReadPos() {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 Audio::Audio(uint8_t i2sPort) {
 
-    mutex_playAudioData = xSemaphoreCreateMutex();
+    mutex_playAudioData = xSemaphoreCreateRecursiveMutex();
     mutex_audioTask = xSemaphoreCreateMutex();
 
     if (!psramFound()) AUDIO_LOG_ERROR("audioI2S requires PSRAM!");
@@ -930,7 +930,8 @@ bool Audio::httpRange(uint32_t seek, uint32_t length) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
 
-    xSemaphoreTakeRecursive(mutex_playAudioData, 0.3 * configTICK_RATE_HZ);
+    if (xSemaphoreTakeRecursive(mutex_playAudioData, pdMS_TO_TICKS(300)) != pdTRUE) return false;
+    m_localReadError = false;
     ps_ptr<char> c_path;
     ps_ptr<char> audioPath;
     bool         res = false;
@@ -973,6 +974,10 @@ bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
     }
     info(*this, evt_info, "Reading file: \"%s\"", c_path.get());
     m_audiofile = fs.open(c_path.get());
+    if (!m_audiofile || m_audiofile.isDirectory() || m_audiofile.size() < 128 || m_audiofile.size() > INT32_MAX) {
+        if (m_audiofile) m_audiofile.close();
+        goto exit;
+    }
     m_dataMode = AUDIO_LOCALFILE;
     m_audioFileSize = m_audiofile.size();
     m_f_running = true;
@@ -1335,6 +1340,7 @@ size_t Audio::readAudioHeader(uint32_t bytes) {
         if (res >= 0)
             bytesReaded = res;
         else { // error, skip header
+            if (m_dataMode == AUDIO_LOCALFILE) m_f_running = false;
             m_controlCounter = 100;
         }
     }
@@ -1343,6 +1349,7 @@ size_t Audio::readAudioHeader(uint32_t bytes) {
         if (res >= 0)
             bytesReaded = res;
         else { // error, skip header
+            if (m_dataMode == AUDIO_LOCALFILE) m_f_running = false;
             m_controlCounter = 100;
         }
     }
@@ -1351,6 +1358,7 @@ size_t Audio::readAudioHeader(uint32_t bytes) {
         if (res >= 0)
             bytesReaded = res;
         else { // error, skip header
+            if (m_dataMode == AUDIO_LOCALFILE) m_f_running = false;
             m_controlCounter = 100;
         }
     }
@@ -1426,13 +1434,14 @@ int Audio::read_WAV_Header(uint8_t* data, size_t len) {
     if (m_controlCounter == 4) {
         m_controlCounter++;
         m_rwh.cs = (uint32_t)(*data + (*(data + 1) << 8));
-        if (m_rwh.cs > 40) return -1; // false, something going wrong
+        if (m_rwh.cs < 16 || m_rwh.cs > 40) return -1; // false, something going wrong
         m_rwh.bts = m_rwh.cs - 16;    // bytes to skip if fmt chunk is >16
         m_rwh.headerSize += 4;
         return 4;
     }
 
     if (m_controlCounter == 5) {
+        if (len < 16) return -1;
         m_controlCounter++;
         uint16_t fc = (uint16_t)(*(data + 0) + (*(data + 1) << 8));                                               // Format code
         uint16_t nic = (uint16_t)(*(data + 2) + (*(data + 3) << 8));                                              // Number of interleaved channels
@@ -1458,6 +1467,7 @@ int Audio::read_WAV_Header(uint8_t* data, size_t len) {
             stopSong();
             return -1;
         }
+        if (!sr || !dr || !dbs) return -1;
         if (fc != 1) {
             AUDIO_LOG_ERROR("format code is not 1 (PCM)");
             stopSong();
@@ -1771,6 +1781,24 @@ int Audio::read_FLAC_Header(uint8_t* data, size_t len) {
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 
 int Audio::read_ID3_Header(uint8_t* data, size_t len) {
+    // Local UI uses the filename. Skip bounded ID3v2 blocks without
+    // allocating artwork/lyrics or seeking within untrusted tag frames.
+    if (m_dataMode == AUDIO_LOCALFILE && m_controlCounter == 0) {
+        if (len < 10) { m_f_running = false; return -1; }
+        m_ID3Hdr.id3Size = 0;
+        m_ID3Hdr.APIC_pos[0] = 0;
+        if (memcmp(data, "ID3", 3)) { m_controlCounter = 99; return 0; }
+        uint32_t size = 10 + bigEndian(data + 6, 4, 7);
+        if (data[3] == 4 && (data[5] & 16)) size += 10;
+        if (size > 8U * 1024 * 1024 || m_audioDataStart + size + 64 > m_audioFileSize) {
+            m_f_running = false;
+            return -1;
+        }
+        m_ID3Hdr.id3Size = size;
+        m_ID3Hdr.remainingHeaderBytes = size;
+        m_controlCounter = 98;
+        return 0;
+    }
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     if (m_controlCounter == 0) { /* read ID3 tag and ID3 header size */
         m_controlCounter++;
@@ -2206,6 +2234,7 @@ int Audio::read_ID3_Header(uint8_t* data, size_t len) {
     }
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     if (m_controlCounter == 99) { //  exist another ID3tag?
+        if (len < 66) return -1;
 
         static const int samplerate_table[4][3] = {
             {11025, 12000, 8000},  // MPEG 2.5
@@ -2233,12 +2262,14 @@ int Audio::read_ID3_Header(uint8_t* data, size_t len) {
             if (!m_f_m3u8data) info(*this, evt_info, "Audio-Length: %u", m_audioDataSize);
 
             uint32_t hdr = bigEndian(data, 4);
+            if (m_dataMode == AUDIO_LOCALFILE && (hdr & 0xFFE00000) != 0xFFE00000) return -1;
             if ((hdr & 0xFFE00000) != 0xFFE00000) AUDIO_LOG_ERROR("Syncword not found"); // check sync
             int versionID = (hdr >> 19) & 0x3;                                           // 0=MPEG2.5, 2=MPEG2, 3=MPEG1
             int layerIndex = (hdr >> 17) & 0x3;                                          // 1=Layer3
             int bitrateIdx = (hdr >> 12) & 0xF;
             int samplerateIdx = (hdr >> 10) & 0x3;
             int mode = (hdr >> 6) & 0x3; // 0=stereo,3=mono
+            if (samplerateIdx >= 3 || versionID == 1 || !layerIndex) return -1;
             int samplerate = samplerate_table[versionID][samplerateIdx];
             int spf = samples_per_frame[versionID][layerIndex];
 
@@ -2255,7 +2286,8 @@ int Audio::read_ID3_Header(uint8_t* data, size_t len) {
                 AUDIO_LOG_DEBUG("frames %i", frames);
                 uint32_t bytes = bigEndian(data + xingPos + 12, 4);
                 AUDIO_LOG_DEBUG("bytes %i", bytes);
-                uint32_t duration = frames * spf / samplerate;
+                uint32_t duration = uint64_t(frames) * spf / samplerate;
+                if (!duration) return 0;
                 info(*this, evt_info, "Duration (s): %u", duration);
                 m_audioFileDuration = duration;
                 uint32_t bitrate = bytes * 8 / duration;
@@ -3007,6 +3039,14 @@ size_t Audio::process_m3u8_ID3_Header(uint8_t* packet) {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t Audio::stopSong() {
+    // Local file lifetime belongs to the task feeding loop(). A decoder
+    // failure requests stop, never closes FAT handles during a read.
+    bool local = m_dataMode == AUDIO_LOCALFILE;
+    if (local && xTaskGetCurrentTaskHandle() == m_audioTaskHandle) {
+        m_f_running = false;
+        return 0;
+    }
+    if (local) xSemaphoreTake(mutex_audioTask, portMAX_DELAY);
     m_f_lockInBuffer = true; // wait for the decoding to finish
     uint8_t maxWait = 0;
     while (m_f_audioTaskIsDecoding) {
@@ -3021,11 +3061,9 @@ uint32_t Audio::stopSong() {
             info(*this, evt_info, "Closing web file \"%s\"", m_lastHost.c_get());
             m_client->stop();
         }
-        if (m_audiofile) {
-            info(*this, evt_info, "Closing audio file \"%s\"", m_audiofile.name());
-            m_audiofile.close();
-        }
     }
+    // A paused or failed local file still owns a descriptor.
+    if (m_audiofile) m_audiofile.close();
     memset(m_filterBuff, 0, sizeof(m_filterBuff)); // Clear FilterBuffer
     destroy_decoder();
     m_validSamples = 0;
@@ -3036,11 +3074,12 @@ uint32_t Audio::stopSong() {
     m_streamType = ST_NONE;
     m_playlistFormat = FORMAT_NONE;
     m_f_lockInBuffer = false;
+    if (local) xSemaphoreGive(mutex_audioTask);
     return currTime;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 bool Audio::pauseResume() {
-    xSemaphoreTake(mutex_audioTask, 0.3 * configTICK_RATE_HZ);
+    if (xSemaphoreTake(mutex_audioTask, pdMS_TO_TICKS(300)) != pdTRUE) return false;
     bool retVal = false;
     if (m_dataMode == AUDIO_LOCALFILE || m_streamType == ST_WEBSTREAM || m_streamType == ST_WEBFILE) {
         m_f_running = !m_f_running;
@@ -3865,16 +3904,22 @@ void Audio::processLocalFile() {
         return;
     }
 
+    if (m_audioFilePosition > m_audioFileSize) {
+        m_f_running = false;
+        return;
+    }
     m_prlf.availableBytes = min(InBuff.writeSpace(), (size_t)(m_audioFileSize - m_audioFilePosition));
 
-    m_prlf.bytesAddedToBuffer = audioFileRead(InBuff.getWritePtr(), min(m_prlf.availableBytes, (uint32_t)UINT16_MAX));
+    uint32_t wanted = min(m_prlf.availableBytes, (uint32_t)UINT16_MAX);
+    int32_t received = audioFileRead(InBuff.getWritePtr(), wanted);
+    if (received < 0 || uint32_t(received) != wanted) {
+        m_localReadError = true;
+        stopSong();
+        return;
+    }
+    m_prlf.bytesAddedToBuffer = received;
     if (m_prlf.bytesAddedToBuffer > 0) { InBuff.bytesWritten(m_prlf.bytesAddedToBuffer); }
-    if (m_audioDataSize && m_audioFilePosition >= m_audioDataSize) {
-        if (!m_f_allDataReceived) m_f_allDataReceived = true;
-    }
-    if (!m_audioDataSize && m_audioFilePosition == m_audioFileSize) {
-        if (!m_f_allDataReceived) m_f_allDataReceived = true;
-    }
+    if (m_audioFilePosition >= m_audioFileSize) m_f_allDataReceived = true;
     AUDIO_LOG_DEBUG("m_audioFilePosition %u >= m_audioDataSize %u, m_f_allDataReceived % i", m_audioFilePosition, m_audioDataSize, m_f_allDataReceived);
 
     if (!m_decoder && InBuff.bufferFilled() > 127) {
@@ -3890,7 +3935,17 @@ void Audio::processLocalFile() {
                 goto exit;
             }
             if (InBuff.bufferFilled() > m_prlf.maxFrameSize || (InBuff.bufferFilled() == m_audioFileSize) || m_f_allDataReceived) { // at least one complete frame or the file is smaller
-                InBuff.bytesWasRead(readAudioHeader(InBuff.getMaxAvailableBytes()));
+                uint32_t available = InBuff.getMaxAvailableBytes();
+                if (available < 8 && m_controlCounter != 98) {
+                    m_f_running = false;
+                    return;
+                }
+                size_t consumed = readAudioHeader(available);
+                if (consumed > available) {
+                    m_f_running = false;
+                    return;
+                }
+                InBuff.bytesWasRead(consumed);
             }
             if (m_controlCounter == 100) {
                 if (m_audioDataStart > 0) { m_prlf.audioHeaderFound = true; }
@@ -3924,7 +3979,7 @@ void Audio::processLocalFile() {
         m_codec = CODEC_NONE;
         stopSong();
 
-        if (afn.valid()) { info(*this, evt_eof, afn.c_get()); }
+        if (afn.valid() && m_f_eof) { info(*this, evt_eof, "%s", afn.c_get()); }
         return;
     }
 }
@@ -7262,7 +7317,13 @@ void Audio::performAudioTask() {
     if (!m_f_stream) return;
     if (m_codec == CODEC_NONE) return; // wait for codec is  set
     if (m_codec == CODEC_OGG) return;  // wait for FLAC, VORBIS or OPUS
-    xSemaphoreTake(mutex_audioTask, 0.3 * configTICK_RATE_HZ);
+    if (xSemaphoreTake(mutex_audioTask, pdMS_TO_TICKS(300)) != pdTRUE) return;
+    if (!m_f_running || m_dataMode == AUDIO_LOCALFILE) {
+        // At most one local decode/output step per lock acquisition.
+        if (m_f_running) playAudioData();
+        xSemaphoreGive(mutex_audioTask);
+        return;
+    }
     while (m_validSamples) {
         vTaskDelay(20 / portTICK_PERIOD_MS);
         playChunk();

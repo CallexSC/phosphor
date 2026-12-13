@@ -1,0 +1,217 @@
+#ifdef BOARD_TOUCH349
+#include "LocalPlayer.h"
+#include "Radio.h"
+#include "../../../core/Diagnostics.h"
+#include <Audio.h>
+#include <atomic>
+
+namespace player {
+namespace {
+portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+View current, published;
+Action pending;
+bool entered;
+std::atomic<bool> ended{false};
+uint32_t progressAt, sampled;
+
+void publish()
+{
+  current.card = media::state();
+  current.count = media::count();
+  current.limited = media::truncated();
+  auto path = media::path(current.index);
+  strlcpy(current.name, path ? path + 1 : "", sizeof(current.name));
+  portENTER_CRITICAL(&lock);
+  published = current;
+  portEXIT_CRITICAL(&lock);
+}
+
+void halt(Audio &audio)
+{
+  audio.stopSong();
+  ended = false;
+  current.mode = Mode::Browse;
+  current.elapsed = current.duration = current.bitrate = current.rate = 0;
+}
+
+void fault(Audio &audio)
+{
+  halt(audio);
+  media::fail();
+  current = {};
+  publish();
+}
+
+// Only accept the ADTS and ISO base media file variants consumed by
+// this engine. Check the container without loading entire metadata atoms.
+bool supportedHeader(const char *path)
+{
+  const char *ext = strrchr(path, '.');
+  if (!ext) return false;
+  if (!strcasecmp(ext, ".mp3")) return true;
+  auto file = media::filesystem().open(path, FILE_READ);
+  uint8_t bytes[32];
+  if (!file || file.read(bytes, sizeof(bytes)) != sizeof(bytes)) return false;
+  if (!strcasecmp(ext, ".aac")) return bytes[0] == 0xff && (bytes[1] & 0xf6) == 0xf0;
+  if (!strcasecmp(ext, ".wav")) return !memcmp(bytes, "RIFF", 4) && !memcmp(bytes + 8, "WAVE", 4);
+  if (strcasecmp(ext, ".m4a") || memcmp(bytes + 4, "ftyp", 4)) return false;
+  if (file.size() > INT32_MAX) return false;
+  uint32_t size = file.size(), pos = 0;
+  uint32_t began = millis();
+  bool audio = false, data = false;
+  for (int atom = 0; pos < size && atom < 64; ++atom) {
+    if (!file.seek(pos) || file.read(bytes, 8) != 8) return false;
+    uint32_t length = uint32_t(bytes[0]) << 24 | uint32_t(bytes[1]) << 16 | bytes[2] << 8 | bytes[3];
+    if (length < 8 || length > size - pos) return false;
+    if (!memcmp(bytes + 4, "mdat", 4)) data = true;
+    if (!memcmp(bytes + 4, "moov", 4)) {
+      if (length > 2 * 1024 * 1024) return false;
+      uint8_t block[516];
+      size_t carry = 0;
+      for (uint32_t left = length - 8; left;) {
+        if (millis() - began > 2500) return false;
+        size_t n = min<uint32_t>(left, 512);
+        if (file.read(block + carry, n) != n) return false;
+        for (size_t j = 0; j + 4 <= carry + n; ++j) {
+          if (!memcmp(block + j, "mp4a", 4)) audio = true;
+          if (!memcmp(block + j, "enca", 4) || !memcmp(block + j, "drms", 4)) return false;
+        }
+        carry = min<size_t>(3, carry + n);
+        memmove(block, block + n, carry);
+        left -= n;
+      }
+    }
+    pos += length;
+  }
+  return audio && data && pos == size;
+}
+
+void start(Audio &audio)
+{
+  halt(audio);
+  if (!media::healthy(true)) return fault(audio);
+  const char *path = media::path(current.index);
+  if (!path || !supportedHeader(path) || !audio.connecttoFS(media::filesystem(), path)) {
+    if (!media::healthy(true)) return fault(audio);
+    current.mode = Mode::Invalid;
+  } else {
+    current.mode = Mode::Playing;
+    progressAt = sampled = millis();
+  }
+  publish();
+  Diag_Memory(DiagPhase::RadioChange);
+}
+
+void command(Audio &audio, Action action)
+{
+  if (action == Action::Open || action == Action::Retry) {
+    halt(audio);
+    entered = true;
+    current = {};
+    media::open(action == Action::Retry);
+    publish();
+    Diag_Memory(DiagPhase::RadioChange);
+    return;
+  }
+  if (!entered || media::state() != media::State::Ready) return;
+  bool playing = current.mode == Mode::Playing;
+  if (action == Action::Previous || action == Action::Next) {
+    int count = media::count();
+    current.index = (current.index + count + (action == Action::Next ? 1 : -1)) % count;
+    if (playing) return start(audio);
+    halt(audio);
+  } else if (action == Action::Toggle) {
+    if (!playing && current.mode != Mode::Paused) return start(audio);
+    if (audio.pauseResume()) {
+      current.mode = playing ? Mode::Paused : Mode::Playing;
+      progressAt = millis();
+    }
+  } else if (action == Action::Stop) halt(audio);
+  publish();
+  Diag_Memory(DiagPhase::RadioChange);
+}
+}
+
+void request(Action action)
+{
+  portENTER_CRITICAL(&lock);
+  if (action == Action::Open || action == Action::Close || pending == Action::None) pending = action;
+  if (action == Action::Open || action == Action::Retry) published = {};
+  portEXIT_CRITICAL(&lock);
+}
+
+View snapshot()
+{
+  portENTER_CRITICAL(&lock);
+  View result = published;
+  portEXIT_CRITICAL(&lock);
+  if (!Radio_Ready()) result.mode = Mode::Unavailable;
+  return result;
+}
+
+void eof() { ended = true; }
+
+void yieldToRadio(Audio &audio)
+{
+  if (!entered) return;
+  halt(audio);
+  media::release();
+  entered = false;
+  current = {};
+  current.mode = Mode::Unavailable;
+  publish();
+  Diag_Memory(DiagPhase::RadioChange);
+}
+
+bool pump(Audio &audio)
+{
+  portENTER_CRITICAL(&lock);
+  Action action = pending;
+  pending = Action::None;
+  portEXIT_CRITICAL(&lock);
+  if (action == Action::Close) yieldToRadio(audio);
+  else if (action != Action::None) command(audio, action);
+  if (!entered) return false;
+  if (media::state() == media::State::Checking) {
+    media::browseStep();
+    if (media::state() != media::State::Checking) publish();
+  }
+  if ((media::state() == media::State::Ready || media::state() == media::State::Empty) &&
+      !media::healthy()) {
+    fault(audio);
+    return false;
+  }
+  if (current.mode != Mode::Playing) return false;
+  audio.loop();
+  if (audio.localReadError()) {
+    fault(audio);
+    return false;
+  }
+  uint32_t now = millis();
+  if (!audio.isRunning() || now - progressAt > 15000) {
+    if (!media::healthy(true)) {
+      fault(audio);
+      return false;
+    }
+    bool complete = ended.exchange(false);
+    audio.stopSong();
+    current.mode = complete ? Mode::Ended : Mode::Invalid;
+    if (complete && current.duration) current.elapsed = current.duration;
+    publish();
+    Diag_Memory(DiagPhase::RadioChange);
+    return false;
+  }
+  if (now - sampled >= 250) {
+    sampled = now;
+    uint32_t elapsed = audio.getAudioCurrentTime();
+    if (elapsed != current.elapsed) progressAt = now;
+    current.elapsed = elapsed;
+    current.duration = audio.getAudioFileDuration();
+    current.bitrate = audio.getBitRate();
+    current.rate = audio.getSampleRate();
+    publish();
+  }
+  return true;
+}
+}
+#endif
