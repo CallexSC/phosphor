@@ -1,12 +1,43 @@
 #include "ProfileStore.h"
 #include "Diagnostics.h"
-#include <Preferences.h>
 #include <esp_wifi.h>
 #include <nvs.h>
 
+#if defined(PHOSPHOR_REQUIRE_PROTECTED_NVS)
+#error "Only development NVS is available. Protected profiles require a reviewed storage layout."
+#endif
+#if !defined(CORE_DEBUG_LEVEL) || CORE_DEBUG_LEVEL != 0
+#error "Arduino library debug output can disclose request data. Use the pinned DebugLevel=None."
+#endif
+
 namespace profiles {
 namespace {
-Preferences prefs;
+// Preserve the Preferences namespace and wire types, but distinguish
+// NOT_FOUND from I/O and type failures on every lookup.
+nvs_handle_t handle;
+bool erasing;
+
+bool flag(const char *name, bool fallback, bool &value)
+{
+  uint8_t raw;
+  esp_err_t result = nvs_get_u8(handle, name, &raw);
+  if (result == ESP_ERR_NVS_NOT_FOUND) { value = fallback; return true; }
+  if (result != ESP_OK || raw > 1) return false;
+  value = raw;
+  return true;
+}
+
+bool writeFlag(const char *name, bool value)
+{
+  return nvs_set_u8(handle, name, value) == ESP_OK && nvs_commit(handle) == ESP_OK;
+}
+
+bool eraseKey(const char *name)
+{
+  esp_err_t result = nvs_erase_key(handle, name);
+  return result == ESP_ERR_NVS_NOT_FOUND || (result == ESP_OK && nvs_commit(handle) == ESP_OK);
+}
+
 struct Record {
   uint8_t version = 1, priority = 5, automatic = 1;
   char ssid[33]{};
@@ -34,9 +65,12 @@ bool read(int slot, Credential &entry, ProfileInfo &info)
   if (unsigned(slot) >= PROFILE_LIMIT) return false;
   entry.clear();
   info = {};
-  if (!prefs.isKey(key(slot))) return true;
+  if (erasing) return false;
   Record r;
-  if (prefs.getBytes(key(slot), &r, sizeof(r)) != sizeof(r) ||
+  size_t size = sizeof(r);
+  esp_err_t result = nvs_get_blob(handle, key(slot), &r, &size);
+  if (result == ESP_ERR_NVS_NOT_FOUND) return true;
+  if (result != ESP_OK || size != sizeof(r) ||
       r.version != 1 || r.priority > 9 || r.automatic > 1) return false;
   memcpy(entry.ssid, r.ssid, sizeof(r.ssid));
   memcpy(entry.password, r.password, sizeof(r.password));
@@ -49,7 +83,7 @@ bool read(int slot, Credential &entry, ProfileInfo &info)
 
 bool save(int slot, const Credential &entry, const ProfileInfo &info)
 {
-  if (unsigned(slot) >= PROFILE_LIMIT || !valid(entry) || info.priority > 9) return false;
+  if (erasing || unsigned(slot) >= PROFILE_LIMIT || !valid(entry) || info.priority > 9) return false;
   nvs_stats_t stats{};
   if (nvs_get_stats(nullptr, &stats) != ESP_OK) return false;
   Diag_Event(DiagEvent::Nvs, stats.used_entries, stats.available_entries);
@@ -59,46 +93,56 @@ bool save(int slot, const Credential &entry, const ProfileInfo &info)
   r.automatic = info.automatic;
   memcpy(r.ssid, entry.ssid, sizeof(r.ssid));
   memcpy(r.password, entry.password, sizeof(r.password));
-  return prefs.putBytes(key(slot), &r, sizeof(r)) == sizeof(r);
+  return nvs_set_blob(handle, key(slot), &r, sizeof(r)) == ESP_OK && nvs_commit(handle) == ESP_OK;
 }
 
-bool remove(int slot) { return unsigned(slot) < PROFILE_LIMIT && prefs.remove(key(slot)); }
-bool enable(bool on) { return prefs.putBool("enabled", on) == 1; }
+bool remove(int slot) { return !erasing && unsigned(slot) < PROFILE_LIMIT && eraseKey(key(slot)); }
+bool enable(bool on) { return !erasing && writeFlag("enabled", on); }
 bool clear()
 {
   // Keep erase intent durable until all indexed records have gone.
-  if (!prefs.putBool("erasing", true)) return false;
+  erasing = true;
+  if (!writeFlag("erasing", true)) return false;
   for (int i = 0; i < PROFILE_LIMIT; ++i) {
-    if (prefs.isKey(key(i)) && !prefs.remove(key(i))) return false;
+    if (!eraseKey(key(i))) return false;
   }
-  if (prefs.isKey("station") && !prefs.remove("station")) return false;
-  return prefs.remove("erasing");
+  if (!eraseKey("station") || !eraseKey("erasing")) return false;
+  erasing = false;
+  return true;
 }
 
 bool begin(bool &enabled)
 {
-  if (!prefs.begin("phos-net", false)) return false;
-  if (prefs.getBool("erasing", false) && !clear()) return false;
-  enabled = prefs.getBool("enabled", true);
+  if (nvs_open("phos-net", NVS_READWRITE, &handle) != ESP_OK ||
+      !flag("erasing", false, erasing) || !flag("enabled", true, enabled)) return false;
+  if (erasing) {
+    return esp_wifi_restore() == ESP_OK && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK && clear();
+  }
   Credential entry;
+  ProfileInfo info;
+  if (!read(0, entry, info)) return false;
+  size_t size = sizeof(Credential);
+  Credential source;
+  esp_err_t result = nvs_get_blob(handle, "station", &source, &size);
+  bool old = result == ESP_OK;
+  if (old ? size != sizeof(source) || !valid(source) : result != ESP_ERR_NVS_NOT_FOUND) return false;
   wifi_config_t legacy{};
   bool ok = esp_wifi_get_config(WIFI_IF_STA, &legacy) == ESP_OK;
-  bool old = prefs.isKey("station");
-  // A4 slot zero wins on a retry after power loss. Never remove the
-  // source until the destination is durable and validates.
-  if (ok && !prefs.isKey(key(0)) && (old || legacy.sta.ssid[0])) {
-    if (old) ok = prefs.getBytes("station", &entry, sizeof(entry)) == sizeof(entry);
-    else {
-      memcpy(entry.ssid, legacy.sta.ssid, 32);
-      memcpy(entry.password, legacy.sta.password, 63);
+  // An interrupted A3 import must have the same destination on retry.
+  // Preserve both records for recovery if they disagree.
+  if (old && entry.ssid[0] &&
+      (strcmp(entry.ssid, source.ssid) || strcmp(entry.password, source.password))) ok = false;
+  if (ok && !entry.ssid[0] && (old || legacy.sta.ssid[0])) {
+    if (!old) {
+      memcpy(source.ssid, legacy.sta.ssid, 32);
+      memcpy(source.password, legacy.sta.password, 63);
       ok = !legacy.sta.password[63];
     }
-    ok = ok && save(0, entry, {});
+    ok = ok && save(0, source, {}) && read(0, entry, info) &&
+         !strcmp(entry.ssid, source.ssid) && !strcmp(entry.password, source.password);
   }
-  ProfileInfo info;
   if (ok && (old || legacy.sta.ssid[0])) {
-    ok = read(0, entry, info) && entry.ssid[0];
-    if (ok && old) ok = prefs.remove("station");
+    if (old) ok = eraseKey("station");
     if (ok && legacy.sta.ssid[0])
       ok = esp_wifi_restore() == ESP_OK && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK;
   }

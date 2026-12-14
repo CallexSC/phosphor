@@ -421,3 +421,13 @@ One Windows PowerShell 5.1 .\build.ps1 -SkipLibraryInstall build v2.0.3-14-ga2c6
 - firmware.ino.bin 9e3b567b9766050ca8f49cc7d3f2005b35eb6ffaefd784114233ce1c43ef4736
 - phosphor-full.bin ab33a4bf363c6863ce955700b84f4d9b64fb416cab44bbdb55908cd3bf0290be
 - assets.bin f2e5fcffbbe3a31d371e55f422d525a67e2d28cdf8f91fb592886b7f3850d363
+
+## 19. D2 credential safeguards — 2026-12-14
+
+Independent D1 checkpoint 9b61cb9. See [credential recovery](CREDENTIAL_RECOVERY.md) for SDK evidence, audit, migration and approval gates. ProfileStore.cpp uses typed IDF reads and explicit commits with the same development namespace, control bytes and 100-byte records. Read errors and malformed flags fail closed, interrupted erase blocks access and migration checks the new record before legacy cleanup. One NVS handle, latch and about 97 extra transient credential bytes on the network worker during migration. No encryption enabled. A protected requirement or verbose Arduino library output rejects compilation. No key access or generation. No partition, dependency, push or device operations.
+
+D2/D3 shared Windows PowerShell 5.1 boundary .\build.ps1 -SkipLibraryInstall v2.0.3-15-g9b61cb9 (pre-commit D1 plus D2/D3 edits). One successful attempt, 571.14 s compile, 573.55 s total, no compiler warnings. Versus D1 sketch 2,182,834 (+352), binary 2,182,976 (+352), OTA remaining 2,535,616 (−352). Static 123,728, compiler remainder 203,952, merged 16,777,216 and assets 932,532 (76) unchanged. No runtime measurements. Map gate and separate checker passed. ELF nm and objdump confirmed the same retained initialization, absent generation symbols and panic callback as D1. Package checks passed. SHA-256 below.
+
+- firmware.ino.bin e94e8a059e0db89924e46da4f709336f6436e59831762541f5dbcb3eeff71188
+- phosphor-full.bin 70b4a8225ad3fbc5a3288536409df99532e420e4c9858dd21ac4774379acda64
+- assets.bin 96cf00774cd29b3efa6a3c0d60c39f69693dc63a7fd51ae415b5e7e84b40adc5
