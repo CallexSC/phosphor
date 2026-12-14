@@ -410,3 +410,14 @@ For later C1, address authenticated private editing, non-destructive mount handl
 ## Manual Notes: Regression test
 
 P2 · Stopping radio can also stop the SD player. The existing web commands for radio stop and stream preview stop both call Radio_Stop(). The radio task handles that by calling audio->stopSong() on the shared engine, even when the SD player owns it. If a local track is playing, the player can report it as invalid. If it’s paused, the UI can stay on Paused after the file has been closed. The radio stop path should stop the engine only when radio owns it. Local playback already has its own Stop action. Radio.cpp:435 · Gadget.cpp:1401
+## 18. D1 independent Wi-Fi and music checkpoint — 2026-12-14
+
+Clean christmas-2026 at a2c692a, matching local origin tracking. The last commit added instructions and notes only. The manual regression above was present. Radio.cpp now gates both stream and radio stops on the feeder's Connecting/Playing state. Off or Failed can pump SD, including pause when isRunning is false. Apps closes before switching and Radio play yields local ownership before connecting. LocalPlayer probes before the paused return, closes before release, distinguishes EOF from invalid input and retries without autoplay. Network loss does not drive local retries. Check delayed connects, repeated app switches, actual pause/EOF and card removal on hardware. No additional runtime storage.
+
+Station.cpp retains the earlier 976129d foreground result fix and now prevents automatic recovery replacing displayed nearby rows between draw and tap. Manual adoption still fills results. Three source contract checks passed via python tools/check_regressions.py plus diff checks. No device evidence.
+
+One Windows PowerShell 5.1 .\build.ps1 -SkipLibraryInstall build v2.0.3-14-ga2c692a (pre-commit plus D1 changes), 637.95 s compile, 640.64 s total, no compiler warnings. Versus B3 sketch 2,182,482 (+36), binary 2,182,624 (+32), OTA free 2,535,968 (−32), static 123,728 and compiler remainder 203,952 unchanged. Merged 16,777,216 and assets 932,532 (76) unchanged. Mandatory and separate crash map checks passed. Offline partition, embedded app and asset comparison passed. SHA-256 below.
+
+- firmware.ino.bin 9e3b567b9766050ca8f49cc7d3f2005b35eb6ffaefd784114233ce1c43ef4736
+- phosphor-full.bin ab33a4bf363c6863ce955700b84f4d9b64fb416cab44bbdb55908cd3bf0290be
+- assets.bin f2e5fcffbbe3a31d371e55f422d525a67e2d28cdf8f91fb592886b7f3850d363

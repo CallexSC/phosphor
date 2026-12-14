@@ -402,6 +402,11 @@ static void connect(int idx)
   audio->connecttohost(url_cur);
 }
 
+static bool ownsStream(RadioState state)
+{
+  return state == RadioState::Connecting || state == RadioState::Playing;
+}
+
 static void radioTask(void *)
 {
   // Panel detection is complete before Gadget_Begin starts this task.
@@ -432,11 +437,12 @@ static void radioTask(void *)
         last_ok_ms = millis();
         connect(selected);
       } else {
-        audio->stopSong();
+        // A paused SD file still owns the decoder even though isRunning() is false.
+        if (ownsStream(rstate)) audio->stopSong();
         rstate = RadioState::Off;
       }
     }
-    bool streaming = rstate == RadioState::Connecting || rstate == RadioState::Playing;
+    bool streaming = ownsStream(rstate);
     bool local = false;
     if (!streaming) {
       local = player::pump(*audio);

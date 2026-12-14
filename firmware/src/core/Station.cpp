@@ -433,7 +433,9 @@ int Station_ScanResult()
   job = Job::None;
   uint16_t count = 0;
   bool ok = scanDone && esp_wifi_scan_get_ap_num(&count) == ESP_OK;
-  statusNow.found = 0;
+  // Recovery only needs slot visibility. Keep the foreground list stable
+  // between drawing a row and tapping it, including on scan timeout.
+  if (!automatic) statusNow.found = 0;
   for (auto &p : slots) p.visible = false;
   if (!ok) stopScan();
   for (int i = 0; ok && i < count && i < 96; ++i) {
@@ -443,6 +445,7 @@ int Station_ScanResult()
     const char *ssid = (char *)ap.ssid;
     int slot = findSlot(ssid);
     if (slot >= 0) slots[slot].visible = true;
+    if (automatic) continue;
     bool duplicate = false;
     for (int j = 0; j < statusNow.found; ++j) if (!strcmp(nearby[j].ssid, ssid)) duplicate = true;
     if (duplicate || statusNow.found >= SCAN_LIMIT) continue;
