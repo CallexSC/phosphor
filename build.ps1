@@ -156,7 +156,9 @@ function Assert-Binary {
 }
 
 Push-Location -LiteralPath $PSScriptRoot
+$buildLock = $null
 try {
+    $buildLock = Enter-CompilerBuild $PSScriptRoot
     $totalTimer = [System.Diagnostics.Stopwatch]::StartNew()
     $stage = Start-BuildStage 'Checking environment'
     $sketch = 'firmware'
@@ -220,7 +222,7 @@ try {
     $stage = Start-BuildStage "Compiling firmware (jobs: $jobLabel)"
     # Keep the active log outside the build path: Arduino CLI may clean that
     # directory during compilation. Publish the log even on compiler failure.
-    $activeLog = [System.IO.Path]::GetTempFileName()
+    $activeLog = Start-CompilerLog $PSScriptRoot
     Write-Host "  Live log: $activeLog"
     Write-Host "  Saved log: $compileLog"
     try {
@@ -232,7 +234,7 @@ try {
     }
     finally {
         $null = New-Item -ItemType Directory -Path $build -Force
-        Move-Item -LiteralPath $activeLog -Destination $compileLog -Force
+        [IO.File]::Move($activeLog, $compileLog)
     }
     Assert-Binary -Path $app -Maximum $appMax
     # Fail before packaging if the SDK's memory-bearing dump writer returned.
@@ -315,5 +317,6 @@ try {
     Write-Host "Uploaded firmware and assets to $Target"
 }
 finally {
+    if ($null -ne $buildLock) { $buildLock.Dispose() }
     Pop-Location
 }

@@ -1,4 +1,20 @@
 # Windows PowerShell 5.1. Only the retained copy is shortened.
+function Enter-CompilerBuild {
+    param([string]$Root)
+    $path = Join-Path $Root '.phosphor-build.lock'
+    return [IO.File]::Open($path, 'OpenOrCreate', 'ReadWrite', 'None')
+}
+
+function Start-CompilerLog {
+    param([string]$Root)
+    $saved = Join-Path $Root 'build/compile.log'
+    $active = Join-Path $Root '.phosphor-compile.log'
+    # Rename within this checkout. After an interruption Invoke-Native
+    # truncates the same active file. Never keep a second retained copy.
+    if ([IO.File]::Exists($saved)) { [IO.File]::Move($saved, $active) }
+    return $active
+}
+
 function Write-CompilerLine {
     param([System.IO.FileStream]$Stream, [string]$Line)
     $limit = 4MB

@@ -1,4 +1,6 @@
 build/
+/.phosphor-compile.log
+/.phosphor-build.lock
 firmware/secrets.h
 .DS_Store
 *.bin

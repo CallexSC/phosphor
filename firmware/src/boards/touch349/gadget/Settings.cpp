@@ -5,12 +5,14 @@
 #include <Preferences.h>
 #include <esp_littlefs.h>
 #include <esp_partition.h>
+#include <errno.h>
+#include <unistd.h>
 #include "Stations.h"
 #include "../../../core/net.h"
 
 namespace settings {
 
-static const char *PATH = "/settings.txt";
+static const char *PATH = "/fs/settings.txt";
 
 struct Values {
   String city = "Istanbul";
@@ -133,17 +135,61 @@ static bool parse(const String &body, Values &v, String &err)
   return true;
 }
 
+enum class FileResult { Missing, Error, Ok };
+
+static FileResult readSettings(const char *path, String &body)
+{
+  FILE *f = fopen(path, "rb");
+  if (!f) return errno == ENOENT ? FileResult::Missing : FileResult::Error;
+  char buf[256];
+  size_t n;
+  bool ok = true;
+  while ((n = fread(buf, 1, sizeof(buf), f)) != 0) {
+    if (body.length()+n > 32768 || memchr(buf, 0, n) || !body.concat(buf, n)) {
+      ok = false;
+      break;
+    }
+  }
+  ok = ok && !ferror(f) && body.length();
+  return fclose(f) == 0 && ok ? FileResult::Ok : FileResult::Error;
+}
+
+static bool matches(const char *path, const String &expected)
+{
+  FILE *f = fopen(path, "rb");
+  if (!f) return false;
+  char buf[256];
+  size_t pos = 0, n;
+  bool ok = true;
+  while ((n = fread(buf, 1, sizeof(buf), f)) != 0) {
+    if (pos+n > expected.length() || memcmp(buf, expected.c_str()+pos, n)) {
+      ok = false;
+      break;
+    }
+    pos += n;
+  }
+  ok = ok && !ferror(f) && pos == expected.length();
+  return fclose(f) == 0 && ok;
+}
+
+static bool replaceSettings(const String &body)
+{
+  constexpr const char *tmp = "/fs/settings.tmp";
+  if (!body.length() || body.length() > 32768) return false;
+  FILE *f = fopen(tmp, "wb");
+  if (!f) return false;
+  bool ok = fwrite(body.c_str(), 1, body.length(), f) == body.length() && !fflush(f) && !fsync(fileno(f));
+  return fclose(f) == 0 && ok && matches(tmp, body) && rename(tmp, PATH) == 0;
+}
+
+static bool migrateSettings(const String &body)
+{
+  return replaceSettings(body) && matches(PATH, body);
+}
+
 static bool save(const Values &v)
 {
-  if (!fs_ok) return false;
-  File f = LittleFS.open("/settings.tmp", "w");
-  if (!f) return false;
-  String s = serialize(v);
-  bool ok = f.print(s) == s.length();
-  f.close();
-  if (!ok) return false;
-  LittleFS.remove(PATH);
-  return LittleFS.rename("/settings.tmp", PATH);
+  return fs_ok && replaceSettings(serialize(v));
 }
 
 // v1.1 moved "ffat" (partitions.csv). The first boot on the new table reads settings.txt from where the old 9.9 MB
@@ -154,12 +200,6 @@ static String rescueOldSettings()
   static const uint32_t OLD_ADDR = 0x610000, OLD_SIZE = 0x9E0000;
   const esp_partition_t *now = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "ffat");
   if (!now || now->address == OLD_ADDR) return "";  // still the old table: nothing moved yet
-  Preferences p;
-  p.begin("fsmove", false);
-  bool done = p.getBool("done", false);
-  p.putBool("done", true);
-  p.end();
-  if (done) return "";
 
   esp_partition_t old = {};
   old.flash_chip = now->flash_chip;
@@ -178,16 +218,9 @@ static String rescueOldSettings()
   conf.read_only = true;
   String body;
   if (esp_vfs_littlefs_register(&conf) == ESP_OK) {
-    FILE *f = fopen("/old/settings.txt", "r");
-    if (f) {
-      char buf[256];
-      size_t n;
-      while ((n = fread(buf, 1, sizeof(buf), f)) > 0) body.concat(buf, n);
-      fclose(f);
-    }
+    if (readSettings("/old/settings.txt", body) != FileResult::Ok) body = "";
     esp_vfs_littlefs_unregister_partition(&old);
   }
-  Serial.printf("settings: old file system %s\n", body.length() ? "found, carried over" : "not readable");
   return body;
 }
 
@@ -210,28 +243,35 @@ bool mounted() { return fs_ok; }
 void begin()
 {
   defaults(cur);
-  String rescued = rescueOldSettings();  // before the new "ffat" is mounted (and maybe formatted)
+  Preferences migration;
+  bool pending = migration.begin("fsmove", false) && !migration.getBool("done", false);
+  String rescued = pending ? rescueOldSettings() : String();
   fs_ok = mountSettings();
-  if (fs_ok && rescued.length() && !LittleFS.exists(PATH)) {
-    File f = LittleFS.open(PATH, "w");
-    if (f) {
-      f.print(rescued);
-      f.close();
-    }
-  }
   if (!fs_ok) {
     Serial.println("settings: no file system, using defaults");
     return;
   }
-  File f = LittleFS.open(PATH, "r");
-  if (!f) return;
-  String body = f.readString();
-  f.close();
+  String body;
+  auto result = readSettings(PATH, body);
+  if (result == FileResult::Error) return;
+  bool importing = result == FileResult::Missing;
+  if (importing && !rescued.length()) return;
+  const String &selected = importing ? rescued : body;
   Values v;
   defaults(v);
   String err;
-  if (parse(body, v, err)) cur = v;
-  else Serial.printf("settings: bad file (%s), using defaults\n", err.c_str());
+  if (!parse(selected, v, err)) {
+    Serial.println("settings: invalid file, using defaults");
+    return;
+  }
+  cur = v;
+  // An existing validated destination also covers a reset after rename
+  // but before the marker commit. Never overwrite it with an older source.
+  if (importing && !migrateSettings(selected)) {
+    Serial.println("settings: migration pending");
+    return;
+  }
+  if (pending && migration.putBool("done", true) != 1) Serial.println("settings: marker pending");
 }
 
 String text() { return serialize(cur); }

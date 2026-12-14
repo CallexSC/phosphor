@@ -30,6 +30,7 @@ uint32_t backoff = 5000, retries;
 uint32_t attempted;
 int target = -1, previous = -1, unstable = -1;
 bool ready, wasConnected, inPortal;
+bool acceptingCommands;  // published under mux together with the status
 uint8_t hiddenCursor;
 Credential candidate;
 ProfileInfo proposed;
@@ -44,6 +45,7 @@ void publish(NetResult result)
   ++statusNow.revision;
   portENTER_CRITICAL(&mux);
   published = statusNow;
+  acceptingCommands = ready;
   memcpy(publicSlots, slots, sizeof(slots));
   memcpy(publicNearby, nearby, sizeof(nearby));
   portEXIT_CRITICAL(&mux);
@@ -321,7 +323,7 @@ bool Net_Submit(NetAction action, int slot, const Credential *entry, uint8_t pri
   bool stop = action == NetAction::Cancel || action == NetAction::Disable ||
               action == NetAction::Disconnect || action == NetAction::Erase;
   bool busy = published.result == NetResult::Joining || published.result == NetResult::Scanning;
-  bool ok = published.revision && published.result != NetResult::Busy &&
+  bool ok = acceptingCommands && published.revision && published.result != NetResult::Busy &&
             pending.action == NetAction::None && (stop || !busy);
   if (ok) {
     pending.action = action;

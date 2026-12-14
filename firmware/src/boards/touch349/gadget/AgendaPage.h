@@ -22,11 +22,14 @@ ul{list-style:none;padding:0}output{color:#ffd27c;display:block;margin:1rem 0}#t
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-let key='',index=-1,busy=false,timer,epoch=0;
+let key='',index=-1,busy=false,closing=false,timer,epoch=0;
 function reset(){index=-1;$('entry').reset();$('save').textContent='Add'}
-function clearPage(){
- epoch++;clearTimeout(timer);key='';reset();$('pin').value='';$('list').replaceChildren();
- $('editor').hidden=true;$('login').hidden=false;$('status').textContent='Session closed. Restart editing on the device.'
+function conceal(){
+ clearTimeout(timer);reset();$('pin').value='';$('list').replaceChildren();$('editor').hidden=true
+}
+function clearPage(confirmed=false){
+ epoch++;key='';closing=false;conceal();$('login').hidden=false;
+ $('status').textContent=confirmed?'Session closed.':'Device closure unconfirmed. Stop editing on the device.'
 }
 function row(line,i){
  const li=document.createElement('li'),date=line.slice(0,10),time=line.slice(11,16),name=line.slice(17);
@@ -38,22 +41,30 @@ function row(line,i){
 }
 async function send(op){
  if(busy)return;busy=true;const e=epoch;
+ const controller=new AbortController(),deadline=setTimeout(()=>controller.abort(),10000);
  try{
-  const r=await fetch('/agenda',{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',body:key+'\n'+op});
-  if(!r.ok||op==='X')throw Error();
+  const r=await fetch('/agenda',{method:'POST',cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal,body:key+'\n'+op});
+  if(e!==epoch)return;
+  if(op==='X')return clearPage(r.status===204);
+  if(!r.ok)throw Error();
   const lines=(await r.text()).split('\n');
   if(e!==epoch)return;
-  key=lines.shift();$('status').textContent=lines.shift();
+  key=lines.shift();
   if(key.length!==16)throw Error();
+  if(closing)return;
+  $('status').textContent=lines.shift();
   $('login').hidden=true;$('editor').hidden=false;$('list').replaceChildren();
   if($('status').textContent==='Saved')reset();
   lines.forEach(row);
   clearTimeout(timer);timer=setTimeout(clearPage,115000)
- }catch{clearPage()}finally{busy=false}
+ }catch{clearPage()}finally{clearTimeout(deadline);busy=false;if(closing&&e===epoch)send('X')}
 }
 $('login').onsubmit=e=>{e.preventDefault();key=$('pin').value.toUpperCase();$('pin').value='';send('L')};
 $('entry').onsubmit=e=>{e.preventDefault();send((index<0?'A':'E'+index)+'\n'+$('date').value+'T'+$('time').value+'\n'+$('title').value.trim())};
-$('cancel').onclick=reset;$('lock').onclick=()=>{send('X');clearPage()};
-addEventListener('pagehide',clearPage);
+$('cancel').onclick=reset;$('lock').onclick=()=>{
+ closing=true;conceal();$('status').textContent='Ending session...';
+ if(!busy)send('X')
+};
+addEventListener('pagehide',()=>clearPage());
 </script>)HTML";
 }

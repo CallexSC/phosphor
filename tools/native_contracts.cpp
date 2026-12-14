@@ -116,6 +116,36 @@ uint32_t esp_crc32_le(uint32_t crc, const uint8_t *p, size_t n) {
   return ~crc;
 }
 #define strncasecmp _strnicmp
+constexpr int MSG_DONTWAIT = 0;
+bool acknowledged;
+int send(int, const char *data, size_t n, int) {
+  acknowledged = !strncmp(data, "HTTP/1.1 204 ", 13);
+  return int(n);
+}
+namespace migrationTest {
+struct String : std::string {
+  using std::string::string;
+  bool concat(const char *p, size_t n) { append(p, n); return true; }
+};
+const char *PATH = "settings.txt";
+bool fs_ok, mountOk, done, markerFailure;
+struct Preferences {
+  bool begin(const char *, bool) { return true; }
+  bool getBool(const char *, bool) { return done; }
+  int putBool(const char *, bool value) {
+    if (markerFailure) return 0;
+    done = value;
+    return 1;
+  }
+};
+using Values = String;
+Values cur;
+struct { void println(const char *) {} } Serial;
+void defaults(Values &v) { v.clear(); }
+bool mountSettings() { return mountOk; }
+String rescueOldSettings() { return "legacy"; }
+bool parse(const String &body, Values &v, String &) { v = body; return !v.empty(); }
+}
 void closeSocket(int &fd) { fd = -1; }
 void esp_fill_random(char *p, size_t n) {
   static unsigned counter;
@@ -125,6 +155,22 @@ void esp_fill_random(char *p, size_t n) {
 // PRODUCTION
 
 int main() {
+  {
+    using namespace migrationTest;
+    begin();
+    CHECK(!done);
+    mountOk = failRename = true;
+    begin();
+    CHECK(!done && cur == "legacy");
+    failRename = false;
+    markerFailure = true;
+    begin();
+    CHECK(!done && matches(PATH, "legacy"));
+    CHECK(replaceSettings("updated"));
+    markerFailure = false;
+    begin();
+    CHECK(done && cur == "updated" && matches(PATH, "updated"));
+  }
   using namespace agenda;
   CHECK(instant("2027-03-28T02:05") < 0 && instant("2027-10-31T02:15") < 0);
   CHECK(instant("2027-03-28T03:00") - instant("2027-03-28T01:59") == 60);
@@ -132,7 +178,8 @@ int main() {
   CHECK(instant("2028-02-29T00:00") > 0 && instant("2027-02-29T00:00") < 0);
   Store store{};
   Item first{"2027-01-02T00:00", "A"}, second{"2027-01-01T00:00", "B"};
-  CHECK(store.open() && store.change(0, &first) && store.change(1, &second));
+  CHECK(store.open() && store.change(0, &first));
+  CHECK(store.open() && !store.needsConsent && store.change(1, &second));
   CHECK(store.current.rows[0].title[0] == 'B');
   int64_t start = instant(second.when);
   CHECK(firstVisible(store.current, -1) == 0);
@@ -145,13 +192,29 @@ int main() {
   Store reopened{};
   CHECK(reopened.open() && reopened.current.count == 2);
   CHECK(reopened.change(0, &first) && reopened.change(1, nullptr));
+  CHECK(!std::remove(Store::path(reopened.active)));
+  Store lost{};
+  CHECK(lost.open() && lost.needsConsent && lost.current.count == 2);
+  CHECK(!lost.change(0, nullptr));
+  lost.needsConsent = false;
+  CHECK(lost.change(1, nullptr));
+  CHECK(reopened.open() && !reopened.needsConsent && reopened.current.count == 1);
   for (int i = 1; i < 16; ++i) CHECK(reopened.change(i, &first));
   CHECK(!reopened.change(16, &first));
   FILE *bad = fopen(Store::path(reopened.active), "wb");
   CHECK(bad && !fclose(bad));
   Store recovered{};
-  CHECK(recovered.open() && recovered.recovered && recovered.current.count == 15);
+  CHECK(recovered.open() && recovered.recovered && recovered.needsConsent && recovered.current.count == 15);
+  for (size_t size : {4u, 1024u}) {
+    auto future = std::vector<uint8_t>(size, 0);
+    future[0] = 2;
+    FILE *f = fopen(Store::path(reopened.active), "wb");
+    CHECK(f && fwrite(future.data(), 1, size, f) == size && !fclose(f));
+    CHECK(!recovered.open() && !recovered.change(0, nullptr));
+  }
+  CHECK(!std::remove(Store::path(0)) && !std::remove(Store::path(1)));
   Session web{};
+  CHECK(web.store.open());
   web.listener = 1;
   web.rotate();
   strcpy_s(web.host, "127.0.0.1:8081");
@@ -177,6 +240,10 @@ int main() {
   CHECK(post(web.token, "D0") && !web.store.current.count);
   for (int i = 0; i < 3; ++i) CHECK(!post(initial, "L"));
   CHECK(web.listener < 0 && !web.paired);
+  web.listener = 1;
+  web.rotate();
+  CHECK(post(web.token, "L"));
+  CHECK(!post(web.token, "X") && acknowledged && web.listener < 0 && !web.paired && !web.token[0]);
   for (auto state : {RadioState::Off, RadioState::Failed, RadioState::Playing, RadioState::Connecting}) {
     rstate = state;
     cmd_pending = true;
@@ -195,6 +262,8 @@ int main() {
   memcpy(db["station"].data(), &c, sizeof(c));
   writeFailure = true;
   CHECK(!Station_Begin("") && db.count("station"));
+  CHECK(!Net_Submit(NetAction::Scan) && !Net_Submit(NetAction::Save, 0, &c));
+  CHECK(pending.action == NetAction::None && !pending.entry.ssid[0]);
   writeFailure = false;
   CHECK(Station_Begin("") && !db.count("station"));
   auto before = db["p0"];
@@ -240,5 +309,8 @@ int main() {
   CHECK(!profiles::clear() && db.count("erasing") && !profiles::read(0, c, info));
   eraseFailure = false;
   bool enabled;
+  db["enabled"] = {2};
+  CHECK(!profiles::begin(enabled) && db.size() == 1 && db.count("enabled"));
+  db.erase("enabled");
   CHECK(profiles::begin(enabled) && db.empty());
 }

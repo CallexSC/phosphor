@@ -114,10 +114,14 @@ bool clear()
 bool begin(bool &enabled)
 {
   if (nvs_open("phos-net", NVS_READWRITE, &handle) != ESP_OK ||
-      !flag("erasing", false, erasing) || !flag("enabled", true, enabled)) return false;
+      !flag("erasing", false, erasing)) return false;
   if (erasing) {
-    return esp_wifi_restore() == ESP_OK && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK && clear();
+    // Finish deletion before consulting unrelated policy. A bad enabled
+    // flag still blocks startup, but cannot leave the credentials behind.
+    return esp_wifi_restore() == ESP_OK && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK &&
+           clear() && flag("enabled", true, enabled);
   }
+  if (!flag("enabled", true, enabled)) return false;
   Credential entry;
   ProfileInfo info;
   if (!read(0, entry, info)) return false;

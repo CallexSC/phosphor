@@ -80,12 +80,19 @@ inline Read load(const char *path, Book &b)
 {
   FILE *f = fopen(path, "rb");
   if (!f) return errno == ENOENT ? Read::Missing : Read::Fault;
-  size_t n = fread(&b, 1, sizeof(b), f);
+  // The leading version word is independent of the schema's size and CRC.
+  size_t n = fread(&b.version, 1, sizeof(b.version), f);
+  if (n == sizeof(b.version) && b.version != 1) {
+    fclose(f);
+    return Read::Fault;
+  }
+  if (n == sizeof(b.version)) {
+    n += fread(reinterpret_cast<uint8_t *>(&b) + sizeof(b.version), 1, sizeof(b)-sizeof(b.version), f);
+  }
   bool extra = fgetc(f) != EOF;
   bool failed = ferror(f);
   if (fclose(f) || failed) return Read::Fault;
   if (n != sizeof(b) || extra || b.crc != checksum(b)) return Read::Invalid;
-  if (b.version != 1) return Read::Fault;  // never overwrite a newer schema
   if (!b.generation || b.count > capacity) return Read::Invalid;
   for (unsigned i = 0; i < b.count; ++i) {
     if (!valid(b.rows[i]) || (i && strcmp(b.rows[i-1].when, b.rows[i].when) > 0)) return Read::Invalid;
@@ -96,27 +103,52 @@ inline Read load(const char *path, Book &b)
 struct Store {
   Book current, next, verify;
   int active = -1;
-  bool recovered = false;
+  bool opened = false, recovered = false, needsConsent = false;
   static const char *path(int i) { return i ? "/fs/agenda.b" : "/fs/agenda.a"; }
 
   bool open()
   {
+    opened = recovered = needsConsent = false;
+    active = -1;
     Read a = load(path(0), current), b = load(path(1), next);
     if (a == Read::Fault || b == Read::Fault) return false;
-    if (a == Read::Missing && b == Read::Missing) { current = {}; return true; }
-    recovered = a == Read::Invalid || b == Read::Invalid;
+    if (a == Read::Missing && b == Read::Missing) { current = {}; opened = true; return true; }
     if (a != Read::Good && b != Read::Good) return false;
     if (a == Read::Good && b == Read::Good && current.generation == next.generation) return false;
     active = b == Read::Good && (a != Read::Good || next.generation > current.generation);
     if (active) current = next;
+    // Even a lone generation one may predate a deletion. Never expose
+    // that copy on screen or to the editor without physical consent.
+    recovered = a != Read::Good || b != Read::Good;
+    needsConsent = recovered;
+    opened = true;
     return true;
+  }
+
+  bool publishBook(const Book &book, int dest)
+  {
+    constexpr const char *tmp = "/fs/agenda.tmp";
+    FILE *f = fopen(tmp, "wb");
+    if (!f) return false;
+    bool ok = fwrite(&book, 1, sizeof(book), f) == sizeof(book) && !fflush(f) && !fsync(fileno(f));
+    if (fclose(f) || !ok || load(tmp, verify) != Read::Good || memcmp(&book, &verify, sizeof(book))) return false;
+    return rename(tmp, path(dest)) == 0;
   }
 
   // index == count appends. A null replacement deletes.
   bool change(unsigned index, const Item *replacement)
   {
-    if (index > current.count || (index == current.count && (!replacement || index >= capacity)) ||
+    if (!opened || needsConsent || index > current.count || (index == current.count && (!replacement || index >= capacity)) ||
         (replacement && !valid(*replacement)) || current.generation == UINT32_MAX) return false;
+    // Keep an empty baseline so both slots exist after the first save.
+    if (active < 0) {
+      next = {};
+      next.version = next.generation = 1;
+      next.crc = checksum(next);
+      if (!publishBook(next, 0)) return false;
+      current = next;
+      active = 0;
+    }
     next = current;
     if (index < next.count) {
       --next.count;
@@ -134,13 +166,8 @@ struct Store {
     next.version = 1;
     ++next.generation;
     next.crc = checksum(next);
-    constexpr const char *tmp = "/fs/agenda.tmp";
-    FILE *f = fopen(tmp, "wb");
-    if (!f) return false;
-    bool ok = fwrite(&next, 1, sizeof(next), f) == sizeof(next) && !fflush(f) && !fsync(fileno(f));
-    if (fclose(f) || !ok || load(tmp, verify) != Read::Good || memcmp(&next, &verify, sizeof(next))) return false;
     int dest = active == 0 ? 1 : 0;
-    if (rename(tmp, path(dest))) return false;
+    if (!publishBook(next, dest)) return false;
     active = dest;
     current = next;
     recovered = false;

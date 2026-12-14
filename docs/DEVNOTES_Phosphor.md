@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-14
-**Status:** A1–B3, D1–D3 and C1/C2 compiled. Final candidate in section 23. Independent Wi-Fi/music checkpoint 9b61cb9, preferred pre-Agenda fallback f20ac43. See [HARDWARE_ARRIVAL.md](HARDWARE_ARRIVAL.md) and sections 18–23. Ordinary NVS remains development only. No physical tests, no release approval. Hardware expected December 15 or 16, unconfirmed. Earlier schedules and next steps below are historical.
+**Status:** A1–B3, D1–D3 and C1/C2 compiled. Post-review candidate in section 24. Independent Wi-Fi/music checkpoint 9b61cb9, preferred pre-Agenda fallback f20ac43. See [HARDWARE_ARRIVAL.md](HARDWARE_ARRIVAL.md) and sections 18–24. Ordinary NVS remains development only. No physical tests, no release approval. Hardware expected December 15 or 16, unconfirmed. Earlier schedules and next steps below are historical.
 
 ## 1. Scope and upstream baseline
 
@@ -481,3 +481,36 @@ Mandatory crash gate, separate python tools/check_crash_privacy.py, final nm/obj
 - assets.bin 405408dac96c8b45f27dbcbad62136276d2de1ba39c2e72972df58c60e3cb1d9
 
 Next use HARDWARE_ARRIVAL.md and PHYSICAL_TEST_PLAN.md. Confirm arrival and obtain deployment approval first. No hardware evidence yet for startup, privacy, RTC, SNTP, storage safety, Wi-Fi, display, battery, sound, USB, OTA, crash behavior or runtime margins. Resolve the credential release decision, admin authorization and physical gates before release. Local commits only.
+
+## 24. Post-review fixes — 14 December 2026
+
+Scope approved for H1–H3, M1, M2, M4 and L1–L2. M3 (stale row index) remains outside this pass. See [AGENDA.md](AGENDA.md) and [PHYSICAL_TEST_PLAN.md](PHYSICAL_TEST_PLAN.md).
+
+- H1/H2. The first Agenda save commits an empty baseline then a populated generation. A lone surviving generation can include deleted records. Require a physical hold on each opening before revealing it or enabling editing. Swipe out to cancel. A subsequent save restores redundancy. Both files absent still means empty. A complete unsupported version header blocks opening and writing even for different file sizes.
+- H3. Verify settings before persisting fsmove/done. Prefer valid destination data on retry. Stage, sync, compare, rename and verify migrated bytes before marking success. No delete-before-rename or automatic format on failure. Previously set markers remain authoritative. Missing source or unsuccessful migration can retry on boot.
+- M1/M2. Accept commands only after station startup. Replay pending profile erase before validating the enabled flag, then fail closed on invalid state. Explicit reset stays available.
+- M4. Hide records immediately on End session. Queue logout behind pending work and use the updated token. Revoke before acknowledging with HTTP 204. A lost response or browser timeout leaves closure unconfirmed. End editing on the device.
+- L1. One compiler log per checkout, 4 MiB total across active and retained paths. Rename it in place and reuse it after interruption. An exclusive handle serializes builds. The ignored empty lock file can remain after exit. No deletion of old anonymous system temp files of uncertain ownership.
+- L2. Seven Python checks, MSVC production-code host tests, Node browser simulation and Windows PowerShell 5.1 compiler log tests passed. Added lone-copy deletion recovery, incompatible sizes, migration mount/rename/marker failures and retry, station startup failure, damaged enabled flag during erase, logout during pending work and missing acknowledgement, interrupted log reuse and exclusive access. Initial lock cleanup test failed with DeleteOnClose. Switched to handle lifetime with a persistent empty file and reran successfully.
+
+Source estimates only. Same three 912-byte Agenda books within the existing session allocation, additional state flags, no new task or framebuffer. Settings comparison uses a 256-byte stack buffer and transient file strings bounded at 32 KiB each. Compiler log changes are host only. Measure heap, PSRAM, task stacks and filesystem headroom on hardware.
+
+One Windows PowerShell 5.1 build with `.\build.ps1 -SkipLibraryInstall` on christmas-2026 at 4ce0aa3 plus the review changes before commit. ID v2.0.3-21-g4ce0aa3. Compiler exit 0, no compiler warnings observed. Compile 579.49 s, total 582.07 s. Sizes in bytes.
+
+| Metric | Post-review | Change from section 23 |
+|---|---:|---:|
+| Sketch | 2,194,562 | +1,120 |
+| Application | 2,194,704 | +1,120 |
+| OTA remaining | 2,523,888 | −1,120 |
+| Static RAM | 123,736 | 0 |
+| Compiler remaining | 203,944 | 0 |
+| Assets (76) | 932,532 | 0 |
+| Full image | 16,777,216 | 0 |
+
+Build crash gate, separate check_crash_privacy.py and check_artifacts.py passed. Xtensa nm and objdump confirmed the private panic handler registration and ordinary NVS initialization. No linked SDK dump writers. Development only. SHA-256 for this build follows.
+
+- firmware.ino.bin 074ba95f90ff0502a0afe8516f734d4ccd2f867bec175e6690c442aa47832c82
+- phosphor-full.bin 04eb312e19d9e79dc73719e84fa8259d4a31592669b4776964b8180e3d4af080
+- assets.bin 8e0cb157e3658c73d098bcab80781bb55a002c0e0ffb1e304eaf9d0d763fc861
+
+Next follow HARDWARE_ARRIVAL.md after arrival confirmation and separate authorization. Section 23 physical and release gates still apply, including credential storage and admin authorization. No hardware operations or push.

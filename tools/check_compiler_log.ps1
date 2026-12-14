@@ -1,5 +1,28 @@
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/CompilerLog.ps1"
+$root = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid().ToString())
+$dir = [IO.Directory]::CreateDirectory((Join-Path $root 'build'))
+$savedLog = Join-Path $dir.FullName 'compile.log'
+$lock = Enter-CompilerBuild $root
+try {
+    $blocked = $false
+    try { $other = Enter-CompilerBuild $root; $other.Dispose() } catch [IO.IOException] { $blocked = $true }
+    if (!$blocked) { throw 'Concurrent build accepted' }
+    [IO.File]::WriteAllBytes($savedLog, [byte[]]::new(4MB))
+    $active = Start-CompilerLog $root
+    if ([IO.File]::Exists($savedLog) -or (Get-Item -LiteralPath $active).Length -ne 4MB) {
+        throw 'Prior log was duplicated or lost'
+    }
+    if ((Start-CompilerLog $root) -ne $active) { throw 'Interrupted log not reused' }
+    [IO.File]::Move($active, $savedLog)
+} finally {
+    $lock.Dispose()
+    [IO.File]::Delete((Join-Path $root '.phosphor-build.lock'))
+    [IO.File]::Delete($savedLog)
+    [IO.File]::Delete((Join-Path $root '.phosphor-compile.log'))
+    $dir.Delete()
+    [IO.Directory]::Delete($root)
+}
 $path = [IO.Path]::GetTempFileName()
 try {
     $stream = [IO.File]::Open($path, 'Create', 'ReadWrite', 'Read')

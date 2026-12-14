@@ -26,6 +26,11 @@ test = (root / "tools/native_contracts.cpp").read_text(encoding="utf-8")
 agenda = gadget / "AgendaData.h"
 # MSVC rename cannot replace an existing file. Use same-directory replacement.
 production += body(agenda).replace("/fs/", "").replace("rename(tmp,", "replaceFile(tmp,")
+settings = body(gadget / "Settings.cpp")
+helpers = settings[settings.index("enum class FileResult"):settings.index("static bool save(")]
+begin = settings[settings.index("void begin()"):settings.index("String text()")]
+production += "\nnamespace migrationTest {\n" + helpers.replace("/fs/", "").replace(
+    "rename(tmp,", "replaceFile(tmp,") + begin + "\n}\n"
 session = body(gadget / "Agenda.cpp")
 production += "\nnamespace agenda {\n" + body(gadget / "AgendaPage.h").split("namespace agenda {")[1].rsplit("}", 1)[0]
 production += session[session.index("struct Session {"):session.index("  bool start()")]

@@ -24,6 +24,9 @@ class Contracts(unittest.TestCase):
         self.assertIn("ty >= 112 && ty < 158", screen)
         self.assertIn("selection+1 < book.count", screen)
         self.assertIn("Net_ClockSynced()", screen)
+        self.assertIn("!ready || store.needsConsent", screen)
+        self.assertLess(screen.index("session->store.needsConsent"), screen.index("return upcoming()"))
+        self.assertIn("Gesture::LongPress && edit.hit(x,y)", screen)
         self.assertIn("!physical && a == &APP_AGENDA", source(gadget / "Apps.cpp"))
         self.assertIn('if (Apps_Private() && (name == "touch" || name == "app"))',
                       source(gadget / "Gadget.cpp"))

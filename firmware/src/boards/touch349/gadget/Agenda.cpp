@@ -58,7 +58,7 @@ struct Session {
 
   bool start()
   {
-    if (!ready || !Net_Connected() || Net_SetupActive()) return false;
+    if (!ready || store.needsConsent || !Net_Connected() || Net_SetupActive()) return false;
     auto sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
     struct ifreq iface{};
     esp_netif_ip_info_t ip{};
@@ -168,7 +168,15 @@ struct Session {
       if (++attempts >= 5) return stop();
       return drop();
     }
-    if (!strcmp(body+17, "X")) return stop();
+    if (!strcmp(body+17, "X")) {
+      // Revoke first. The client treats a lost acknowledgement as unconfirmed.
+      closeSocket(listener);
+      paired = false;
+      mbedtls_platform_zeroize(token, sizeof(token));
+      static constexpr char ack[] = "HTTP/1.1 204 No Content\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
+      send(client, ack, sizeof(ack)-1, MSG_DONTWAIT);
+      return stop();
+    }
     paired = true;
     last = millis();
     rotate();
@@ -287,6 +295,13 @@ void upcoming()
 void draw(const DateTime &)
 {
   clear();
+  if (session && session->ready && session->store.needsConsent) {
+    text("AGENDA / ONE COPY LEFT", 24, 16, 2, HOT_INK);
+    text("DELETED ITEMS MAY RETURN", 24, 52, 2, LIT_INK);
+    text("SWIPE TO EXIT", 24, 84, 2, DIM_INK);
+    edit.draw("HOLD TO VIEW COPY", true);
+    return;
+  }
   if (session && session->ready && session->listener < 0) return upcoming();
   text("AGENDA", 24, 16, 3, LIT_INK);
   if (!session || !session->ready) {
@@ -299,6 +314,10 @@ void draw(const DateTime &)
 }
 bool gesture(Gesture g, int x, int y)
 {
+  if (session && session->ready && session->store.needsConsent) {
+    if (g == Gesture::LongPress && edit.hit(x,y)) session->store.needsConsent = false;
+    return true;
+  }
   if (g == Gesture::Tap && session && session->ready) {
     auto &book = session->store.current;
     if (session->listener >= 0) session->stop();
