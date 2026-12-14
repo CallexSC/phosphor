@@ -191,11 +191,27 @@ static String rescueOldSettings()
   return body;
 }
 
+// Initialize only verified virgin media before the first mount. A failed
+// read or any non-erased byte excludes formatting, even after a mount fault.
+static bool mountSettings()
+{
+  auto part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "ffat");
+  if (!part || part->address != 0xF10000 || part->size != 0xE0000) return false;
+  uint8_t bytes[512];
+  for (size_t pos = 0; pos < part->size; pos += sizeof(bytes)) {
+    if (esp_partition_read(part, pos, bytes, sizeof(bytes)) != ESP_OK) return false;
+    for (auto value : bytes) if (value != 0xff) return LittleFS.begin(false, "/fs", 5, "ffat");
+  }
+  return esp_littlefs_format("ffat") == ESP_OK && LittleFS.begin(false, "/fs", 5, "ffat");
+}
+
+bool mounted() { return fs_ok; }
+
 void begin()
 {
   defaults(cur);
   String rescued = rescueOldSettings();  // before the new "ffat" is mounted (and maybe formatted)
-  fs_ok = LittleFS.begin(true, "/fs", 5, "ffat");
+  fs_ok = mountSettings();
   if (fs_ok && rescued.length() && !LittleFS.exists(PATH)) {
     File f = LittleFS.open(PATH, "w");
     if (f) {

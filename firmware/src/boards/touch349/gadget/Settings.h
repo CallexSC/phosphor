@@ -30,6 +30,7 @@ struct RadioStation {
 };
 
 namespace settings {
+bool mounted();
 
 constexpr int MAX_GROUPS = 7;
 constexpr int MAX_STATIONS = 60;
