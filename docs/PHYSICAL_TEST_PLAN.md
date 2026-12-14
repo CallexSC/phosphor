@@ -3,6 +3,15 @@
 All tests pending. Use the same candidate image on each V2 unit with independent settings. Record the commit, pre-commit build ID, file sizes and hashes, tool versions, board revision, power source, card type and test outcomes without recipient identifiers. Record skipped tests explicitly. No test below authorizes deployment, erase, crash injection or provisioning.
 
 ## Entry gates
+Use [the arrival handoff](HARDWARE_ARRIVAL.md) to identify and verify the candidate. Start on one expendable test unit. Record pass, fail or blocked for every step and repeat the final smoke sequence on the other two.
+
+| Class | Boundary |
+|---|---|
+| Reversible observation | Offline UI, touch, audio controls, runtime counters and ordinary use of prepared media. Boot itself can initialize settings and migrate data. |
+| Persistent | Approved USB install, assets, profiles, RTC, settings, app OTA and remount/reboot checks on disposable data. Verify recovery first. |
+| Destructive, separate consent | Full-image overwrite, resets, panic injection, interrupted flash or storage writes, forced full storage, removal with possible media damage and any erase. Use expendable media. |
+| Irreversible, excluded | Key programming, purpose or protection changes, secure boot and flash encryption. See CREDENTIAL_RECOVERY.md. |
+
 
 1. Wait for device arrival confirmation and separate permission for each deployment type. Use the prepared custom firmware first. Keep upstream only for fault isolation on sanitized hardware. Verify board and generated partition table against the CSV, both OTA slots and separate assets at 0x910000. Verify USB recovery access before OTA.
 2. Before credentials, review the final linked panic path, debug configuration, reset and serial handling. Do not collect memory dumps, raw USB traffic or credentials. Verify no existing dump via a local presence check that returns status only. Treat old or indeterminate contents as sensitive. With explicit erase authorization only, verify type, subtype, offset 0xFF0000 and size 0x10000, then erase only that partition and verify blank locally in bounded chunks with a boolean result. Never export its contents. Stop on any mismatch. Do not induce a panic without separate approval.
@@ -22,5 +31,9 @@ All tests pending. Use the same candidate image on each V2 unit with independent
 - With separate OTA and USB authorization verify intended image identity, rollback/recovery path, asset compatibility and configuration preservation. Repeat offline and networking smoke tests on each final device.
 
 ## Stress and acceptance
+During automatic scan, success, timeout and backoff try manual scan, save, select, cancel and phone setup. A manual scan may adopt recovery. Keep a nearby row on screen through the next background scan and confirm its identity stays fixed. Verify no lingering busy state. Try corrupt flag, wrong blob type, missing slot, interrupted erase and migration on approved disposable storage. A failed store must never report a successful save.
+
+Start radio, open MD-349, then exercise both browser radio Stop and preview Stop while local music plays and while paused. Check advancing position or unchanged pause, resume the same track and verify no invalid-file warning. Repeat during Wi-Fi loss, rapid app switches, EOF, card removal, reinsertion and remount. A real radio start should close local resources. On app exit check previously suspended radio resumes once. A canceled preview that never took ownership must leave the local file intact.
+
 
 Record before, peak, after cleanup and long-run samples for free/minimum/largest internal heap, free/minimum PSRAM, DMA free/largest, task stack high-water in verified units, allocation failures, queue loss, uptime, reset causes, scan/join durations, retry timing and playback glitches. Include loop, provisioning/manager, logger, audio init/output, radio and storage tasks while valid. Repeat portal, scan, reconnect, removal and app transitions under sustained playback, visualization, RTC and touch activity. Compare battery behavior with idle operation. Check fragmentation, stack margin, memory recovery and responsiveness under slow USB. Derive runtime limits from measured worst-case allocations and repeated runs. Block release on unexplained resets, data leaks, corruption, starvation, instability or inadequate margins. Record results and outstanding risks in DEVNOTES.

@@ -1,0 +1,29 @@
+# First device handoff — 14 December 2026
+
+**No hardware confirmed, flashed or tested. No release approval.** Read the repository instructions, DEVNOTES and [physical plan](PHYSICAL_TEST_PLAN.md). Use the existing christmas-2026 checkout. Confirm arrival and obtain explicit permission for the chosen operation before touching hardware. No pushing.
+
+## Before connecting
+
+1. Run `git status -sb`, `git log -6 --oneline`, `python tools/check_regressions.py`, `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check_compiler_log.ps1` and `python tools/check_artifacts.py` from the root. The last check runs the mandatory crash checker. Compare all three hashes with the candidate entry in DEVNOTES. Keep existing verified artifacts if unchanged. A rebuilt version can change the hashes. Record the actual ID.
+2. D1 at `9b61cb9` is the independent A1–B3 source fallback. Keep the later storage and diagnostic fixes for the first test. If a regression requires D1, use a separate local Git worktree at that commit, build with `.\build.ps1 -SkipLibraryInstall` under Windows PowerShell 5.1 and reverify the map, sizes and packaging. Do not reset the shared checkout. Upstream is only for isolation on sanitized hardware.
+3. Identify Waveshare ESP32-S3-Touch-LCD-3.49 V2 Case A, 16 MiB flash, 8 MiB PSRAM. Verify the USB data cable, isolated test host and expected COM port. Check bootloader recovery access and existing data disposition first. Stop for unexpected layout, security state, unknown prior data or revision. Never start with erase-all. Boot can migrate legacy credentials, initialize LittleFS or clear incompatible default NVS. A device with unknown credentials is unsuitable for the first test.
+4. Before a credential-bearing boot, complete the dump and serial gates in the plan. No raw capture. Keep recovery, old dump inspection/erase and controlled panic tests separately authorized. Check ordinary reset and absence of unexpected serial data. If panic privacy cannot be verified, stop before AP, Improv provisioning or adding profiles. Continue offline checks only.
+
+## Deployment reference for a separately authorized operator
+
+Use a fresh disposable unit first. With confirmed permission for bootloader, table, OTA selection, app and assets, use the verified individual build outputs with the existing USB upload recipe. The following is a reference, never a preflight command. Replace COM_PORT only after identification. Verify the selected files match the candidate. Keep the board offline during the first boot. Do not start serial capture.
+
+```powershell
+arduino-cli upload --fqbn esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,PSRAM=opi,CDCOnBoot=cdc --port COM_PORT --input-dir build firmware
+python -m esptool --chip esp32s3 --port COM_PORT write-flash 0x910000 build/assets.bin
+```
+
+Check bootloader 0x0, table 0x8000, boot_app0 0xE000 and app0 0x10000. Assets are separate. A 16 MiB padded phosphor-full.bin at 0x0 can destroy NVS, both slots, assets, filesystem and dump evidence. Exclude that path for preserving updates. Do not combine both install methods. Never send the full image to app OTA. This build has no embedded OTA token. Authenticated network updates remain blocked pending an approved credential mechanism. Do not add a real token to secrets.h. With approved compatible OTA later, change only the application first, check active slot, profile and settings retention, then update matching assets only if needed. Verify recovery with disposable content.
+
+## Run order and recording
+
+The development host also has Visual Studio C++ and Windows SDK headers for `python tools/check_native.py`. This compiles isolated production paths against simulated calls and uses no hardware. The deliberate exit 17 emitted by the compiler log test is a passing scenario when the script confirms it. These checks complement the physical plan.
+
+Follow the detailed matrix in PHYSICAL_TEST_PLAN.md. First verify V2 auto-detection, panel, controls, offline start, clock, charging and battery. Complete privacy gates before disposable Wi-Fi, AP and USB trials. Then test media, mixed workloads, retention and recovery. No milestone-by-milestone flashing. Use a short numeric record per run with anonymous unit number, candidate ID, revision, scenario, duration, result, reset reason, heap free/min/largest, PSRAM free/min, DMA free/largest, stack minima in bytes by task ID, allocation and queue losses. Record idle, peak, cleanup and repeated soak results. Do not save raw frames, dumps, network names or user data.
+
+Block release until physical and privacy gates pass, measured margins are adequate and the user resolves [credential protection](CREDENTIAL_RECOVERY.md). Hardware keys, provisioning, security changes and destructive tests require separate authorization.

@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-13
-**Status:** A1 offline startup and A2 bounded system/network diagnostics compiled successfully and pushed (developer-reported); physical validation pending. A3 source and compilation passed. A4 compiled. A5 compiled. B1 compiled. B2 compiled. B3 compiled. C1/C2 deferred. Next gates are credential protection and authorized hardware validation. See sections 12–17 and PHYSICAL_TEST_PLAN.md. Hardware expected December 15 or 16, unconfirmed.
+**Last updated:** 2026-12-14
+**Status:** A1–B3 and D1–D3 compiled. Independent Wi-Fi/music checkpoint 9b61cb9. First-device instructions in [HARDWARE_ARRIVAL.md](HARDWARE_ARRIVAL.md), measurements in sections 18–20. Ordinary NVS remains development only. No physical tests, no release approval. Hardware expected December 15 or 16, unconfirmed. Earlier schedules and next steps below are historical.
 
 ## 1. Scope and upstream baseline
 
@@ -441,3 +441,7 @@ Passed git diff --check and the following checks on Windows. The sandbox denied 
 - python tools/check_native.py — MSVC host compilation of actual extracted radio dispatch plus Station.cpp and ProfileStore.cpp with simulated driver, storage and clock. Stop and takeover, migration failure, adopted scan, recovery, failed association and save, read fault and interrupted erase passed. No concurrency or device evidence.
 - powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check_compiler_log.ps1 — repeated overflow, UTF-8, long lines, stdout and stderr plus intentional child exit 17 passed.
 - python tools/check_artifacts.py — mandatory crash checker, application embedding, partition offsets and sizes, asset table/version prefix and all source blobs, SHA-256. No signature or hardware verification.
+
+## 21. Hardware preparation — 2026-12-14
+
+D3 fd24855. HARDWARE_ARRIVAL.md and PHYSICAL_TEST_PLAN.md cover the first custom image, separate assets, persistent/destructive boundaries and D1–D3 validation. Firmware source matches 981c27d. No build for documentation alone. OTA admin endpoints are disabled without a token. No irreversible actions or testing performed.
