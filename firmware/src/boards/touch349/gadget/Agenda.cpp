@@ -11,6 +11,7 @@
 #include <esp_netif.h>
 #include <mbedtls/platform_util.h>
 #include <new>
+#include <time.h>
 
 namespace agenda {
 namespace {
@@ -204,9 +205,11 @@ struct Session {
 
 Session *session;
 bool failed;
+unsigned selection;
 void enter()
 {
   failed = false;
+  selection = 0;
   void *p = ps_malloc(sizeof(Session));
   if (p) {
     session = new(p) Session{};
@@ -223,15 +226,68 @@ void leave()
   session = nullptr;
 }
 void tick() { if (session) session->poll(); }
-uint32_t interval() { return 250; }
+uint32_t interval() { return session && session->listener >= 0 ? 250 : 1000; }
 void icon(int x, int y, uint16_t color)
 {
   frame(x, y+5, 48, 40, color);
   for (int i = 0; i < 3; ++i) rect(x+8, y+14+9*i, 32, 3, color);
 }
+struct Button {
+  int x, w;
+  bool hit(int tx, int ty) const { return tx >= x && tx < x+w && ty >= 112 && ty < 158; }
+  void draw(const char *s, bool active) const
+  {
+    frame(x, 112, w, 46, active ? LIT : DIM);
+    text(s, x+(w-textWidth(s, 2))/2, 128, 2, active ? LIT_INK : DIM_INK);
+  }
+};
+constexpr Button prev{20, 118}, next{146, 118}, edit{272, 348};
+
+int64_t utcNow()
+{
+  int64_t now = time(nullptr);
+  return Net_ClockSynced() && now >= 1767225600LL && now < 4102444800LL ? now : -1;
+}
+
+void upcoming()
+{
+  auto &book = session->store.current;
+  int64_t now = utcNow();
+  unsigned first = firstVisible(book, now);
+  unsigned count = book.count - first;
+  if (selection < first || selection >= book.count) selection = first;
+  char heading[48];
+  snprintf(heading, sizeof(heading), "%s %u/%u", now < 0 ? "CLOCK UNVERIFIED" : "UPCOMING",
+           count ? selection-first+1 : 0, count);
+  text(heading, 20, 16, 2, now < 0 ? HOT_INK : LIT_INK);
+  if (session->store.recovered) text("RECOVERED", 444, 16, 2, HOT_INK);
+  if (count) {
+    auto &item = book.rows[selection];
+    char stamp[32];
+    snprintf(stamp, sizeof(stamp), "%.10s  %.5s  CET/CEST", item.when, item.when+11);
+    text(stamp, 20, 41, 2, DIM_INK);
+    if (textWidth(item.title, 2) <= 596) {
+      text(item.title, 20, 76, 2, LIT_INK);
+    } else {
+      char line[20]{};
+      memcpy(line, item.title, 19);
+      text(line, 20, 65, 2, LIT_INK);
+      text(item.title+19, 20, 87, 2, LIT_INK);
+      mbedtls_platform_zeroize(line, sizeof(line));
+    }
+    mbedtls_platform_zeroize(stamp, sizeof(stamp));
+  } else {
+    text(book.count ? "NO UPCOMING APPOINTMENTS" : "NO APPOINTMENTS", 20, 62, 2, LIT_INK);
+  }
+  prev.draw("PREV", selection > first);
+  next.draw("NEXT", selection+1 < book.count);
+  edit.draw(failed ? "CHECK WI-FI / RETRY" : "EDIT / TRUSTED LAN", true);
+}
+
 void draw(const DateTime &)
 {
   clear();
+  if (session && session->ready && session->listener < 0) return upcoming();
   text("AGENDA", 24, 16, 3, LIT_INK);
   if (!session || !session->ready) {
     text("STORAGE UNAVAILABLE", 24, 76, 2, HOT_INK);
@@ -239,16 +295,18 @@ void draw(const DateTime &)
     text(session->host, 24, 54, 2, LIT_INK);
     text(session->paired ? "CONNECTED" : session->token, 24, 87, 3, HOT_INK);
     text("TAP TO END EDITING", 24, 130, 2, DIM_INK);
-  } else {
-    text(failed ? "CHECK WI-FI AND RETRY" : "TRUSTED WI-FI ONLY / HTTP", 24, 60, 2, DIM_INK);
-    text("TAP TO EDIT IN BROWSER", 24, 110, 2, HOT_INK);
   }
 }
-bool gesture(Gesture g, int, int)
+bool gesture(Gesture g, int x, int y)
 {
   if (g == Gesture::Tap && session && session->ready) {
+    auto &book = session->store.current;
     if (session->listener >= 0) session->stop();
-    else failed = !session->start();
+    else if (edit.hit(x,y)) {
+      selection = 0;
+      failed = !session->start();
+    } else if (prev.hit(x,y) && selection > firstVisible(book, utcNow())) --selection;
+    else if (next.hit(x,y) && selection+1 < book.count) ++selection;
   }
   return true;
 }

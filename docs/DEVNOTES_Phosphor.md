@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-14
-**Status:** A1–B3 and D1–D3 compiled. Independent Wi-Fi/music checkpoint 9b61cb9. First-device instructions in [HARDWARE_ARRIVAL.md](HARDWARE_ARRIVAL.md), measurements in sections 18–20. Ordinary NVS remains development only. No physical tests, no release approval. Hardware expected December 15 or 16, unconfirmed. Earlier schedules and next steps below are historical.
+**Status:** A1–B3, D1–D3 and C1/C2 compiled. Final candidate in section 23. Independent Wi-Fi/music checkpoint 9b61cb9, preferred pre-Agenda fallback f20ac43. See [HARDWARE_ARRIVAL.md](HARDWARE_ARRIVAL.md) and sections 18–23. Ordinary NVS remains development only. No physical tests, no release approval. Hardware expected December 15 or 16, unconfirmed. Earlier schedules and next steps below are historical.
 
 ## 1. Scope and upstream baseline
 
@@ -144,7 +144,7 @@ Initial source audit identifies existing PSRAM-heavy display and audio buffers; 
 - [x] A5: Implement touchscreen Wi-Fi setup and saved-network management.
 - [x] Verify V2 SDMMC pin mapping and implement mounting (hardware pending).
 - [x] Extend existing audio engine for local playback and add player UI.
-- [ ] Implement appointment storage, browser editor and display if schedule permits.
+- [x] Implement appointment storage, browser editor and display (sections 22–23, hardware pending).
 - [ ] On hardware arrival: validate revision detection, display, touch, RTC, charging, Wi-Fi, SD and audio on the prepared custom firmware. Keep the upstream build available as a diagnostic fallback.
 - [ ] Test fresh boot, incorrect passwords, unavailable networks, card removal, EOF, long playback, memory pressure, reboots and OTA on custom firmware.
 - [ ] Freeze and ship stable Wi-Fi/music build first; prepare remaining devices with the same tested build.
@@ -278,8 +278,8 @@ Test log capacity/overwrite, rate limiting, disconnected or slow serial host, co
 | B1 | Verify SDMMC mapping and mount microSD | Compiled, hardware pending |
 | B2 | Local MP3 playback through existing engine | Compiled, hardware pending |
 | B3 | Retro Hi-Fi player UI | Compiled, hardware pending |
-| C1 | Appointment persistence/browser management | Deferred pending privacy and recovery work |
-| C2 | Appointment display | Deferred with C1 |
+| C1 | Appointment persistence/browser management | Compiled, hardware pending |
+| C2 | Appointment display | Compiled, hardware pending |
 
 Encryption compatibility investigation can proceed alongside A2–A4; irreversible hardware provisioning remains a separate approval gate. Milestones are isolated commits, not mandatory separate flashing cycles. Continue source analysis, implementation, compilation and static review before delivery. Test prepared custom firmware first; keep upstream as diagnostic fallback. Preserve OTA layout, existing features and shared firmware for all three devices.
 
@@ -457,3 +457,27 @@ Windows PowerShell .\build.ps1 -SkipLibraryInstall v2.0.3-18-gf20ac43 with C1 ed
 - firmware.ino.bin 2e8cf94b44ea8edc1c08ac81364a5ec21a7ee1ac84cb7560fa4ef46743161523
 - phosphor-full.bin d074532a092ff75981438794c036937027c6c74ae5cc5cfcbe75628ac53f83d7
 - assets.bin 7f3013898841b806d037bbc1c08fd9d46e0ea4711b5174dffd961aaa48f6330b
+
+## 23. C2 first-device candidate — 2026-12-14
+
+C1 f21d89c. Agenda.cpp and AgendaData.h use the shared 640 × 172 VFD canvas, bounded previous/next and an explicit Edit tap. Current minute retained. The net.cpp/h SNTP callback marks the system UTC clock synchronized for this boot. Filtering continues offline after sync. After offline reboot the local RTC can be build-seeded or reflect another offset, so show all rows with CLOCK UNVERIFIED until a new sync. Browser lists all records. No extra tasks or canvas. One atomic flag, selection and small transient text buffers. Reuse section 22 PSRAM. See AGENDA.md for limits. Do not use real private data. No release decision.
+
+Windows PowerShell 5.1 .\build.ps1 -SkipLibraryInstall v2.0.3-20-gf21d89c identifies pre-commit C1 plus these C2 changes. Compile 568.64 s, total 571.06 s. Four successful builds across D1, D2/D3, C1 and C2, zero failed firmware attempts, no compiler warnings. All below application, static and asset soft thresholds.
+
+| Bytes | C2 | Change vs C1 | Change vs B3 |
+|---|---:|---:|---:|
+| Sketch | 2,193,442 | +1,020 | +10,996 |
+| Application | 2,193,584 | +1,008 | +10,992 |
+| OTA remaining | 2,525,008 | −1,008 | −10,992 |
+| Static RAM | 123,736 | 0 | +8 |
+| Compiler remaining | 203,944 | 0 | −8 |
+| Assets (76) | 932,532 | 0 | 0 |
+| Full image | 16,777,216 | 0 | 0 |
+
+Mandatory crash gate, separate python tools/check_crash_privacy.py, final nm/objdump checks and python tools/check_artifacts.py passed. Seven Python checks, MSVC host tests including minute cutoff, simulated JS editor and diff checks passed. See section 20 for compiler log tests. SHA-256 below.
+
+- firmware.ino.bin 40869fc1d8e8f28f6952f7695a440a966536ce4c01f32280a3c156fc55945a81
+- phosphor-full.bin 63f803221f9947a5b0a416a43e8ff5a68fbfe3fd1aba6ed0ba5ffc22d4cc4b1a
+- assets.bin 405408dac96c8b45f27dbcbad62136276d2de1ba39c2e72972df58c60e3cb1d9
+
+Next use HARDWARE_ARRIVAL.md and PHYSICAL_TEST_PLAN.md. Confirm arrival and obtain deployment approval first. No hardware evidence yet for startup, privacy, RTC, SNTP, storage safety, Wi-Fi, display, battery, sound, USB, OTA, crash behavior or runtime margins. Resolve the credential release decision, admin authorization and physical gates before release. Local commits only.

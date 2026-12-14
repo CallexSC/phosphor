@@ -26,6 +26,7 @@
 #include <Update.h>
 #include <Preferences.h>
 #include <esp_mac.h>
+#include <esp_sntp.h>
 #include "net.h"
 #include "Diagnostics.h"
 #include "Board.h"
@@ -53,6 +54,8 @@ static WebServer server(80);
 static Preferences prefs;
 static bool services_started = false;
 static uint32_t time_synced_ms = 0;
+static std::atomic<bool> utcSynced{false};
+bool Net_ClockSynced() { return utcSynced.load(); }
 
 
 
@@ -532,6 +535,9 @@ static void networkTask(void *)
 
 void Net_Begin()
 {
+#if defined(BOARD_TOUCH349) && !defined(PHOSPHOR_NO_AGENDA)
+  esp_sntp_set_time_sync_notification_cb([](struct timeval *) { utcSynced = true; });
+#endif
   prefs.begin("rlcd", false);
   state.name = prefs.getString("name", defaultName());
   state.home = Mode::Clock;

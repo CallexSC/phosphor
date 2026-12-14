@@ -50,6 +50,15 @@ inline int64_t instant(const char *s)
   return ((int64_t(today)*24 + h - (summer ? 2 : 1))*60 + mm)*60;
 }
 
+// A build-seeded local RTC is not a UTC reference. Keep every row
+// accessible until SNTP has established an instant on this boot.
+inline unsigned firstVisible(const Book &book, int64_t now)
+{
+  unsigned i = 0;
+  while (i < book.count && instant(book.rows[i].when) + 60 <= now) ++i;
+  return i;
+}
+
 inline bool valid(const Item &item)
 {
   if (instant(item.when) < 0 || !item.title[0] || item.title[38]) return false;

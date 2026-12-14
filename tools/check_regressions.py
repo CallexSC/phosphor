@@ -12,6 +12,25 @@ def source(path):
 
 
 class Contracts(unittest.TestCase):
+    def test_agenda(self):
+        screen = source(gadget / "Agenda.cpp")
+        controls = re.findall(r"(?:prev|next|edit)\{(\d+), (\d+)\}", screen)
+        self.assertEqual(len(controls), 3)
+        right = 0
+        for left, width in controls:
+            self.assertGreaterEqual(int(left), right)
+            right = int(left) + int(width)
+        self.assertLessEqual(right, 640)
+        self.assertIn("ty >= 112 && ty < 158", screen)
+        self.assertIn("selection+1 < book.count", screen)
+        self.assertIn("Net_ClockSynced()", screen)
+        self.assertIn("!physical && a == &APP_AGENDA", source(gadget / "Apps.cpp"))
+        self.assertIn('if (Apps_Private() && (name == "touch" || name == "app"))',
+                      source(gadget / "Gadget.cpp"))
+        board = source(gadget.parent / "Touch349Board.cpp")
+        self.assertIn("shown_private_ || Apps_Private()", board)
+        self.assertIn("if (Apps_Private()) Apps_Close();", board)
+
     def test_bounds_and_selection(self):
         diag = source(core / "Diagnostics.cpp")
         self.assertIn("capacity = 48;", diag)

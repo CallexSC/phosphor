@@ -134,6 +134,11 @@ int main() {
   Item first{"2027-01-02T00:00", "A"}, second{"2027-01-01T00:00", "B"};
   CHECK(store.open() && store.change(0, &first) && store.change(1, &second));
   CHECK(store.current.rows[0].title[0] == 'B');
+  int64_t start = instant(second.when);
+  CHECK(firstVisible(store.current, -1) == 0);
+  CHECK(firstVisible(store.current, start+59) == 0);
+  CHECK(firstVisible(store.current, start+60) == 1);
+  CHECK(firstVisible(store.current, instant(first.when)+60) == 2);
   failRename = true;
   CHECK(!store.change(0, nullptr));
   failRename = false;
