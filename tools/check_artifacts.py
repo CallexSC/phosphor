@@ -1,0 +1,51 @@
+"""Offline package checks. Run at repository root after a Windows build."""
+from hashlib import sha256
+from pathlib import Path
+from struct import unpack_from
+import subprocess
+import sys
+
+
+def require(condition, label):
+    if not condition:
+        raise SystemExit("Package check failed: " + label)
+
+
+subprocess.run([sys.executable, "tools/check_crash_privacy.py"], check=True)
+build = Path("build")
+app, full, pack = files = [build / name for name in
+                           ("firmware.ino.bin", "phosphor-full.bin", "assets.bin")]
+image = full.read_bytes()
+binary = app.read_bytes()
+require(0 < len(binary) <= 0x480000 and binary[0] == 0xe9, "application")
+require(0x10000 + len(binary) <= len(image) <= 0x1000000, "merged size")
+require(image[0x10000:0x10000 + len(binary)] == binary, "application offset")
+table = (build / "firmware.ino.partitions.bin").read_bytes()
+require(image[0x8000:0x8000 + len(table)] == table, "partition table")
+for i, (name, address, size) in enumerate([
+        (b"nvs", 0x9000, 0x5000), (b"otadata", 0xe000, 0x2000),
+        (b"app0", 0x10000, 0x480000), (b"app1", 0x490000, 0x480000),
+        (b"assets", 0x910000, 0x600000), (b"ffat", 0xf10000, 0xe0000),
+        (b"coredump", 0xff0000, 0x10000)]):
+    magic, offset, length, label = unpack_from("<H2xII16s", table, 32*i)
+    require((magic, label.rstrip(b"\0"), offset, length) ==
+            (0x50aa, name, address, size), name.decode())
+
+data = pack.read_bytes()
+magic, fmt, count, total, version = unpack_from("<4sHHI16s", data)
+require((magic, fmt, total) == (b"PHPK", 1, len(data)) and total <= 0x600000, "pack")
+require(version.rstrip(b"\0") in binary, "asset version prefix")
+paths = [p for p in Path("assets").rglob("*") if p.is_file() and not p.name.startswith(".")]
+by_name = {p.stem.encode(): p for p in paths}
+require(0 < count == len(paths) == len(by_name), "asset count")
+end = 28 + 32*count
+for i in range(count):
+    name, offset, size = unpack_from("<24sII", data, 28 + 32*i)
+    path = by_name.pop(name.rstrip(b"\0"), None)
+    require(path and offset == (end+3) & ~3 and offset+size <= total and
+            data[offset:offset+size] == path.read_bytes(), f"asset {i}")
+    end = offset + size
+require(end == total, "asset end")
+print(count, "assets verified. OTA remaining", 0x480000 - len(binary))
+for path in files:
+    print(path.name, path.stat().st_size, sha256(path.read_bytes()).hexdigest())

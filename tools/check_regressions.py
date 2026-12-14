@@ -12,6 +12,48 @@ def source(path):
 
 
 class Contracts(unittest.TestCase):
+    def test_bounds_and_selection(self):
+        diag = source(core / "Diagnostics.cpp")
+        self.assertIn("capacity = 48;", diag)
+        self.assertIn("sizeof(Buffer) <= 8192", diag)
+        station = source(core / "Station.h")
+        self.assertIn("PROFILE_LIMIT = 16;", station)
+        self.assertIn("SCAN_LIMIT = 24;", station)
+        self.assertIn("maxTracks = 128, maxEntries = 1024", source(gadget / "MediaCard.cpp"))
+        player = source(gadget / "LocalPlayer.cpp")
+        self.assertIn("(current.index + count + (action == Action::Next ? 1 : -1)) % count", player)
+        for count in range(1, 129):
+            for i in range(count):
+                self.assertEqual((i + count - 1) % count, i - 1 if i else count - 1)
+                self.assertEqual((i + count + 1) % count, i + 1 if i < count - 1 else 0)
+        retry = player.split("action == Action::Retry) {")[1].split("return;")[0]
+        self.assertIn("halt(audio);", retry)
+        self.assertIn("media::open(action == Action::Retry);", retry)
+        self.assertNotIn("start(audio)", retry)
+
+    def test_geometry(self):
+        ui = source(gadget / "Md349.cpp")
+        match = re.search(r"return \{(\d+) \+ (\d+)\*i, (\d+), (\d+), (\d+)\}", ui)
+        left, step, top, width, height = map(int, match.groups())
+        self.assertGreaterEqual(step, width)
+        self.assertLessEqual(left + 5*step + width, 640)
+        self.assertLessEqual(top + height, 172)
+        self.assertIn("if (v.card == State::NoCard) player::request(Action::Retry);", ui)
+        keyboard = source(gadget / "WifiUi.cpp")
+        self.assertIn("keys[layout][(y - 32) / 34 * 11 + (x - 1) / 58]", keyboard)
+        self.assertEqual({(y-32)//34*11 + (x-1)//58 for x in range(1, 639)
+                          for y in range(32, 134)}, set(range(33)))
+
+    def test_storage_errors(self):
+        store = source(core / "ProfileStore.cpp")
+        self.assertIn("if (result == ESP_ERR_NVS_NOT_FOUND) return true;", store)
+        self.assertIn("if (result != ESP_OK || size != sizeof(r)", store)
+        self.assertIn("if (erasing || unsigned(slot)", store)
+        self.assertLess(store.index('writeFlag("erasing", true)'), store.index('eraseKey("erasing")'))
+        self.assertLess(store.index("save(0, source"), store.index('if (old) ok = eraseKey("station")'))
+        self.assertIn("!strcmp(entry.password, source.password)", store)
+        self.assertNotIn("esp_efuse_write", store)
+
     def test_radio_stop(self):
         radio = source(gadget / "Radio.cpp")
         commands = radio.split("if (cmd_pending) {")[1].split("bool streaming")[0]

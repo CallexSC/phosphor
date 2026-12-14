@@ -36,6 +36,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/tools/CompilerLog.ps1"
 
 function Start-BuildStage {
     param([string]$Name)
@@ -85,9 +86,8 @@ function Invoke-Native {
     $process = $null
     try {
         if ($logging) {
-            $writer = [System.IO.StreamWriter]::new($LogPath, $false)
-            $writer.AutoFlush = $true
-            $writer.WriteLine(('Compilation started: {0:yyyy-MM-dd HH:mm:ss}' -f (Get-Date)))
+            $writer = [IO.File]::Open($LogPath, 'Create', 'ReadWrite', 'Read')
+            Write-CompilerLine $writer ('Compilation started: {0:yyyy-MM-dd HH:mm:ss}' -f (Get-Date))
         }
         $process = [System.Diagnostics.Process]::Start($info)
         if ($Capture) { $output = $process.StandardOutput.ReadToEnd() }
@@ -105,7 +105,7 @@ function Invoke-Native {
                     $line = $outTask.GetAwaiter().GetResult()
                     if ($null -eq $line) { $outTask = $null }
                     else {
-                        $writer.WriteLine($line)
+                        Write-CompilerLine $writer $line
                         Write-Host $line
                         $outTask = $process.StandardOutput.ReadLineAsync()
                     }
@@ -115,7 +115,7 @@ function Invoke-Native {
                     $line = $errTask.GetAwaiter().GetResult()
                     if ($null -eq $line) { $errTask = $null }
                     else {
-                        $writer.WriteLine($line)
+                        Write-CompilerLine $writer $line
                         Write-Host $line
                         $errTask = $process.StandardError.ReadLineAsync()
                     }
@@ -130,7 +130,7 @@ function Invoke-Native {
             }
         }
         $process.WaitForExit()
-        if ($logging) { $writer.WriteLine("Compiler exit code: $($process.ExitCode)") }
+        if ($logging) { Write-CompilerLine $writer "Compiler exit code: $($process.ExitCode)" }
         if ($process.ExitCode -ne 0) {
             # Never include arguments here: OTA arguments contain credentials.
             throw "$Program failed with exit code $($process.ExitCode)."

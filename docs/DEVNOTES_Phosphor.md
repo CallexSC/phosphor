@@ -431,3 +431,13 @@ D2/D3 shared Windows PowerShell 5.1 boundary .\build.ps1 -SkipLibraryInstall v2.
 - firmware.ino.bin e94e8a059e0db89924e46da4f709336f6436e59831762541f5dbcb3eeff71188
 - phosphor-full.bin 70b4a8225ad3fbc5a3288536409df99532e420e4c9858dd21ac4774379acda64
 - assets.bin 96cf00774cd29b3efa6a3c0d60c39f69693dc63a7fd51ae415b5e7e84b40adc5
+
+## 20. D3 bounded compiler diagnostics and host checks — 2026-12-14
+
+Storage commit 981c27d. Shared build and hashes in section 19. No device overhead from host tooling. build.ps1 and tools/CompilerLog.ps1 retain a single latest UTF-8 build/compile.log of at most 4 MiB. The active temporary log has the same cap. On overflow compact in place to complete initial lines within 1 MiB, an omission marker and complete recent lines within 2 MiB, then continue appending. Middle diagnostics can be lost. Shorten individual retained lines longer than 131,072 UTF-16 units to their first and last 65,536 with a marker. Live console output remains complete. Native exit status, heartbeat, timings and cache path preserved. A hard process interruption can leave an orphan temporary file. No deployment arguments are logged.
+
+Passed git diff --check and the following checks on Windows. The sandbox denied the Python launcher, temporary MSVC work area and Xtensa loader. Used installed tools outside it for those operations. Corrected an initial duplicate retries fixture declaration. No failed firmware builds.
+- python tools/check_regressions.py — six source and arithmetic checks covering ownership, commit order, foreground recovery, limits, navigation, retry, geometry and storage errors.
+- python tools/check_native.py — MSVC host compilation of actual extracted radio dispatch plus Station.cpp and ProfileStore.cpp with simulated driver, storage and clock. Stop and takeover, migration failure, adopted scan, recovery, failed association and save, read fault and interrupted erase passed. No concurrency or device evidence.
+- powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check_compiler_log.ps1 — repeated overflow, UTF-8, long lines, stdout and stderr plus intentional child exit 17 passed.
+- python tools/check_artifacts.py — mandatory crash checker, application embedding, partition offsets and sizes, asset table/version prefix and all source blobs, SHA-256. No signature or hardware verification.
