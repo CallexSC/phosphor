@@ -34,9 +34,10 @@ struct App {
 // Menu pages: Mode::Tools or Mode::Play.
 int Apps_Count(Mode menu);
 void Apps_DrawMenu(Mode menu);
-void Apps_TapMenu(Mode menu, int x, int y);  // a tile was tapped: open its app
+void Apps_TapMenu(Mode menu, int x, int y, bool physical);
 
-bool Apps_Open(const char *key);  // HTTP /cmd name=app; false for an unknown key
+bool Apps_Open(const char *key, bool physical = false);
+bool Apps_Private();
 void Apps_Close();                // back to the menu it was opened from
 bool Apps_Active();
 bool Apps_FullScreen();

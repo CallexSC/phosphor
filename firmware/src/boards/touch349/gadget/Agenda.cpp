@@ -1,0 +1,259 @@
+#if defined(BOARD_TOUCH349) && !defined(PHOSPHOR_NO_AGENDA)
+#include "Agenda.h"
+#include "Apps.h"
+#include "Settings.h"
+#include "Vfd.h"
+#include "AgendaData.h"
+#include "AgendaPage.h"
+#include "../../../core/net.h"
+#include <esp_random.h>
+#include <lwip/sockets.h>
+#include <esp_netif.h>
+#include <mbedtls/platform_util.h>
+#include <new>
+
+namespace agenda {
+namespace {
+using namespace vfd;
+constexpr uint16_t port = 8081;
+void closeSocket(int &fd)
+{
+  if (fd >= 0) close(fd);
+  fd = -1;
+}
+
+struct Session {
+  Store store{};
+  bool ready = false, paired = false;
+  int listener = -1, client = -1;
+  unsigned attempts = 0;
+  uint32_t started = 0, last = 0, accepted = 0;
+  char host[24]{}, token[17]{}, request[3073]{}, response[5120]{};
+  size_t used = 0, sent = 0, length = 0;
+
+  void drop()
+  {
+    closeSocket(client);
+    mbedtls_platform_zeroize(request, sizeof(request));
+    mbedtls_platform_zeroize(response, sizeof(response));
+    used = sent = length = 0;
+  }
+
+  void stop()
+  {
+    drop();
+    closeSocket(listener);
+    mbedtls_platform_zeroize(token, sizeof(token));
+    paired = false;
+    attempts = 0;
+  }
+
+  void rotate()
+  {
+    static constexpr char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    esp_fill_random(token, 16);
+    for (int i = 0; i < 16; ++i) token[i] = alphabet[uint8_t(token[i]) & 31];
+  }
+
+  bool start()
+  {
+    if (!ready || !Net_Connected() || Net_SetupActive()) return false;
+    auto sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    struct ifreq iface{};
+    esp_netif_ip_info_t ip{};
+    if (!sta || esp_netif_get_netif_impl_name(sta, iface.ifr_name) != ESP_OK ||
+        esp_netif_get_ip_info(sta, &ip) != ESP_OK || !ip.ip.addr) return false;
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = ip.ip.addr;
+    snprintf(host, sizeof(host), IPSTR ":%u", IP2STR(&ip.ip), unsigned(port));
+    listener = socket(AF_INET, SOCK_STREAM, 0);
+    int yes = 1;
+    if (listener < 0 || setsockopt(listener, SOL_SOCKET, SO_BINDTODEVICE, &iface, sizeof(iface)) ||
+        setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes)) ||
+        fcntl(listener, F_SETFL, O_NONBLOCK) || bind(listener, (sockaddr *)&addr, sizeof(addr)) ||
+        listen(listener, 1)) {
+      stop();
+      return false;
+    }
+    started = last = millis();
+    rotate();
+    return true;
+  }
+
+  const char *change(char *op)
+  {
+    if (!strcmp(op, "L")) return store.recovered ? "Recovered previous copy. Verify entries." :
+                               store.current.count ? "All appointments" : "No appointments";
+    char kind = *op++;
+    unsigned index = store.current.count;
+    if (kind == 'D' || kind == 'E') {
+      if (*op < '0' || *op > '9') return "Invalid row";
+      index = *op++ - '0';
+      if (*op >= '0' && *op <= '9') index = index*10 + (*op++ - '0');
+      if (index >= store.current.count) return "Invalid row";
+      if (kind == 'D') return !*op && store.change(index, nullptr) ? "Saved" : "Delete failed";
+    } else if (kind != 'A') return "Unknown action";
+    if (index >= capacity) return "Agenda full (16)";
+    if (*op != '\n' || strlen(op) < 19 || op[17] != '\n' || strlen(op+18) > 38)
+      return "Check date, time and title length";
+    Item item{};
+    memcpy(item.when, op+1, 16);
+    strcpy(item.title, op+18);
+    const char *result = instant(item.when) < 0 ? "Invalid date or missing/repeated DST hour" :
+                         !valid(item) ? "Use a printable ASCII title" :
+                         store.change(index, &item) ? "Saved" : "Storage error";
+    mbedtls_platform_zeroize(&item, sizeof(item));
+    return result;
+  }
+
+  void reply(bool html, const char *message)
+  {
+    static_assert(sizeof(page) + 384 < sizeof(response));
+    int n = snprintf(response, sizeof(response),
+      "HTTP/1.1 200 OK\r\nConnection: close\r\nCache-Control: no-store\r\n"
+      "Referrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"
+      "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+      "connect-src 'self'; frame-ancestors 'none'; form-action 'none'\r\n"
+      "Content-Type: text/%s; charset=utf-8\r\n\r\n%s", html ? "html" : "plain", html ? page : token);
+    if (n <= 0 || n >= int(sizeof(response))) return drop();
+    length = n;
+    if (html) return;
+    length += snprintf(response+length, sizeof(response)-length, "\n%s", message);
+    for (unsigned i = 0; i < store.current.count; ++i) {
+      auto &row = store.current.rows[i];
+      length += snprintf(response+length, sizeof(response)-length, "\n%s %s", row.when, row.title);
+    }
+  }
+
+  void parse(char *end)
+  {
+    bool get = !strncmp(request, "GET / HTTP/1.1\r\n", 16);
+    if (!get && strncmp(request, "POST /agenda HTTP/1.1\r\n", 23)) return drop();
+    char origin[40];
+    snprintf(origin, sizeof(origin), "http://%s", host);
+    bool gotHost = false, gotOrigin = false;
+    int bytes = -1;
+    for (char *p = strstr(request, "\r\n")+2; p < end; ) {
+      char *eol = strstr(p, "\r\n");
+      if (!eol || eol > end || *p == ' ' || *p == '\t') return drop();
+      *eol = 0;
+      if (!strncasecmp(p, "Host: ", 6)) {
+        if (gotHost || strcmp(p+6, host)) return drop();
+        gotHost = true;
+      } else if (!strncasecmp(p, "Origin: ", 8)) {
+        if (gotOrigin || strcmp(p+8, origin)) return drop();
+        gotOrigin = true;
+      } else if (!strncasecmp(p, "Content-Length: ", 16)) {
+        char *tail;
+        long value = strtol(p+16, &tail, 10);
+        if (bytes >= 0 || value < 1 || value > 96 || *tail) return drop();
+        bytes = value;
+      } else if (!strncasecmp(p, "Transfer-Encoding:", 18)) return drop();
+      *eol = '\r';
+      p = eol+2;
+    }
+    if (!gotHost) return drop();
+    if (get) return reply(true, nullptr);
+    if (!gotOrigin || bytes < 18) return drop();
+    char *body = end+4;
+    int received = request+used-body;
+    if (received < bytes) return;
+    if (received != bytes || body[16] != '\n') return drop();
+    unsigned diff = 0;
+    for (int i = 0; i < 16; ++i) diff |= uint8_t(body[i] ^ token[i]);
+    if (diff || (!paired && strcmp(body+17, "L"))) {
+      if (++attempts >= 5) return stop();
+      return drop();
+    }
+    if (!strcmp(body+17, "X")) return stop();
+    paired = true;
+    last = millis();
+    rotate();
+    reply(false, change(body+17));
+  }
+
+  void poll()
+  {
+    if (listener < 0) return;
+    uint32_t now = millis();
+    if (!Net_Connected() || Net_SetupActive() || now-started >= 600000 || now-last >= 120000) return stop();
+    if (client < 0) {
+      client = accept(listener, nullptr, nullptr);
+      if (client < 0) return;
+      accepted = now;
+      if (fcntl(client, F_SETFL, O_NONBLOCK)) return drop();
+    }
+    if (now-accepted >= 4000) return drop();
+    if (length) {
+      int n = send(client, response+sent, length-sent, MSG_DONTWAIT);
+      if (n < 0 && errno == EAGAIN) return;
+      if (n <= 0 || (sent += n) == length) drop();
+      return;
+    }
+    if (used == sizeof(request)-1) return drop();
+    int n = recv(client, request+used, sizeof(request)-1-used, MSG_DONTWAIT);
+    if (n < 0 && errno == EAGAIN) return;
+    if (n <= 0 || memchr(request+used, 0, n)) return drop();
+    used += n;
+    char *end = strstr(request, "\r\n\r\n");
+    if (end) parse(end);
+  }
+};
+
+Session *session;
+bool failed;
+void enter()
+{
+  failed = false;
+  void *p = ps_malloc(sizeof(Session));
+  if (p) {
+    session = new(p) Session{};
+    session->ready = settings::mounted() && session->store.open();
+  }
+}
+void leave()
+{
+  if (!session) return;
+  session->stop();
+  session->~Session();
+  mbedtls_platform_zeroize(session, sizeof(Session));
+  free(session);
+  session = nullptr;
+}
+void tick() { if (session) session->poll(); }
+uint32_t interval() { return 250; }
+void icon(int x, int y, uint16_t color)
+{
+  frame(x, y+5, 48, 40, color);
+  for (int i = 0; i < 3; ++i) rect(x+8, y+14+9*i, 32, 3, color);
+}
+void draw(const DateTime &)
+{
+  clear();
+  text("AGENDA", 24, 16, 3, LIT_INK);
+  if (!session || !session->ready) {
+    text("STORAGE UNAVAILABLE", 24, 76, 2, HOT_INK);
+  } else if (session->listener >= 0) {
+    text(session->host, 24, 54, 2, LIT_INK);
+    text(session->paired ? "CONNECTED" : session->token, 24, 87, 3, HOT_INK);
+    text("TAP TO END EDITING", 24, 130, 2, DIM_INK);
+  } else {
+    text(failed ? "CHECK WI-FI AND RETRY" : "TRUSTED WI-FI ONLY / HTTP", 24, 60, 2, DIM_INK);
+    text("TAP TO EDIT IN BROWSER", 24, 110, 2, HOT_INK);
+  }
+}
+bool gesture(Gesture g, int, int)
+{
+  if (g == Gesture::Tap && session && session->ready) {
+    if (session->listener >= 0) session->stop();
+    else failed = !session->start();
+  }
+  return true;
+}
+}
+}
+const App APP_AGENDA = {"agenda", "AGENDA", "AJANDA", agenda::icon, false, false,
+                        agenda::enter, agenda::leave, agenda::draw, agenda::gesture, agenda::tick, agenda::interval};
+#endif

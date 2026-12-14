@@ -445,3 +445,15 @@ Passed git diff --check and the following checks on Windows. The sandbox denied 
 ## 21. Hardware preparation — 2026-12-14
 
 D3 fd24855. HARDWARE_ARRIVAL.md and PHYSICAL_TEST_PLAN.md cover the first custom image, separate assets, persistent/destructive boundaries and D1–D3 validation. Firmware source matches 981c27d. No build for documentation alone. OTA admin endpoints are disabled without a token. No irreversible actions or testing performed.
+
+## 22. C1 Agenda editor — 2026-12-14
+
+Storage foundation 70287b6. Settings.cpp verifies the whole blank partition before initialization and uses nonformatting mounts. No blanket formatting on error. AgendaData.h implements 16 rows, two validated generations and a fixed staging file. See [Agenda](AGENDA.md) for privacy, time assumptions, deletion, recovery and browser instructions. Agenda.cpp/h and AgendaPage.h expose only an explicitly opened, short-lived STA listener with rotating access, bounded parsing and matching Host and Origin. HTTP is for a trusted network only. No private routes on the public server. Apps, Gadget and Touch349Board enforce physical entry, synthetic input exclusion, display shutdown and stale snapshot protection. Tools has seven tiles with text pitch reduced only where needed. Define PHOSPHOR_NO_AGENDA to omit the application. No extra tasks or framebuffer. About 11 KiB PSRAM per open app plus VFS and socket overhead. Mount check uses a 512 B stack buffer. Check first boot, all themes, clock, flash faults, browser interoperability and concurrent resources physically.
+
+Existing clock analysis: firmware.ino can seed local RTC from compilation. net.cpp uses configTzTime and copies local time to the RTC. Weather supplies a current offset, Settings.cpp converts to a fixed POSIX TZ. The calendar never uses that offset to resolve future dates. It explicitly applies CET/CEST and rejects gap and overlap hours.
+
+Windows PowerShell .\build.ps1 -SkipLibraryInstall v2.0.3-18-gf20ac43 with C1 edits. First attempt passed, 569.42 s compile, 571.93 s total. No compiler warnings. Versus D2/D3 sketch 2,192,422 (+9,588), application 2,192,576 (+9,600), OTA free 2,526,016 (−9,600), static 123,736 (+8), compiler remaining 203,944 (−8). Merged 16,777,216 and assets 932,532 (76) unchanged. Crash checker and package checks passed. Extended MSVC tests passed for date transitions, bounds, failed replacement, corrupt-copy recovery, real parser and CRUD with simulated transport, replay, origin and lockout. node tools/check_agenda.js passed with simulated DOM and fetch. Neither proves device behavior. SHA-256 below.
+
+- firmware.ino.bin 2e8cf94b44ea8edc1c08ac81364a5ec21a7ee1ac84cb7560fa4ef46743161523
+- phosphor-full.bin d074532a092ff75981438794c036937027c6c74ae5cc5cfcbe75628ac53f83d7
+- assets.bin 7f3013898841b806d037bbc1c08fd9d46e0ea4711b5174dffd961aaa48f6330b

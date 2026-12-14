@@ -361,6 +361,7 @@ void Touch349Board::setDisplayOn(bool on)
     state.dirty = true;
     return;
   }
+  if (Apps_Private()) Apps_Close();
   if (shown_ && anim_) {
     collapse(shown_);
   }
@@ -468,7 +469,7 @@ void Touch349Board::show(const uint16_t *landscape)
     return;
   }
   // The framebuffer may be reused even when the panel is powered down.
-  if (Net_SetupActive() || wifiui::active()) shown_private_ = true;
+  if (Net_SetupActive() || wifiui::active() || Apps_Private()) shown_private_ = true;
   const uint16_t *out = landscape;
   if (level_until_ms_ && scratch_) {
     drawLevelOverlay(landscape);
@@ -484,13 +485,13 @@ void Touch349Board::show(const uint16_t *landscape)
   }
   unfold_next_ = false;
   push(out);
-  shown_private_ = Net_SetupActive() || wifiui::active();
+  shown_private_ = Net_SetupActive() || wifiui::active() || Apps_Private();
   shown_ = out;
 }
 
 bool Touch349Board::snapshot(uint8_t *out)
 {
-  if (!shown_ || shown_private_ || wifiui::active() || Net_SetupActive()) {
+  if (!shown_ || shown_private_ || Apps_Private() || wifiui::active() || Net_SetupActive()) {
     return false;
   }
   memcpy(out, shown_, frameBytes());

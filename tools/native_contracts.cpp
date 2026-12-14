@@ -98,9 +98,80 @@ int esp_wifi_sta_get_ap_info(wifi_ap_record_t *ap) { *ap = seen; return 0; }
 bool Net_SetupActive() { return false; }
 void Portal_Cancel() {}
 
+#include <io.h>
+#define fsync _commit
+#define fileno _fileno
+bool failRename;
+extern "C" __declspec(dllimport) int __stdcall MoveFileExA(const char *, const char *, unsigned long);
+int replaceFile(const char *from, const char *to) {
+  if (failRename) return -1;
+  return MoveFileExA(from, to, 1) ? 0 : -1;
+}
+uint32_t esp_crc32_le(uint32_t crc, const uint8_t *p, size_t n) {
+  crc = ~crc;
+  while (n--) {
+    crc ^= *p++;
+    for (int i = 0; i < 8; ++i) crc = (crc >> 1) ^ ((crc & 1) ? 0xedb88320u : 0u);
+  }
+  return ~crc;
+}
+#define strncasecmp _strnicmp
+void closeSocket(int &fd) { fd = -1; }
+void esp_fill_random(char *p, size_t n) {
+  static unsigned counter;
+  for (size_t i = 0; i < n; ++i) p[i] = char(++counter);
+  ++counter;
+}
 // PRODUCTION
 
 int main() {
+  using namespace agenda;
+  CHECK(instant("2027-03-28T02:05") < 0 && instant("2027-10-31T02:15") < 0);
+  CHECK(instant("2027-03-28T03:00") - instant("2027-03-28T01:59") == 60);
+  CHECK(instant("2027-10-31T03:00") - instant("2027-10-31T01:59") == 7260);
+  CHECK(instant("2028-02-29T00:00") > 0 && instant("2027-02-29T00:00") < 0);
+  Store store{};
+  Item first{"2027-01-02T00:00", "A"}, second{"2027-01-01T00:00", "B"};
+  CHECK(store.open() && store.change(0, &first) && store.change(1, &second));
+  CHECK(store.current.rows[0].title[0] == 'B');
+  failRename = true;
+  CHECK(!store.change(0, nullptr));
+  failRename = false;
+  Store reopened{};
+  CHECK(reopened.open() && reopened.current.count == 2);
+  CHECK(reopened.change(0, &first) && reopened.change(1, nullptr));
+  for (int i = 1; i < 16; ++i) CHECK(reopened.change(i, &first));
+  CHECK(!reopened.change(16, &first));
+  FILE *bad = fopen(Store::path(reopened.active), "wb");
+  CHECK(bad && !fclose(bad));
+  Store recovered{};
+  CHECK(recovered.open() && recovered.recovered && recovered.current.count == 15);
+  Session web{};
+  web.listener = 1;
+  web.rotate();
+  strcpy_s(web.host, "127.0.0.1:8081");
+  auto post = [&](std::string code, std::string command, bool origin = true) {
+    web.drop();
+    std::string data = code + "\n" + command;
+    std::string wire = "POST /agenda HTTP/1.1\r\nHost: 127.0.0.1:8081\r\n";
+    if (origin) wire += "Origin: http://127.0.0.1:8081\r\n";
+    wire += "Content-Length: " + std::to_string(data.size()) + "\r\n\r\n" + data;
+    strcpy_s(web.request, wire.c_str());
+    web.used = wire.size();
+    web.parse(strstr(web.request, "\r\n\r\n"));
+    return web.length != 0;
+  };
+  std::string initial = web.token;
+  CHECK(!post(initial, "L", false));
+  CHECK(!post(initial, "D0"));
+  CHECK(post(initial, "L") && web.paired);
+  CHECK(!post(initial, "L"));
+  CHECK(post(web.token, "A\n2027-01-03T08:30\nZ") && web.store.current.count == 1);
+  CHECK(post(web.token, "E0\n2027-10-31T02:15\nY") && web.store.current.rows[0].title[0] == 'Z');
+  CHECK(post(web.token, "E0\n2027-10-31T03:15\nY") && web.store.current.rows[0].title[0] == 'Y');
+  CHECK(post(web.token, "D0") && !web.store.current.count);
+  for (int i = 0; i < 3; ++i) CHECK(!post(initial, "L"));
+  CHECK(web.listener < 0 && !web.paired);
   for (auto state : {RadioState::Off, RadioState::Failed, RadioState::Playing, RadioState::Connecting}) {
     rstate = state;
     cmd_pending = true;

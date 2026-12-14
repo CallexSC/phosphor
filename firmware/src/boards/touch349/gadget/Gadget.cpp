@@ -1271,7 +1271,7 @@ bool Gadget_TouchDown(int x, int y)
   return true;
 }
 
-void Gadget_Gesture(Gesture g, int x, int y)
+void Gadget_Gesture(Gesture g, int x, int y, bool physical)
 {
   last_touch_ms = millis();
   if (banner_prompt && bannerOn() && g == Gesture::Tap) {  // yes to "dim the screen?"
@@ -1357,7 +1357,7 @@ void Gadget_Gesture(Gesture g, int x, int y)
         case Mode::Timer: tapTimer(x, y); break;
         case Mode::Settings: SettingsUi_Tap(x, y); break;
         case Mode::Tools:
-        case Mode::Play: Apps_TapMenu(state.mode, x, y); break;
+        case Mode::Play: Apps_TapMenu(state.mode, x, y, physical); break;
         default:
           if (!Gadget_Draws(state.mode)) {  // message, info, image: back home
             state.mode = Mode::Clock;
@@ -1371,6 +1371,7 @@ void Gadget_Gesture(Gesture g, int x, int y)
 
 String Gadget_Command(const String &name, const String &arg)
 {
+  if (Apps_Private() && (name == "touch" || name == "app")) return "{\"error\":\"local only\"}";
   if (name == "hints") {  // "reset": every first-visit hint shows again
     if (arg == "reset") {
       hints_seen = 0;
@@ -1388,7 +1389,7 @@ String Gadget_Command(const String &name, const String &arg)
     }
     Gesture g = kind == "hold" ? Gesture::LongPress : kind == "left" ? Gesture::SwipeLeft : kind == "right" ? Gesture::SwipeRight
               : kind == "up" ? Gesture::SwipeUp : kind == "down" ? Gesture::SwipeDown : Gesture::Tap;
-    Gadget_Gesture(g, arg.substring(c1 + 1, c2).toInt(), arg.substring(c2 + 1).toInt());
+    Gadget_Gesture(g, arg.substring(c1 + 1, c2).toInt(), arg.substring(c2 + 1).toInt(), false);
     return "{\"ok\":true}";
   }
   if (name == "app") {  // open an app by key (level | coin | breathe | score | lamp), "close" or empty = back to its menu

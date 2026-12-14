@@ -18,7 +18,7 @@ bool Gadget_Draws(Mode m);
 void Gadget_Render(const DateTime &now);
 // Redraw period of the current page, 0 = only when something changes.
 uint32_t Gadget_FrameMs(Mode m);
-void Gadget_Gesture(Gesture g, int x, int y);
+void Gadget_Gesture(Gesture g, int x, int y, bool physical = true);
 // A finger just touched down (before any gesture is known). True = an open app (a game) acts on it right now: the board
 // then sends no tap, swipe or vertical swipe for this touch, only a LongPress if the finger stays.
 bool Gadget_TouchDown(int x, int y);

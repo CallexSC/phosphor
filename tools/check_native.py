@@ -23,6 +23,13 @@ production = "\n".join([enum, predicate, "void dispatch() { int retries = 0;" + 
                         body(core / "Station.h"), body(core / "ProfileStore.cpp"),
                         body(core / "Station.cpp")])
 test = (root / "tools/native_contracts.cpp").read_text(encoding="utf-8")
+agenda = gadget / "AgendaData.h"
+# MSVC rename cannot replace an existing file. Use same-directory replacement.
+production += body(agenda).replace("/fs/", "").replace("rename(tmp,", "replaceFile(tmp,")
+session = body(gadget / "Agenda.cpp")
+production += "\nnamespace agenda {\n" + body(gadget / "AgendaPage.h").split("namespace agenda {")[1].rsplit("}", 1)[0]
+production += session[session.index("struct Session {"):session.index("  bool start()")]
+production += session[session.index("  const char *change("):session.index("  void poll()")] + "};\n}\n"
 vs = Path(os.environ["ProgramFiles"]) / "Microsoft Visual Studio"
 vc = sorted(vs.glob("*/*/VC/Tools/MSVC/*"))[-1]
 kits = Path(os.environ["ProgramFiles(x86)"]) / "Windows Kits/10"
@@ -33,7 +40,7 @@ with tempfile.TemporaryDirectory() as work:
     cl = vc / "bin/Hostx64/x64/cl.exe"
     subprocess.run([cl, "/nologo", "/utf-8", "/EHsc", "/std:c++17", "/DCORE_DEBUG_LEVEL=0",
                     f"/I{vc}/include", f"/I{sdk}/ucrt", f"/I{sdk}/shared", f"/I{sdk}/um",
-                    "test.cpp", "/link", f"/LIBPATH:{vc}/lib/x64", f"/LIBPATH:{lib}/ucrt/x64",
+                    "test.cpp", "kernel32.lib", "/link", f"/LIBPATH:{vc}/lib/x64", f"/LIBPATH:{lib}/ucrt/x64",
                     f"/LIBPATH:{lib}/um/x64"], cwd=work, check=True)
     subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
-print("Native ownership, foreground recovery, failed save and erase tests passed.")
+print("Native ownership, recovery, storage, civil time and appointment checks passed.")

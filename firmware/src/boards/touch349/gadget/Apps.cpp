@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "Apps.h"
+#include "Agenda.h"
 #include "../../../core/state.h"
 #include "Radio.h"
 #include "LocalPlayer.h"
@@ -14,7 +15,11 @@
 
 using namespace vfd;
 
-static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP, &APP_MD349 };
+static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP, &APP_MD349,
+#ifndef PHOSPHOR_NO_AGENDA
+  &APP_AGENDA,
+#endif
+};
 // The Play page joins the ring once this lists a game.
 static const App *const PLAY[] = {
   &APP_FENER,
@@ -23,7 +28,7 @@ static const App *const PLAY[] = {
 };
 static constexpr int TOOLS_COUNT = sizeof(TOOLS) / sizeof(TOOLS[0]);
 static constexpr int PLAY_COUNT = sizeof(PLAY) / sizeof(PLAY[0]);
-static constexpr int MAX_TILES = 6;
+static constexpr int MAX_TILES = 7;
 
 static const App *const *menuList(Mode m, int &n)
 {
@@ -85,13 +90,13 @@ void Apps_DrawMenu(Mode menu)
     }
     a.icon(ix, iy, LIT);
     const char *name = L(a.en, a.tr);
-    int p = 2;
+    int p = textWidth(name, 2) <= w - 2 ? 2 : 1;
     int tw = textWidth(name, p);
     text(name, x + (w - tw) / 2, TILE_Y + TILE_H - 36, p, LIT_INK);
   }
 }
 
-void Apps_TapMenu(Mode menu, int x, int y)
+void Apps_TapMenu(Mode menu, int x, int y, bool physical)
 {
   int n;
   const App *const *list = menuList(menu, n);
@@ -101,7 +106,7 @@ void Apps_TapMenu(Mode menu, int x, int y)
   tileSpan(0, n, x0, w);
   int i = constrain((x - x0 + TILE_GAP / 2) / (w + TILE_GAP), 0, n - 1);
   if (x < x0 - EDGE) return;
-  Apps_Open(list[i]->key);
+  Apps_Open(list[i]->key, physical);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -113,6 +118,13 @@ static Mode from_menu = Mode::Tools;
 static bool radio_paused = false;
 
 bool Apps_Active() { return cur != nullptr; }
+bool Apps_Private() {
+#ifndef PHOSPHOR_NO_AGENDA
+  return cur == &APP_AGENDA;
+#else
+  return false;
+#endif
+}
 bool Apps_FullScreen() { return cur && cur->full_screen; }
 const char *Apps_Key() { return cur ? cur->key : ""; }
 
@@ -132,11 +144,14 @@ static const App *find(const char *key, Mode &menu)
   return nullptr;
 }
 
-bool Apps_Open(const char *key)
+bool Apps_Open(const char *key, bool physical)
 {
   Mode menu;
   const App *a = find(key, menu);
   if (!a) return false;
+#ifndef PHOSPHOR_NO_AGENDA
+  if (!physical && a == &APP_AGENDA) return false;
+#endif
   bool resume = radio_paused;
   if (cur) {  // another one is open (a /cmd): close it quietly first
     if (cur->exit) cur->exit();
