@@ -662,3 +662,53 @@ The compiler remainder is a static estimate. The compiled Catalog type measures 
 | Both firmware.ino.bootloader.bin | `84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc` |
 
 All seven Python regression groups, native MSVC development/protected and media harnesses, Node editor, PowerShell compiler log, diff, crash map, storage ELF and artifact checks passed. Physical validation, enrollment utility and procedure approval, admin/OTA authentication, private Agenda handling and runtime resource evidence remain open. No release approval. Use the archived section 24 firmware first after explicit permission on clean hardware.
+
+## 32. External review corrections — 15 December 2026
+
+The correction started at 62b9fa8d8ba3f4a994ed614cac2eb83e9368c1cd on christmas-2026. All six earlier commits and archives remain intact. Source commit 4d42d7e8cf6ad2b4808f1f50630c90aaf58d7f01, git version v2.0.3-30-g4d42d7e, both modes with Agenda. The untracked developer review diff was excluded.
+
+| Finding | Evidence and correction |
+|---|---|
+| R1 | The production comparator failed transitivity across parents. Numeric comparison put /z/2.mp3 before /a/10.mp3, but full-path lexical comparisons put /a/10.mp3 before /m/x.mp3 and /m/x.mp3 before /z/2.mp3. Compare leaf names consistently and break ties with the full path. Same-folder ordering stays intact. Tested pair signs, equality, triples, leading zeros, case, UTF-8, directories and a complete 156-entry forward/reverse walk. No library sorting change. |
+| R2 | A one-record shuffle page broke surrounding navigation. The owner now samples, counts predecessors while retaining the nearest 64, then restores the selected page. At most three cooperative folder passes per draw. With 10,000 synthetic tracks the test restored track 9977 at zero-based page 155, row 57, checked PREV/NEXT and advanced to 9978 after switching to sequence. |
+| R3 | UI and owner check availability before transport changes. Tests cover first/last page, root, active library, playing, paused and rejected navigation during pending EOF. Accepted asynchronous I/O may still fail and use existing recovery. |
+| R4 | MP3 reports -1 for recoverable frame errors and -100 for stop. AAC returns negative FAAD errors. Audio::decodeError resets AAC on -21 and otherwise seeks sync for nonterminal errors. A later successful decode must consume bytes and produce samples to restore eligibility. Terminal failure remains latched until the next file. Tested the production EOF predicate with recovery, zero progress, stalls, partial input, read errors and recognized versus invalid 128-byte tails. Simulated stop, eject and radio takeover. No guarantee of detecting truncation exactly on a valid frame boundary. |
+| R5 | Free-space cache was refreshed only before mutation or on open. The Radio owner refreshes dirty capacity after close and verification or fallback. Simulated allocation changes, cancellation, full media and repeated reads with no UI filesystem calls. |
+| R6 | After secure initialization, namespace/schema failure formerly left the mount active. Publish only a validated writable handle. Close the probe and attempt named deinitialization on failure. Tests cover both open failures, wrong and absent schema and failed cleanup. Station stays offline until reboot and revalidation, with no reset of an unopened store. No erase, repair, generation or plaintext fallback. XTS provides confidentiality without authentication. Earlier plaintext may remain in flash. See [recovery boundaries](CREDENTIAL_RECOVERY.md). |
+
+A separate focused diff review checked page cursor bounds, cancellation, selection during EOF, file identity, namespace lifetime and cleanup failure. Added a predecessor bound, rechecked path, size and time after shuffle, and blocked empty-page navigation. Repeated the MSVC tests after these changes. No new task, filesystem owner, runtime sorting table or decoder. The additional record and counters are in the bounded PSRAM catalog. Device scan latency, decoder recovery with real files, FAT accounting and NVS behavior still require physical validation.
+
+Windows PowerShell 5.1 with the pinned Day 3 tools, no clean rebuild or deployment target. Passed seven Python regression groups, native MSVC development/protected and media tests, Node Agenda simulation, compiler-log retention test and git diff --check. Both builds passed check_crash_privacy.py, check_storage_elf.py and check_artifacts.py. Git line-ending advisories are separate from compiler diagnostics. The development build intentionally warns of plaintext storage. Exact validation commands are in the Day 3 report.
+
+### Corrected Windows builds
+
+| Configuration and command | Compile | Total | Archive |
+|---|---:|---:|---|
+| Protected `.\build.ps1 -SkipLibraryInstall -ProtectedKey 0` | 568.87 s | 571.37 s | .git/protected-4d42d7e |
+| Development `.\build.ps1 -SkipLibraryInstall` | 605.36 s | 607.72 s | .git/development-4d42d7e and active build |
+
+Bytes with deltas against each corresponding aa5d251 build. No compiler warnings observed. The active build uses ordinary plaintext profiles. Block 0 remains a compile-test choice only.
+
+| Metric | Development | Protected |
+|---|---:|---:|
+| Sketch | 2,206,966 (+1,240) | 2,210,306 (+1,760) |
+| Application | 2,207,120 (+1,248) | 2,210,448 (+1,760) |
+| OTA remaining | 2,511,472 (-1,248) | 2,508,144 (-1,760) |
+| Static RAM | 124,248 (+8) | 124,248 (+8) |
+| Compiler remainder | 203,432 (-8) | 203,432 (-8) |
+| Assets | 932,532 (0) | 932,532 (0) |
+| Full image | 16,777,216 (0) | 16,777,216 (0) |
+
+Protected ELF inspection confirmed both named secure initialization and named deinitialization. Xtensa debug type sizes are 22,344 bytes for Catalog (+264, PSRAM) and 312 for View (+4 per copy). Runtime heap, DMA and stack margins remain unmeasured.
+
+| Corrected output | SHA-256 |
+|---|---|
+| Development firmware.ino.bin | `ed8698517bff8f97b8e319bc10873346de227672c5eb1cc028f8347585333cd6` |
+| Development phosphor-full.bin | `533bbe195291eefbe48d17d19deada74cb4b0352cf2ec56c7f76243ae7f7c21f` |
+| Protected firmware.ino.bin | `357d3fa2913331376df1ecda98d809fe922acaa4f789605d3cda4f242cf26b9b` |
+| Protected phosphor-full.bin | `a6ab29388815dbf1009882d6b844707eec95f61a38d3cc5bad554140dd5cd163` |
+| Both assets.bin | `2f2bf1b6ff4eb71e53026e84f0ee0343dfebcf046717fdb21072772eb80e52c4` |
+| Both partition tables | `37a892ce917cc09c676a2fe235f5cbe09ef7ced3eea2d8e8bfa922a49f54ee13` |
+| Both bootloaders | `84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc` |
+
+Both new archives include SHA256SUMS, build metadata, ELF, map, source and binaries. No push, device operation or provisioning. The prior section 24 baseline remains first for authorized testing. Protected enrollment, recovery, physical validation and release approval remain outstanding.
