@@ -36,7 +36,41 @@ struct nvs_stats_t { int available_entries = 30; };
 std::map<std::string, std::vector<uint8_t>> db;
 bool writeFailure, readFailure, eraseFailure;
 int nvs_get_stats(void *, nvs_stats_t *) { return 0; }
-int nvs_open(const char *, int, int *) { return 0; }
+constexpr int NVS_READONLY = 0, ESP_ERR_NVS_NOT_INITIALIZED = 3;
+int nvs_open(const char *ns, int mode, int *out) {
+  if (mode == NVS_READONLY && (!strcmp(ns, "phos-net") || !db.count("check"))) return ESP_ERR_NVS_NOT_FOUND;
+  *out = 1;
+  return 0;
+}
+void nvs_close(int) {}
+#define PHOSPHOR_HMAC_ID 0
+using esp_efuse_block_t = int;
+using hmac_key_id_t = int;
+constexpr int EFUSE_BLK_KEY0 = 0, ESP_EFUSE_KEY_PURPOSE_HMAC_UP = 8;
+constexpr int ESP_PARTITION_TYPE_DATA = 1, ESP_PARTITION_SUBTYPE_DATA_NVS = 2;
+struct nvs_sec_cfg_t { uint8_t eky[32], tky[32]; };
+struct Part { int address = 0xff0000, size = 65536; bool encrypted = false; } part;
+bool absent, unlocked, mounted, initFail, missingKey, legacyPresent;
+Part *esp_partition_find_first(int, int, const char *) { return absent ? nullptr : &part; }
+bool esp_efuse_key_block_unused(int) { return missingKey; }
+int esp_efuse_get_key_purpose(int) { return 8; }
+bool esp_efuse_get_key_dis_read(int) { return !unlocked; }
+bool esp_efuse_get_key_dis_write(int) { return !unlocked; }
+bool esp_efuse_get_keypurpose_dis_write(int) { return !unlocked; }
+int esp_hmac_calculate(int, const char *s, size_t n, uint8_t *out) { memset(out, s[n-1], 32); return 0; }
+int available = 120;
+int nvs_get_stats(const char *p, nvs_stats_t *s) {
+  CHECK(!strcmp(p, "secure_nvs"));
+  s->available_entries = available;
+  return mounted ? 0 : ESP_ERR_NVS_NOT_INITIALIZED;
+}
+int nvs_get_stats(std::nullptr_t, nvs_stats_t *) { return 0; }
+int nvs_flash_secure_init_partition(const char *, nvs_sec_cfg_t *) { return initFail ? -1 : 0; }
+int nvs_open_from_partition(const char *p, const char *ns, int, int *out) {
+  CHECK(!strcmp(p, "secure_nvs") && !strcmp(ns, "phos-net"));
+  *out = 2;
+  return 0;
+}
 int nvs_commit(int) { return 0; }
 int nvs_erase_key(int, const char *k) {
   if (eraseFailure) return -1;
@@ -155,6 +189,45 @@ void esp_fill_random(char *p, size_t n) {
 // PRODUCTION
 
 int main() {
+  int secure = 0;
+  for (bool *fault : {&absent, &missingKey, &unlocked, &mounted, &initFail}) {
+    db["schema"] = {1};
+    db["check"].assign(32, 'k');
+    *fault = true;
+    CHECK(!protectedStore::open(secure) && !secure);
+    *fault = false;
+  }
+  db["check"][0] ^= 1;
+  CHECK(!protectedStore::open(secure));
+  db["check"][0] ^= 1;
+  db["schema"] = {2};
+  CHECK(!protectedStore::open(secure));
+  db["schema"] = {1};
+  CHECK(protectedStore::open(secure) && secure == 2);
+  bool devEnabled;
+#ifdef PHOSPHOR_REQUIRE_PROTECTED_NVS
+  db.erase("check");
+  CHECK(!profiles::begin(devEnabled));
+  db["check"].assign(32, 'k');
+  CHECK(profiles::begin(devEnabled));
+  mounted = true;
+  Credential fixture;
+  strcpy(fixture.ssid, "fixture");
+  available = 5;
+  CHECK(!profiles::save(0, fixture, {}));
+  available = 120;
+  for (int i=0; i<16; ++i) CHECK(profiles::save(i, fixture, {}));
+  writeFailure = true;
+  CHECK(!profiles::save(1, fixture, {}) && !profiles::clear());
+  writeFailure = false;
+  eraseFailure = true;
+  CHECK(!profiles::clear() && db.count("erasing"));
+  eraseFailure = mounted = false;
+  CHECK(profiles::begin(devEnabled) && db.size()==2 && db.count("schema") && db.count("check"));
+  return 0;
+#endif
+  CHECK(!profiles::begin(devEnabled));
+  db.clear();
   {
     using namespace migrationTest;
     begin();

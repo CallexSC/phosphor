@@ -20,7 +20,7 @@ commands = radio[radio.index("if (cmd_pending) {"):radio.index("bool streaming =
 predicate = radio[radio.index("static bool ownsStream"):radio.index("static void radioTask")]
 enum = re.search("enum class RadioState[^;]+;", body(gadget / "Radio.h"))[0]
 production = "\n".join([enum, predicate, "void dispatch() { int retries = 0;" + commands + "}",
-                        body(core / "Station.h"), body(core / "ProfileStore.cpp"),
+                        body(core / "Station.h"), body(core / "ProtectedStore.h"), body(core / "ProfileStore.cpp"),
                         body(core / "Station.cpp")])
 test = (root / "tools/native_contracts.cpp").read_text(encoding="utf-8")
 agenda = gadget / "AgendaData.h"
@@ -43,9 +43,11 @@ lib = kits / "Lib" / sdk.name
 with tempfile.TemporaryDirectory() as work:
     Path(work, "test.cpp").write_text(test.replace("// PRODUCTION", production), encoding="utf-8")
     cl = vc / "bin/Hostx64/x64/cl.exe"
-    subprocess.run([cl, "/nologo", "/utf-8", "/EHsc", "/std:c++17", "/DCORE_DEBUG_LEVEL=0",
+    args = [cl, "/nologo", "/utf-8", "/EHsc", "/std:c++17", "/DCORE_DEBUG_LEVEL=0",
                     f"/I{vc}/include", f"/I{sdk}/ucrt", f"/I{sdk}/shared", f"/I{sdk}/um",
                     "test.cpp", "kernel32.lib", "/link", f"/LIBPATH:{vc}/lib/x64", f"/LIBPATH:{lib}/ucrt/x64",
-                    f"/LIBPATH:{lib}/um/x64"], cwd=work, check=True)
-    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+                    f"/LIBPATH:{lib}/um/x64"]
+    for flags in ([], ["/DPHOSPHOR_REQUIRE_PROTECTED_NVS"]):
+        subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
+        subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
 print("Native ownership, recovery, storage, civil time and appointment checks passed.")

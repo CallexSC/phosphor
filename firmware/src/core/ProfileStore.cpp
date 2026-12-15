@@ -4,7 +4,9 @@
 #include <nvs.h>
 
 #if defined(PHOSPHOR_REQUIRE_PROTECTED_NVS)
-#error "Only development NVS is available. Protected profiles require a reviewed storage layout."
+#include "ProtectedStore.h"
+#else
+#include <esp_partition.h>
 #endif
 #if !defined(CORE_DEBUG_LEVEL) || CORE_DEBUG_LEVEL != 0
 #error "Arduino library debug output can disclose request data. Use the pinned DebugLevel=None."
@@ -85,7 +87,11 @@ bool save(int slot, const Credential &entry, const ProfileInfo &info)
 {
   if (erasing || unsigned(slot) >= PROFILE_LIMIT || !valid(entry) || info.priority > 9) return false;
   nvs_stats_t stats{};
+#if defined(PHOSPHOR_REQUIRE_PROTECTED_NVS)
+  if (nvs_get_stats(protectedStore::label, &stats) != ESP_OK || stats.available_entries < 16) return false;
+#else
   if (nvs_get_stats(nullptr, &stats) != ESP_OK) return false;
+#endif
   Diag_Event(DiagEvent::Nvs, stats.used_entries, stats.available_entries);
   if (stats.available_entries < 6) return false;
   Record r;
@@ -113,8 +119,21 @@ bool clear()
 
 bool begin(bool &enabled)
 {
-  if (nvs_open("phos-net", NVS_READWRITE, &handle) != ESP_OK ||
-      !flag("erasing", false, erasing)) return false;
+#if defined(PHOSPHOR_REQUIRE_PROTECTED_NVS)
+  wifi_config_t prior{};
+  bool clean = esp_wifi_get_config(WIFI_IF_STA, &prior) == ESP_OK &&
+               !prior.sta.ssid[0] && !prior.sta.password[0];
+  mbedtls_platform_zeroize(&prior, sizeof(prior));
+  if (!clean || !protectedStore::open(handle)) return false;
+#else
+  // Never start the development backend on a known enrolled device.
+  nvs_handle_t enrollment{};
+  esp_err_t found = nvs_open("phos-enroll", NVS_READONLY, &enrollment);
+  if (found == ESP_OK) nvs_close(enrollment);
+  if (found != ESP_ERR_NVS_NOT_FOUND ||
+      nvs_open("phos-net", NVS_READWRITE, &handle) != ESP_OK) return false;
+#endif
+  if (!flag("erasing", false, erasing)) return false;
   if (erasing) {
     // Finish deletion before consulting unrelated policy. A bad enabled
     // flag still blocks startup, but cannot leave the credentials behind.
@@ -122,6 +141,9 @@ bool begin(bool &enabled)
            clear() && flag("enabled", true, enabled);
   }
   if (!flag("enabled", true, enabled)) return false;
+#if defined(PHOSPHOR_REQUIRE_PROTECTED_NVS)
+  return true; // Clean enrollment only. Never import Wi-Fi driver data.
+#else
   Credential entry;
   ProfileInfo info;
   if (!read(0, entry, info)) return false;
@@ -152,5 +174,6 @@ bool begin(bool &enabled)
   }
   mbedtls_platform_zeroize(&legacy, sizeof(legacy));
   return ok;
+#endif
 }
 }

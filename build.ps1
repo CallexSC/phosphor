@@ -26,6 +26,9 @@ param(
 
     [switch]$SkipLibraryInstall,
 
+    [ValidateRange(0,5)]
+    [int]$ProtectedKey,
+
     [switch]$VerboseBuild,
 
     [ValidateRange(0, 2147483647)]
@@ -168,6 +171,13 @@ try {
     $assetsMax = 0x600000
     $assetsOffset = '0x910000'
     $defines = '-DBOARD_TOUCH349 -DAUDIO_NO_FLAC -DAUDIO_NO_OPUS -DAUDIO_NO_VORBIS'
+    if ($Target) { throw 'New storage layout is build-only pending separate deployment review.' }
+    if ($PSBoundParameters.ContainsKey('ProtectedKey')) {
+        $defines += " -DPHOSPHOR_REQUIRE_PROTECTED_NVS -DPHOSPHOR_HMAC_ID=$ProtectedKey"
+        Write-Host "Protected profiles, pre-enrolled HMAC block $ProtectedKey required"
+    } else {
+        Write-Warning 'DEVELOPMENT ONLY - ordinary NVS profiles'
+    }
     $app = "$build/firmware.ino.bin"
     $merged = "$build/firmware.ino.merged.bin"
     $full = "$build/phosphor-full.bin"

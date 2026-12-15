@@ -26,11 +26,18 @@ for i, (name, address, size) in enumerate([
         (b"nvs", 0x9000, 0x5000), (b"otadata", 0xe000, 0x2000),
         (b"app0", 0x10000, 0x480000), (b"app1", 0x490000, 0x480000),
         (b"assets", 0x910000, 0x600000), (b"ffat", 0xf10000, 0xe0000),
-        (b"coredump", 0xff0000, 0x10000)]):
-    magic, offset, length, label = unpack_from("<H2xII16s", table, 32*i)
+        (b"secure_nvs", 0xff0000, 0x10000)]):
+    magic, kind, subtype, offset, length, label, flags = unpack_from("<HBBII16sI", table, 32*i)
+    require((kind, subtype) == [(1,2), (1,0), (0,16), (0,17), (1,64), (1,129), (1,2)][i]
+            and flags == 0, "partition type or flags")
     require((magic, label.rstrip(b"\0"), offset, length) ==
             (0x50aa, name, address, size), name.decode())
 
+from hashlib import md5
+require(table[224:240] == b"\xeb\xeb" + b"\xff"*14 and
+        table[240:256] == md5(table[:224]).digest() and
+        all(b == 255 for b in table[256:]), "partition digest or extra entries")
+require(all(b == 255 for b in image[0xff0000:]), "protected region padding")
 data = pack.read_bytes()
 magic, fmt, count, total, version = unpack_from("<4sHHI16s", data)
 require((magic, fmt, total) == (b"PHPK", 1, len(data)) and total <= 0x600000, "pack")
