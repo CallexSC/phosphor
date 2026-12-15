@@ -1,11 +1,11 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-14
-**Status:** A1–B3, D1–D3 and C1/C2 compiled. Post-review candidate in section 24. Independent Wi-Fi/music checkpoint 9b61cb9, preferred pre-Agenda fallback f20ac43. See [HARDWARE_ARRIVAL.md](HARDWARE_ARRIVAL.md) and sections 18–24. Ordinary NVS remains development only. No physical tests, no release approval. Hardware expected December 15 or 16, unconfirmed. Earlier schedules and next steps below are historical. Next-session design decisions and prioritized backlog: section 25 (encrypted NVS, safe SD eject, nested music and persistent library; not implemented).
+**Last updated:** 2026-12-15
+**Status:** Corrected Day 3 development firmware `4d42d7e` physically running on Wavy01; basic functional acceptance and logical test-data cleanup passed on December 15. E1/E2 protected build compiled but not enrolled; S1–S3 implemented and partially hardware-validated. Developer explicitly deferred irreversible enrollment for the Christmas gift; development storage limitations must be disclosed. No general production/security release approval. See sections 26–33, especially section 33 for current evidence, outstanding sanitization and packaging gates, and next-session handoff. Earlier schedules, checklists and pending-test statements are historical unless reaffirmed there.
 
 ## 1. Scope and upstream baseline
 
-Custom firmware for the Waveshare ESP32-S3-Touch-LCD-3.49 V2 (Case A), with 16 MiB flash, 8 MiB PSRAM and a 640 × 172 touchscreen. Three devices will share one firmware build, with individual runtime configuration. Hardware is expected December 14–15; Christmas Eve is the delivery deadline. The device requiring shipment to Belgium takes priority.
+Custom firmware for the Waveshare ESP32-S3-Touch-LCD-3.49 V2 (Case A), with 16 MiB flash, 8 MiB PSRAM and a 640 × 172 touchscreen. Three devices will share one firmware build, with individual runtime configuration. Hardware arrived December 15; Christmas Eve remains the delivery deadline. The device requiring shipment to Belgium takes priority.
 
 - Upstream: https://github.com/melihkoray/phosphor
 - License: GPL-3.0; retain attribution and comply with source-distribution obligations.
@@ -712,3 +712,69 @@ Protected ELF inspection confirmed both named secure initialization and named de
 | Both bootloaders | `84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc` |
 
 Both new archives include SHA256SUMS, build metadata, ELF, map, source and binaries. No push, device operation or provisioning. The prior section 24 baseline remains first for authorized testing. Protected enrollment, recovery, physical validation and release approval remain outstanding.
+
+
+## 33. First physical deployment, functional acceptance and Christmas handoff — 15 December 2026
+
+Evidence: developer-reported console output, direct device observations and interactive tests during the hardware-arrival session. This is a basic functional acceptance record for one unit, not a complete execution of PHYSICAL_TEST_PLAN.md or independent security certification. No firmware source changes or recompilation were required during the physical session.
+
+### 33.1 Source and deployment provenance
+
+- Branch `christmas-2026`; source commit `4d42d7e8cf6ad2b4808f1f50630c90aaf58d7f01`, version `v2.0.3-30-g4d42d7e`. The developer reported pushing eight commits from `aad1770` through documentation HEAD `2f20397` to `origin` (CallexSC/phosphor); working tree clean before push. Remote state not independently rechecked.
+- First physical unit Wavy01 (blue Case A), ESP32-S3 rev 0.2, 16 MiB flash, 8 MiB PSRAM, USB Serial/JTAG COM4 on the Windows workstation. Read-only inspection reported secure boot and full flash encryption disabled and six empty/USER eFuse key purposes. No eFuse programming performed. Device-specific identifiers and local backup paths are intentionally omitted from repository-facing notes.
+- Two independent complete 16 MiB factory reads matched SHA-256 `10AE9EB99CD53F2209794FEDDBD579FA1269874139114334E10F05CAD0591EBD`. Retain privately, together with the original checksum.
+- Installed the archived section 24 `0cabf28` candidate first, merged firmware plus separate assets. First boot, display, touch, Wi-Fi discovery and Agenda screen worked. Root-only music discovery did not find the nested collection, as expected for that checkpoint. Two complete reads of the installed checkpoint matched SHA-256 `96F7F7308D696505882A0AE4593F8428EDEA36D4E9F87495CAD073E7BF3D62A2`. Preserve this recovery checkpoint privately.
+- Subsequently installed the corrected **development** archive `.git/development-4d42d7e` after matching artifact hashes against section 32. Used explicit esptool writes at `0x0` (merged image, DIO, 80 MHz, 16 MB) and `0x910000` (assets); both verified, followed by physical RESET. First boot succeeded. Protected archive was not installed. These observations do not validate OTA or automatic deployment scripts; retain the documented deployment restrictions.
+
+### 33.2 Basic physical test results
+
+| Area | Observed result / scope |
+|---|---|
+| Boot and UI | Both checkpoint images booted on first attempt; display and touchscreen functional. Corrected image also booted offline after explicit reboot with saved test Wi-Fi profile removed. |
+| Network | Discovery, connection to test guest WLAN and ordinary reboot persistence observed. Internet radio played successfully. Saved test profile subsequently deleted. Full provisioning, failover, rollback and portal/Improv security matrix not executed. |
+| Clock | Initial displayed time was two hours ahead; corrected via browser timezone settings. Corrected setting survived reboot. No independent RTC drift or DST transition test. |
+| Agenda | Explicit browser editor opened on port 8081; temporary session code accepted. Guest WLAN peer isolation initially blocked the iPad; permitting guest-client communication enabled access. Test appointment created, persisted across reboot and subsequently deleted. Trusted-LAN HTTP limitation remains. |
+| SD lifecycle | Confirmed safe eject (including second confirmation tap), physical removal, reinsertion and explicit remount successful. Library creation and repeated update worked. No fault injection, power interruption or full/read-only media tests. |
+| Music discovery | Nested folders and local MP3 playback functional. Library and tracks remained accessible after cleanup and offline reboot. |
+| MD-349 UI/transport | Retro display and spectrum analyzer functional. Play, previous, next, pause, resume and stop worked. Sequential EOF advancement confirmed; shuffle selected track 004/004 from 002/004 in a folder. One shuffle transition demonstrates basic operation, not distribution or exhaustive navigation correctness. Repeat modes not separately validated. |
+| Audio compatibility | Native Apple Voice Memos M4A recordings discovered but rejected as INVALID TRACK. MP3 conversions played successfully. See 33.3. |
+| App lifecycle | Switching from MD-349 to another display stops local audio. Treat as current behavior, not a newly diagnosed regression; background playback deferred. |
+| Battery | Standalone battery playback/display confirmed. USB power connection while paused did not restart or shut down unit. Reported charge rose from 95% to 99% on a power bank; charging indicator subsequently observed. Factory firmware had also charged the battery successfully. No uninterrupted playing USB transition or measured endurance claim. |
+
+No measured runtime heap, DMA, stack high-water, index performance at scale, sustained playback endurance, crash privacy fault test or complete security acceptance was captured. Preserve the outstanding physical test plan.
+
+### 33.3 Apple recording compatibility and workarounds
+
+Two supplied sample recordings, originating from iPhone and Apple Watch (individual origin not established here), were reported as mono AAC-LC at 48 kHz in M4A containers with extended-size `mdat` atoms. Conservative ordinary-atom preflight (section 16) is a plausible cause of rejection, not a verified root cause. Reproduce with original files, inspect exact parser failure and test bounded 64-bit atom-size handling, malformed/truncated containers, overflow, deadlines and decoder compatibility before changing acceptance policy. Keep recordings private; use consented or synthetic fixtures in the repository.
+
+Successful workaround: FFmpeg with libmp3lame, 128 kbps CBR, 44.1 kHz mono, ID3v2.3; map first audio stream and input metadata into a separate output directory, retain originals. The converted purring recordings play on Wavy01. Standard tags can be carried into MP3; current player uses filenames, not a verified tag browser. Small mono speaker has limited low-frequency reproduction; do not treat that as a decoder defect. The Windows installation used winget/FFmpeg; PATH refresh was needed when the existing PowerShell session did not resolve ffmpeg.
+
+### 33.4 Explicit Christmas security decision and final state
+
+The developer explicitly elected to defer protected NVS enrollment rather than rush irreversible eFuse programming late at night. Keep corrected development firmware installed for the gift preparation. This is a limited personal-gift decision, not approval of the protected implementation or a general production release. The recipient must receive a prominent, plain-language warning before entering any credentials or private appointments. Recommend an isolated guest/test network with disposable credentials, preferably client isolation except when deliberately needed for local editing. Do not recommend ordinary sensitive home/work credentials.
+
+- Development Wi-Fi profiles are stored in ordinary, unencrypted NVS. Logical deletion is not secure erasure; residual records may survive in flash. Test appointment data is also unencrypted in LittleFS and older generations may retain deleted content.
+- Agenda uses temporary local session authorization over trusted-LAN HTTP, not HTTPS. Ordinary LAN settings/admin authentication and OTA security remain unresolved. Secure boot and full flash encryption are disabled. Future HMAC-backed NVS protects credential confidentiality at rest, not against hostile replacement firmware; it does not automatically protect Agenda.
+- User confirmed deletion of the test appointment and saved Wi-Fi credentials, then successful offline reboot and music access. This establishes logical cleanup only. Before dispatch, address possible credential/appointment remanence by verified sanitization or a reviewed clean-image reflash and retest, or ensure disposable test credentials are revoked/rotated and residual appointment content is non-sensitive. Do not claim physical sanitization without evidence. Preserve the SD library and music.
+- Final clean device readback and matching checksum verification are still pending. Any readback from a previously configured unit is private, even after logical deletion. Never put device-specific dumps, private recordings, test credentials, private appointments, or enrollment keys on a public repository or firmware distribution CD. Use the clean build archive for redistributable firmware.
+- Enrollment remains a separate approved operation on a designated non-gift test unit first. Review enrollment tool, key purpose/lock state, key generation, named partition initialization, fail-closed behavior, migration/cleanup, plaintext absence, power loss and recovery compatibility before recipient use. No automatic burn or plaintext fallback. No protected build deployment authorized tonight.
+
+### 33.5 Prioritized follow-up backlog (after Christmas)
+
+1. Complete enrollment and recovery validation on a separate unit; verify credential exclusion from logs/dumps/driver storage and validate secure storage on actual hardware. Address trusted-LAN settings/admin and OTA authentication; revisit secure boot/full flash encryption separately. E3 encrypted Agenda remains conditional.
+2. Reproduce Apple M4A rejection and fix bounded parser/decoder compatibility if justified; preserve conservative malformed-media handling.
+3. Optional background MD-349 playback across non-audio displays, with correct ownership handover to radio, safe eject from every display, and UI restoration; consider user-selectable behavior.
+4. Improve playback-mode discoverability; user found shuffle after guidance. Confirm actual labels/hit targets from final source for the manual. Test repeat-one/all, shuffle boundaries and long-running playback.
+5. Agenda QR-assisted local authorization and optional device PIN; review threat model, token expiration, screenshot privacy and recovery before implementation. PIN must not be presented as storage encryption.
+6. Complete outstanding physical test plan, including runtime resource measurements, card/flash fault paths, provisioning, RTC/DST and battery endurance. Charging indicator already observed; no need to add a duplicate feature. Keep future SD extension architecture in section 25 as deferred design.
+
+### 33.6 Immediate handoff — documentation and gift preparation
+
+Freeze firmware source at `4d42d7e`; do not recompile or integrate optional features for this gift. Confirm local Git state before committing these notes; only the developer pushes. Next session should focus on the following pending work, not repeat the successful basic acceptance tests.
+
+- Close the residual-data and private-backup gate above; record exact final readback evidence separately.
+- Produce an English 1980s consumer-electronics-style owner's manual PDF for Phosphor / MD-349, using technical line drawings or text instructions rather than requiring new screenshots. Ground all control descriptions in final source and observed behavior, including the mode selector, storage confirmation, Wi-Fi setup, offline use, charging, Agenda editor, media formats and troubleshooting. Explicitly document the security restrictions, Apple M4A workaround, playback stopping on app exit, and unverified features. Do not imply protected storage or broad release approval.
+- Prepare a CD using the corrected clean development archive: exact matching firmware and assets, SHA-256 checksums, corresponding GPL-3.0 source and required build/install materials, license and upstream notices, recovery/deployment instructions and manual. Confirm source correspondence and verify the burned disc; no private dumps or protected enrollment material. Do not include an older image as the default update.
+- Power down, wrap the device and accompanying gifts, finish the card and package securely. Confirm current carrier rules for the installed lithium-ion cell before purchasing/printing the label; shipment is planned for December 16, delivery target Christmas Eve. No carrier eligibility or delivery guarantee established in this session.
+
+End of December 15 session: first hardware unit functional, logical cleanup confirmed, development build frozen by decision, enrollment deferred, sanitization/readback and documentation/packaging still open.
