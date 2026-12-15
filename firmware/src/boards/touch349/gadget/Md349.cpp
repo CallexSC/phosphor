@@ -160,7 +160,9 @@ void draw(const DateTime &)
   Ink ink = phosphor();
   text("PHOSPHOR", 12, 11, 2, label);
   text("MD-349", 124, 11, 2, ink);
-  text("DIGITAL AUDIO SYSTEM", 215, 13, 1, label);
+  const char *order[] = {"SEQUENCE", "REPEAT ONE", "REPEAT ALL", "SHUFFLE"};
+  text("DIGITAL AUDIO SYSTEM", 215, 2, 1, label);
+  text(order[int(v.order)], 215, 14, 2, ink);
   if (v.card != State::Ready && v.card != State::Empty) libraryPage = false;
   if (libraryPage) { clear(glass); return catalog(v,ink); }
   if (v.card == State::Ready || v.card == State::Empty)
@@ -236,6 +238,10 @@ bool gesture(Gesture g, int x, int y)
   }
   if ((v.card == State::Ready || v.card == State::Empty) && library.hit(x,y)) {
     libraryPage = true;
+    return true;
+  }
+  if (v.card == State::Ready && Key{205,0,140,30}.hit(x,y)) {
+    player::request(Action::Cycle);
     return true;
   }
   if (v.card != State::Ready) {

@@ -14,6 +14,7 @@ Storage control;
 bool storageBusy;
 uint32_t requestedEpoch;
 bool entered;
+bool advancePending, selecting;
 std::atomic<bool> ended{false};
 uint32_t progressAt, sampled;
 
@@ -34,6 +35,7 @@ void publish()
 
 void halt(Audio &audio)
 {
+  selecting = advancePending = false;
   audio.stopSong();
   ended = false;
   current.mode = Mode::Browse;
@@ -122,6 +124,10 @@ void command(Audio &audio, Action action)
   if (!entered) return;
   using media::Nav;
   auto state = media::state();
+  if (action == Action::Cycle && state == media::State::Ready) {
+    current.order = Order((int(current.order)+1)%4);
+    return publish();
+  }
   if ((action >= Action::Up && (state == media::State::Ready || state == media::State::Empty ||
        (state == media::State::Checking && action == Action::Root))) ||
       (state == media::State::Ready && action == Action::Toggle && media::directory(current.index))) {
@@ -243,6 +249,7 @@ bool pump(Audio &audio)
   Action action = pending;
   pending = Action::None;
   portEXIT_CRITICAL(&lock);
+  if (action != Action::None) advancePending = selecting = false;
   if (action == Action::Close) yieldToRadio(audio);
   else if (action != Action::None) command(audio, action);
   if (!entered) return false;
@@ -253,6 +260,35 @@ bool pump(Audio &audio)
   if ((media::state() == media::State::Ready || media::state() == media::State::Empty) &&
       !media::healthy()) {
     fault(audio);
+    return false;
+  }
+  if (advancePending || selecting) {
+    if (media::state() == media::State::Checking) return false;
+    if (Radio_On() || media::state() != media::State::Ready ||
+        media::details().problem || current.generation != media::generation()) {
+      selecting = advancePending = false;
+      return false;
+    }
+    if (advancePending) {
+      advancePending = false;
+      selecting = current.order == Order::One ||
+                  media::advance(current.index,current.order == Order::Loop,current.order == Order::Shuffle);
+      publish();
+      return false;
+    }
+    // A repeat may need to pass several pages of child directories.
+    while (current.index < media::count() && media::directory(current.index)) ++current.index;
+    if (current.index == media::count() && current.index) {
+      --current.index;
+      selecting = media::advance(current.index,false,false);
+      publish();
+      return false;
+    }
+    selecting = false;
+    portENTER_CRITICAL(&lock);
+    bool clear = pending == Action::None && !storageBusy;
+    portEXIT_CRITICAL(&lock);
+    if (clear && !Radio_On()) start(audio);
     return false;
   }
   if (current.mode != Mode::Playing) return false;
@@ -267,9 +303,10 @@ bool pump(Audio &audio)
       fault(audio);
       return false;
     }
-    bool complete = ended.exchange(false);
+    bool complete = ended.exchange(false) && !audio.isRunning();
     audio.stopSong();
     current.mode = complete ? Mode::Ended : Mode::Invalid;
+    advancePending = complete;
     if (complete && current.duration) current.elapsed = current.duration;
     publish();
     Diag_Memory(DiagPhase::RadioChange);

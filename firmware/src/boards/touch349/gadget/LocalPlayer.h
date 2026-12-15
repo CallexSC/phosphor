@@ -8,10 +8,12 @@ extern const App APP_MD349;
 namespace player {
 enum class Mode : uint8_t { Browse, Playing, Paused, Ended, Invalid, Unavailable };
 enum class Storage : uint8_t { Idle, Mount, Eject };
-enum class Action : uint8_t { None, Open, Close, Retry, Toggle, Previous, Next, Stop, Up, Back, Forward, Root, Library, Update, Rebuild };
+enum class Order : uint8_t { Linear, One, Loop, Shuffle };
+enum class Action : uint8_t { None, Open, Close, Retry, Toggle, Previous, Next, Stop, Cycle, Up, Back, Forward, Root, Library, Update, Rebuild };
 struct View {
   media::State card = media::State::Checking;
   Mode mode = Mode::Browse;
+  Order order = Order::Linear;
   int index = 0, count = 0;
   uint32_t generation = 0;
   bool limited = false;

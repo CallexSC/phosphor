@@ -17,13 +17,14 @@ namespace {
 constexpr char root[] = "/music";
 using namespace music;
 struct Catalog {
-  enum Job { Idle, Folder, Verify, Walk, Check, Load } job;
+  enum Job { Idle, Folder, Verify, Walk, Check, Load, Pick } job;
   FF_DIR dirs[Depth+1];
   int openDirs, depth;
   FIL file;
   bool opened, reverse, more, bounded, updating, rebuilding, validated, indexed, problem;
   bool foreign[2];
   int active, slot, page, examined, folders, skipped, cursor, librarySize;
+  int candidates;
   uint32_t epoch, rolling, serial, previousChecksum, previousSkipped;
   Header header;
   Record entries[Page], pivot, item;
@@ -425,6 +426,14 @@ void step()
   memcpy(r.path+base+1,name,len+1);
   r.size = info.fsize;
   r.modified = uint32_t(info.fdate)<<16 | info.ftime;
+  if (w.job == Catalog::Pick) {
+    // Reservoir sample across this folder, independent of page size.
+    if (!dir && esp_random() % ++w.candidates == 0) {
+      w.entries[0] = r;
+      total = 1;
+    }
+    return;
+  }
   if (!walk) return insert();
   if (dir) {
     strcpy(w.folder,r.path);
@@ -563,6 +572,39 @@ void navigate(Nav nav, int index)
   }
 }
 
+bool advance(int &index, bool loop, bool shuffle)
+{
+  if (!work || current != State::Ready || !total) return false;
+  auto &w = *work;
+  if (shuffle) {
+    if (w.indexed) {
+      int target = esp_random() % w.librarySize;
+      index = target % Page;
+      if (target/Page != w.page) loadPage(target/Page);
+    } else {
+      index = w.page = w.candidates = 0;
+      browse();
+      if (current != State::Checking) return false;
+      w.job = Catalog::Pick;
+    }
+    return true;
+  }
+  if (index+1 < total) {
+    ++index;
+    return true;
+  }
+  if (details().more) {
+    navigate(Nav::Forward,index);
+    index = 0;
+    return true;
+  }
+  if (!loop) return false;
+  index = w.page = 0;
+  if (w.indexed) loadPage(0);
+  else browse();
+  return true;
+}
+
 Details details()
 {
   Details d{};
@@ -570,6 +612,7 @@ Details details()
     auto &w = *work;
     d.page = w.page;
     d.indexed = w.indexed;
+    d.more = w.indexed ? (w.page+1)*Page < w.librarySize : (w.reverse || w.more);
     d.folders = w.folders;
     d.skipped = w.skipped;
     d.problem = w.problem;

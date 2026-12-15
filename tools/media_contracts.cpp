@@ -27,6 +27,7 @@ using FRESULT=int;
 using esp_err_t=int;
 static uint32_t now;
 uint32_t millis(){return now;}
+uint32_t esp_random(){return 23;}
 void *ps_calloc(size_t n,size_t size){return calloc(n,size);}
 struct VFSImpl {};
 struct File {
@@ -131,6 +132,18 @@ void add(string p,string name,int attr=0){
   FILINFO i{}; strcpy(i.fname,name.c_str());i.fattrib=attr;i.fsize=123;tree[p].push_back(i);
 }
 int main(){
+  music::Record bad{};
+  bad.format=1;
+  for(auto p:{"/../bad.mp3","/x//bad.mp3","/Phosphor/file.mp3","/x/.. /file.mp3",
+              "/x:bad.mp3","/x\\bad.mp3","/x/\xC0\x80.mp3","/a/b/c/d/e/f/g/h/i/x.mp3"}){
+    strcpy(bad.path,p);
+    bad.crc=music::hash(&bad,sizeof(bad)-4);
+    CHECK(!music::valid(bad));
+  }
+  memset(bad.path,'x',sizeof(bad.path));
+  bad.crc=music::hash(&bad,sizeof(bad)-4);CHECK(!music::valid(bad));
+  music::Header oversized{0x31444850,1,256,1,10001,0,0,0};
+  oversized.crc=music::hash(&oversized,28);CHECK(!music::valid(oversized,32+10001*256));
   add("0:/","Music",AM_DIR);
   add("0:/","Phosphor",AM_DIR);
   add("0:/","hidden.mp3",AM_HID);
@@ -143,6 +156,14 @@ int main(){
   CHECK(snapshot().count==3 && media::directory(0) && !strcmp(media::path(1),"/2.mp3"));
   act(Action::Next);act(Action::Toggle);
   CHECK(playing);
+  playing=false; eof(); tick();tick();tick();
+  CHECK(playing && snapshot().index==2);
+  playing=false; eof(); tick();act(Action::Stop);tick();CHECK(!playing);
+  act(Action::Toggle);playing=false;tick();tick();CHECK(snapshot().mode==Mode::Invalid && !playing);
+  act(Action::Toggle);act(Action::Cycle);
+  playing=false;eof();tick();tick();tick();CHECK(playing && snapshot().index==2);
+  act(Action::Cycle);playing=false;eof();tick();tick();settle();tick();CHECK(playing && snapshot().index==1);
+  act(Action::Cycle);playing=false;eof();tick();tick();settle();tick();CHECK(playing);
   auto old=snapshot().generation;
   storage(Storage::Eject,old);storage(Storage::Mount,old);request(Action::Next);
   tick();CHECK(snapshot().card==State::Safe && !playing && !descriptors);
@@ -155,6 +176,10 @@ int main(){
   missing=false;card(Storage::Mount);
   act(Action::Toggle);act(Action::Toggle);
   CHECK(snapshot().count==64);
+  for(int n=0;n<63;++n)act(Action::Next);
+  act(Action::Toggle);playing=false;eof();tick();tick();settle();tick();
+  CHECK(playing && !strcmp(media::path(snapshot().index),"/Music/Album/64.mp3"));
+  act(Action::Stop);act(Action::Back);
   act(Action::Forward);act(Action::Forward);CHECK(!strcmp(media::path(0),"/Music/Album/128.mp3"));
   act(Action::Back);CHECK(!strcmp(media::path(0),"/Music/Album/64.mp3"));
   tree["0:/Music/Album"][9999-64].fsize++;
@@ -163,9 +188,19 @@ int main(){
   CHECK(descriptors);card(Storage::Eject);CHECK(!descriptors);
   card(Storage::Mount);act(Action::Rebuild);
   CHECK(media::details().tracks==10000 && media::details().indexed);
+  act(Action::Toggle);act(Action::Cycle);act(Action::Cycle);act(Action::Cycle);
+  playing=false;eof();tick();tick();settle();tick();
+  CHECK(playing && snapshot().index==23);
+  act(Action::Stop);
   auto prior=files;
   full=true;act(Action::Update);CHECK(prior==files && media::details().problem);full=false;
   readonly=true;act(Action::Rebuild);CHECK(prior==files && snapshot().count==3);readonly=false;
+  request(Action::Rebuild);for(int i=0;i<700;++i)tick();
+  act(Action::Root);CHECK(!descriptors && snapshot().count==3);
+  request(Action::Rebuild);for(int i=0;i<700;++i)tick();
+  full=true;settle();full=false;
+  CHECK(!descriptors && media::details().problem);
+  CHECK(files.at("0:/Phosphor/Library/music.idx")==prior.begin()->second);
   request(Action::Update);
   for(int i=0;i<700;++i)tick();
   CHECK(descriptors);card(Storage::Eject);CHECK(!descriptors);
@@ -176,6 +211,11 @@ int main(){
   card(Storage::Mount);act(Action::Library);CHECK(media::details().tracks==10000);
   files["0:/Phosphor/Library/music.idx"].resize(33);
   card(Storage::Mount);act(Action::Library);CHECK(snapshot().count==3 && media::details().problem);
+  files["0:/Phosphor/Library/music.idx"].assign(128,99);
+  prior=files;act(Action::Rebuild);CHECK(media::details().problem && prior==files);
+  act(Action::Next);act(Action::Toggle);act(Action::Toggle);
+  missing=true;now+=2000;tick();CHECK(!playing && snapshot().card==State::NoCard);
+  missing=false;card(Storage::Mount);
   act(Action::Close);auto n=stops;card(Storage::Eject);card(Storage::Mount);CHECK(stops==n);
   badUnmount=true;card(Storage::Eject);CHECK(snapshot().card==State::Locked);
   card(Storage::Mount);CHECK(snapshot().card==State::Locked);

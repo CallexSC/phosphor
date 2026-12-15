@@ -340,6 +340,7 @@ class Audio {
 
     File                m_audiofile;
     bool                m_localReadError = false;
+    bool                m_localDecoded = false, m_localDecodeError = false;
     NetworkClient       client;
     NetworkClientSecure clientsecure;
     NetworkClient*      m_client = nullptr;

@@ -611,3 +611,15 @@ After 266db37, Radio services a serialized SD command even when streaming. Local
 ## 28. S2 source checkpoint — 15 December 2026
 
 S1 commit 06bb8a8. MediaCard now owns iterative FAT traversal and two bounded library slots using the mounted drive. MusicIndex.h defines record validation and natural prefix ordering. LocalPlayer and MD-349 add page, folder and library controls. One PSRAM catalog capped at 32 KiB. No new task. Host tests passed for a 10,000-track index, nested pagination, erase and teardown faults, stale metadata, read-only/full media, generation swaps, interrupted staging and fallback. Corrected the stale-row fixture and excluded per-record CRC fields from the rolling checksum after a change detection test. Compilation grouped with playback and review below. Real FAT, audio and UI remain unverified.
+
+## 29. S3 and first integrated build — 15 December 2026
+
+S2 commit e69ac19. Qualified local EOF in the existing vendored engine, added page-spanning sequence, repeat one and scope, and bounded shuffle. See MEDIA_LIBRARY.md. New media host cases cover handoff, explicit stop, error, repeat, shuffle, active write failure and malformed media. Host and geometry checks pass. No changes to codecs or decoder selection.
+
+Windows PowerShell 5.1 -SkipLibraryInstall, Agenda development, v2.0.3-26-ge69ac19 plus S3. Compile 558.47 s, total 560.78 s, no compiler warnings. Sketch 2,204,738, app 2,204,880 (+10,176 from section 24), OTA remaining 2,513,712, static 123,992 (+256), compiler remainder 203,688. Assets 932,532 (76), merged 16,777,216. Xtensa debug type sizes 22,080 B Catalog and 308 B View. Crash, storage ELF and artifact checks passed. Intermediate outputs superseded by review builds.
+
+- app c36779d008d96cba0d63cd5dab0ea80cec044ee40b2a822caff948f520384de2
+- full 26c21fea214794ddf14705f042a25c78a72627ea71ea5c99894b5ac320f1f6c6
+- assets b2c00266da79508bc33156e79ea84fa66da4669cb3a81da6370399d1d4105b25
+
+Physical audio, storage, power loss and runtime measurements remain open. Next apply separate review findings and reverify both configurations.

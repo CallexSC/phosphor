@@ -9,12 +9,13 @@ enum class Nav : uint8_t { Enter, Up, Back, Forward, Root, Library, Update, Rebu
 struct Details {
   int page, folders, skipped, tracks;
   uint32_t capacity, available;
-  bool indexed, problem;
+  bool indexed, problem, more;
 };
 Details details();
 void navigate(Nav nav, int index);
 bool directory(int index);
 bool fresh(int index);
+bool advance(int &index, bool loop, bool shuffle);
 void boot(bool v2);
 void open(bool remount);
 void eject();

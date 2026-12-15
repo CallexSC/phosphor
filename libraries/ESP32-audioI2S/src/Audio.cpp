@@ -932,6 +932,7 @@ bool Audio::connecttoFS(fs::FS& fs, const char* path, int32_t fileStartTime) {
 
     if (xSemaphoreTakeRecursive(mutex_playAudioData, pdMS_TO_TICKS(300)) != pdTRUE) return false;
     m_localReadError = false;
+    m_localDecoded = m_localDecodeError = false;
     ps_ptr<char> c_path;
     ps_ptr<char> audioPath;
     bool         res = false;
@@ -3968,8 +3969,12 @@ void Audio::processLocalFile() {
 
     // end of file reached? - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
     if (m_f_eof) { // m_f_eof and m_f_ID3v1TagFound will be set in playAudioData()
-        if (m_f_ID3v1TagFound) readID3V1Tag();
+        if (m_f_ID3v1TagFound && !readID3V1Tag()) m_localDecodeError = true;
     exit:
+        // A decoder stall on the last block also raises m_f_eof. Never
+        // report that as a successful local track to the transport.
+        bool drained = m_f_allDataReceived && (InBuff.bufferFilled() == 0 ||
+                       (m_f_ID3v1TagFound && InBuff.bufferFilled() == 128));
         ps_ptr<char> afn("afn");                         // audio file name
         if (m_audiofile) afn.assign(m_audiofile.name()); // store temporary the name
         m_audioCurrentTime = 0;
@@ -3979,7 +3984,8 @@ void Audio::processLocalFile() {
         m_codec = CODEC_NONE;
         stopSong();
 
-        if (afn.valid() && m_f_eof) { info(*this, evt_eof, "%s", afn.c_get()); }
+        if (afn.valid() && m_f_eof && drained && m_localDecoded && !m_localDecodeError && !m_localReadError)
+            info(*this, evt_eof, "%s", afn.c_get());
         return;
     }
 }
@@ -5377,7 +5383,10 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
     //        < 0: there has been an error
     //       -100: serious error, stop song
 
-    if (res < 0) { return decodeError(res, data, bytesDecoded); }     // Error, skip the frame...
+    if (res < 0) {
+        if (m_dataMode == AUDIO_LOCALFILE) m_localDecodeError = true;
+        return decodeError(res, data, bytesDecoded);
+    }
     if (res > 99) { return decodeContinue(res, data, bytesDecoded); } // decoder needs more data...
 
     if ((bytesDecoded == 0) && (m_codec != CODEC_VORBIS && m_codec != CODEC_FLAC)) { // unlikely framesize, exept VORBIS decodes lastSegmentTable
@@ -5453,6 +5462,7 @@ int Audio::sendBytes(uint8_t* data, size_t len) {
         setDecoderItems();
     }
     if (!m_validSamples) return bytesDecoded; // nothing to play
+    if (m_dataMode == AUDIO_LOCALFILE) m_localDecoded = true;
 
     uint16_t bytesDecoderOut = m_validSamples;
     if (m_channels == 2) bytesDecoderOut /= 2;
