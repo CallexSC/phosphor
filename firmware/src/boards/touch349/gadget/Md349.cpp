@@ -17,13 +17,13 @@ void icon(int x, int y, uint16_t color)
   }
 }
 
-bool confirming, meterLive, storagePage;
+bool confirming, meterLive, storagePage, libraryPage;
 player::Storage confirmStorage;
 uint32_t confirmEpoch, confirmTime;
 int lastIndex;
 uint32_t shownAt;
 
-void enter() { storagePage = false; player::resetStorageUI(); confirming = false; lastIndex = -1; player::request(Action::Open); }
+void enter() { libraryPage = storagePage = false; player::resetStorageUI(); confirming = false; lastIndex = -1; player::request(Action::Open); }
 void leave() { confirming = false; player::request(Action::Close); }
 
 const char *cardText(media::State s)
@@ -106,7 +106,7 @@ void deck(const player::View &v, Ink ink)
   snprintf(line, sizeof(line), "%s / %s", elapsed, duration);
   text(line, 12, 65, 2, label);
   const char *ext = strrchr(v.name, '.');
-  int x = text(ext ? ext+1 : "", 205, 65, 2, ink);
+  int x = text(v.folder ? "DIR" : ext ? ext+1 : "", 205, 65, 2, ink);
   if (v.mode == Mode::Invalid) text("INVALID TRACK", x+14, 65, 2, ink);
   else if (v.mode == Mode::Ended) text("END", x+14, 65, 2, ink);
   else if (v.mode == Mode::Paused) text("PAUSED", x+14, 65, 2, ink);
@@ -129,8 +129,27 @@ void deck(const player::View &v, Ink ink)
     for (int j = 0; j < 10; ++j)
       rect(477+11*i, 96-6*j, 8, 4, j < levels[i] ? ink.c : rgb(22, 43, 45));
 
-  const char *buttons[] = {"PREV", v.mode == Mode::Playing ? "PAUSE" : "PLAY", "NEXT", "STOP", "VOL-", "VOL+"};
+  const char *buttons[] = {"PREV", v.folder ? "OPEN" : v.mode == Mode::Playing ? "PAUSE" : "PLAY", "NEXT", "STOP", "VOL-", "VOL+"};
   for (int i = 0; i < 6; ++i) transport(i).draw(buttons[i], ink, i == 1);
+}
+
+constexpr Key library{350,0,105,30};
+Key option(int i) { return {10+156*(i%4), 65+52*(i/4), 150, 46}; }
+constexpr Action choices[] = {Action::Up, Action::Back, Action::Forward, Action::Root,
+                              Action::Library, Action::Update, Action::Rebuild, Action::None};
+void catalog(const player::View &v, Ink ink)
+{
+  const auto &d = v.details;
+  char line[80];
+  snprintf(line,sizeof(line),"%s  PAGE %d   %lu/%lu MIB FREE",d.indexed ? "LIBRARY" : "FOLDERS",
+           d.page+1,(unsigned long)d.available,(unsigned long)d.capacity);
+  text(line,12,9,2,ink);
+  snprintf(line,sizeof(line),"%s%d TRACKS  %d DIR  %d SKIP",d.problem ? "CHECK INDEX  " : "",
+           d.tracks,d.folders,d.skipped);
+  text(line,12,35,2,label);
+  const char *names[] = {"UP","PAGE -","PAGE +","ROOT","LIBRARY","UPDATE",
+                         d.tracks ? "REBUILD" : "CREATE","CLOSE"};
+  for (int i=0; i<8; ++i) option(i).draw(names[i],ink,i==4);
 }
 
 void draw(const DateTime &)
@@ -141,7 +160,11 @@ void draw(const DateTime &)
   Ink ink = phosphor();
   text("PHOSPHOR", 12, 11, 2, label);
   text("MD-349", 124, 11, 2, ink);
-  text("DIGITAL AUDIO SYSTEM", 215, 11, 2, label);
+  text("DIGITAL AUDIO SYSTEM", 215, 13, 1, label);
+  if (v.card != State::Ready && v.card != State::Empty) libraryPage = false;
+  if (libraryPage) { clear(glass); return catalog(v,ink); }
+  if (v.card == State::Ready || v.card == State::Empty)
+    library.draw(v.details.problem ? "INDEX !" : "LIBRARY",ink);
   if (storagePage) {
     clear(glass);
     Key{12,52,170,54}.draw("BACK", ink);
@@ -160,6 +183,11 @@ void draw(const DateTime &)
     center("Restart MP3 player?", 320, 56, 3, ink);
     yes.draw("Yes", ink);
     no.draw("No", ink);
+  } else if (v.card == State::Checking) {
+    char line[64];
+    snprintf(line,sizeof(line),"%d TRACKS  %d DIR  %d SKIP",v.details.tracks,v.details.folders,v.details.skipped);
+    center(line,320,58,2,ink);
+    yes.draw("CANCEL",ink);
   } else if (v.card == State::Ready) deck(v, ink);
   else {
     lastIndex = -1;
@@ -175,6 +203,14 @@ bool gesture(Gesture g, int x, int y)
 {
   if (g != Gesture::Tap) return false;
   auto v = player::snapshot();
+  if (libraryPage) {
+    for (int i=0; i<8; ++i) if (option(i).hit(x,y)) {
+      libraryPage = false;
+      if (i<7) player::request(choices[i]);
+      break;
+    }
+    return true;
+  }
   if (storagePage) {
     if (Key{12,52,170,54}.hit(x,y)) storagePage = false;
     else player::tapStorage(x,y);
@@ -192,6 +228,14 @@ bool gesture(Gesture g, int x, int y)
       confirming = false;
       if (v.card == State::NoCard) player::request(Action::Retry);
     }
+    return true;
+  }
+  if (v.card == State::Checking && yes.hit(x,y)) {
+    player::request(Action::Root);
+    return true;
+  }
+  if ((v.card == State::Ready || v.card == State::Empty) && library.hit(x,y)) {
+    libraryPage = true;
     return true;
   }
   if (v.card != State::Ready) {

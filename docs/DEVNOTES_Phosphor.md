@@ -607,3 +607,7 @@ No hardware, push or release. Next group S1/S2. Test the actual driver, protecte
 ## 27. S1 source checkpoint — 15 December 2026
 
 After 266db37, Radio services a serialized SD command even when streaming. LocalPlayer alone stops its decoder, including paused files, before MediaCard closes traversal handles, detaches the wrapper and calls esp_vfs_fat_sdcard_unmount. Generation checks discard stale commands. Deliberate eject suppresses probing and reopen until mount. An uncertain teardown latches an error requiring restart. Two-tap confirmation shared between MD-349 and Settings. No new task or queue. Existing Python and MSVC regression suites passed. Source checkpoint only, combined S1/S2 build, full media tests and physical timing still pending.
+
+## 28. S2 source checkpoint — 15 December 2026
+
+S1 commit 06bb8a8. MediaCard now owns iterative FAT traversal and two bounded library slots using the mounted drive. MusicIndex.h defines record validation and natural prefix ordering. LocalPlayer and MD-349 add page, folder and library controls. One PSRAM catalog capped at 32 KiB. No new task. Host tests passed for a 10,000-track index, nested pagination, erase and teardown faults, stale metadata, read-only/full media, generation swaps, interrupted staging and fallback. Corrected the stale-row fixture and excluded per-record CRC fields from the rolling checksum after a change detection test. Compilation grouped with playback and review below. Real FAT, audio and UI remain unverified.

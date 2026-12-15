@@ -23,8 +23,10 @@ void publish()
   current.generation = media::generation();
   current.count = media::count();
   current.limited = media::truncated();
+  current.details = media::details();
+  current.folder = media::directory(current.index);
   auto path = media::path(current.index);
-  strlcpy(current.name, path ? path + 1 : "", sizeof(current.name));
+  strlcpy(current.name, path ? strrchr(path, '/') + 1 : "", sizeof(current.name));
   portENTER_CRITICAL(&lock);
   published = current;
   portEXIT_CRITICAL(&lock);
@@ -95,7 +97,7 @@ void start(Audio &audio)
   halt(audio);
   if (!media::healthy(true)) return fault(audio);
   const char *path = media::path(current.index);
-  if (!path || !supportedHeader(path) || !audio.connecttoFS(media::filesystem(), path)) {
+  if (!path || !media::fresh(current.index) || !supportedHeader(path) || !audio.connecttoFS(media::filesystem(), path)) {
     if (!media::healthy(true)) return fault(audio);
     current.mode = Mode::Invalid;
   } else {
@@ -117,12 +119,27 @@ void command(Audio &audio, Action action)
     Diag_Memory(DiagPhase::RadioChange);
     return;
   }
-  if (!entered || media::state() != media::State::Ready) return;
+  if (!entered) return;
+  using media::Nav;
+  auto state = media::state();
+  if ((action >= Action::Up && (state == media::State::Ready || state == media::State::Empty ||
+       (state == media::State::Checking && action == Action::Root))) ||
+      (state == media::State::Ready && action == Action::Toggle && media::directory(current.index))) {
+    halt(audio);
+    Nav nav = action == Action::Up ? Nav::Up : action == Action::Back ? Nav::Back :
+              action == Action::Forward ? Nav::Forward : action == Action::Root ? Nav::Root :
+              action == Action::Library ? Nav::Library : action == Action::Update ? Nav::Update :
+              action == Action::Rebuild ? Nav::Rebuild : Nav::Enter;
+    media::navigate(nav,current.index);
+    current.index = 0;
+    return publish();
+  }
+  if (state != media::State::Ready) return;
   bool playing = current.mode == Mode::Playing;
   if (action == Action::Previous || action == Action::Next) {
     int count = media::count();
     current.index = (current.index + count + (action == Action::Next ? 1 : -1)) % count;
-    if (playing) return start(audio);
+    if (playing && !media::directory(current.index)) return start(audio);
     halt(audio);
   } else if (action == Action::Toggle) {
     if (!playing && current.mode != Mode::Paused) return start(audio);
@@ -167,7 +184,7 @@ void serviceStorage(Audio &audio)
   uint32_t epoch = requestedEpoch;
   portEXIT_CRITICAL(&lock);
   if (action == Storage::Idle) {
-    if (!entered && media::state() == media::State::Mounted && !media::healthy()) {
+    if (!entered && !Radio_On() && media::state() == media::State::Mounted && !media::healthy()) {
       media::fail();
       publish();
     }
@@ -219,6 +236,10 @@ void yieldToRadio(Audio &audio)
 bool pump(Audio &audio)
 {
   portENTER_CRITICAL(&lock);
+  if (storageBusy) {
+    portEXIT_CRITICAL(&lock);
+    return false;
+  }
   Action action = pending;
   pending = Action::None;
   portEXIT_CRITICAL(&lock);
@@ -227,7 +248,7 @@ bool pump(Audio &audio)
   if (!entered) return false;
   if (media::state() == media::State::Checking) {
     media::browseStep();
-    if (media::state() != media::State::Checking) publish();
+    publish();
   }
   if ((media::state() == media::State::Ready || media::state() == media::State::Empty) &&
       !media::healthy()) {

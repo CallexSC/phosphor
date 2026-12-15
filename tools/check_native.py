@@ -50,4 +50,11 @@ with tempfile.TemporaryDirectory() as work:
     for flags in ([], ["/DPHOSPHOR_REQUIRE_PROTECTED_NVS"]):
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+    crc = test[test.index("uint32_t esp_crc32_le"):test.index("#define strncasecmp")]
+    media = crc + "\n".join(body(gadget / n) for n in
+        ("MusicIndex.h", "MediaCard.h", "MediaCard.cpp", "LocalPlayer.h", "LocalPlayer.cpp"))
+    fixture = (root / "tools/media_contracts.cpp").read_text(encoding="utf-8")
+    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", media), encoding="utf-8")
+    subprocess.run(args, cwd=work, check=True)
+    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=30)
 print("Native ownership, recovery, storage, civil time and appointment checks passed.")

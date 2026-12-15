@@ -1,0 +1,183 @@
+// MSVC exercises the actual media owner with a disposable in-memory FAT adapter.
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+#include <initializer_list>
+#define BOARD_TOUCH349
+#define strcasecmp _stricmp
+#define strncasecmp _strnicmp
+#define CHECK(x) do { if (!(x)) { fprintf(stderr,"media line %d %s\n",__LINE__,#x); exit(1); } } while (0)
+#define Diag_Event(...)
+#define Diag_Memory(...)
+#define portENTER_CRITICAL(...)
+#define portEXIT_CRITICAL(...)
+using portMUX_TYPE=int;
+constexpr int portMUX_INITIALIZER_UNLOCKED=0;
+using std::min;
+using std::string;
+using BYTE=unsigned char;
+using UINT=unsigned;
+using FRESULT=int;
+using esp_err_t=int;
+static uint32_t now;
+uint32_t millis(){return now;}
+void *ps_calloc(size_t n,size_t size){return calloc(n,size);}
+struct VFSImpl {};
+struct File {
+  operator bool(){return true;}
+  size_t read(void*,size_t n){return n;}
+  bool seek(int){return true;}
+  size_t size(){return 128;}
+};
+namespace fs {
+struct FSImplPtr { FSImplPtr(VFSImpl *p){delete p;} };
+struct FS {
+  FS(FSImplPtr){}
+  FS *_impl=this;
+  void mountpoint(const char*){}
+  File open(const char*,int){return {};}
+};
+}
+struct sdmmc_card_t {} testCard;
+struct sdmmc_host_t { int flags,max_freq_khz,command_timeout_ms; };
+struct sdmmc_slot_config_t { int width,clk,cmd,d0,cd,wp; };
+struct esp_vfs_fat_mount_config_t { int max_files; bool format_if_mount_failed; };
+#define SDMMC_HOST_DEFAULT() {}
+#define SDMMC_SLOT_CONFIG_DEFAULT() {}
+constexpr int SDMMC_HOST_FLAG_1BIT=1,SDMMC_FREQ_DEFAULT=1,GPIO_NUM_41=41,GPIO_NUM_39=39,
+ GPIO_NUM_40=40,SDMMC_SLOT_NO_CD=0,SDMMC_SLOT_NO_WP=0,ESP_OK=0,ESP_ERR_TIMEOUT=1,ESP_ERR_NOT_FOUND=2,
+ FR_OK=0,FR_NO_PATH=1,FR_NO_FILE=2,FR_EXIST=3,FA_READ=1,FA_WRITE=2,FA_CREATE_ALWAYS=4,
+ FA_OPEN_EXISTING=0,AM_DIR=16,AM_HID=2,AM_SYS=4,FILE_READ=1;
+int descriptors, mounts, stops;
+bool missing, badUnmount, full, readonly, playing;
+int esp_vfs_fat_sdmmc_mount(const char*,sdmmc_host_t*,sdmmc_slot_config_t*,esp_vfs_fat_mount_config_t*,sdmmc_card_t **p){
+  ++mounts; *p=&testCard; return missing?1:0;
+}
+int sdmmc_get_status(sdmmc_card_t*){return missing?1:0;}
+int esp_vfs_fat_sdcard_unmount(const char*,sdmmc_card_t*){CHECK(!descriptors && !playing);return badUnmount;}
+int esp_vfs_fat_info(const char*,uint64_t *a,uint64_t *b){*a=1ull<<35; *b=full?0:*a;return 0;}
+int ff_diskio_get_pdrv_card(sdmmc_card_t*){return 0;}
+struct FILINFO { char fname[256]; int fattrib; uint32_t fsize,fdate,ftime; };
+struct FF_DIR { const char *path; size_t pos; };
+struct FIL { std::vector<BYTE>* bytes; size_t pos; };
+std::map<string,std::vector<FILINFO>> tree;
+std::map<string,std::vector<BYTE>> files;
+int f_opendir(FF_DIR *d,const char *p){
+  if(!tree.count(p))return 1;
+  ++descriptors; d->path=tree.find(p)->first.c_str(); d->pos=0; return 0;
+}
+int f_closedir(FF_DIR *){--descriptors;return 0;}
+int f_readdir(FF_DIR *d,FILINFO *i){
+  auto &a=tree[d->path]; if(d->pos<a.size()) *i=a[d->pos++]; return 0;
+}
+int f_stat(const char *p,FILINFO *i){
+  string path=p; auto n=path.rfind('/');
+  for(auto &a:tree[path.substr(0,n==2?3:n)]) if(path.substr(n+1)==a.fname){*i=a;return 0;}
+  return FR_NO_FILE;
+}
+int f_mkdir(const char*){return readonly?5:0;}
+int f_open(FIL *f,const char *p,int m){
+  if(readonly && (m&FA_WRITE)) return 5;
+  if(m&FA_CREATE_ALWAYS)files[p].clear();
+  if(!files.count(p))return FR_NO_FILE;
+  ++descriptors; f->bytes=&files[p];f->pos=0;return 0;
+}
+int f_close(FIL*){--descriptors;return 0;}
+size_t f_size(FIL*f){return f->bytes->size();}
+int f_sync(FIL*){return full;}
+int f_lseek(FIL*f,size_t pos){f->pos=pos;return pos>f_size(f);}
+int f_write(FIL*f,const void*p,UINT n,UINT *done){
+  if(full)return 1;
+  f->bytes->resize(std::max(f_size(f),f->pos+n)); memcpy(f->bytes->data()+f->pos,p,n);
+  f->pos+=n; *done=n;return 0;
+}
+int f_read(FIL*f,void*p,UINT n,UINT*done){
+  if(f->pos+n>f_size(f)) return 1;
+  memcpy(p,f->bytes->data()+f->pos,n);f->pos+=n;*done=n;return 0;
+}
+bool Radio_Ready(){return true;}
+bool Radio_On(){return false;}
+void strlcpy(char *dst,const char*src,size_t n){snprintf(dst,n,"%s",src);}
+struct Audio {
+  void stopSong(){playing=false;++stops;}
+  bool connecttoFS(fs::FS&,const char*){playing=true;return true;}
+  bool pauseResume(){return true;}
+  bool isRunning(){return playing;}
+  void loop(){}
+  bool localReadError(){return false;}
+  int getAudioCurrentTime(){return 0;}
+  int getAudioFileDuration(){return 0;}
+  int getBitRate(){return 0;}
+  int getSampleRate(){return 0;}
+} audio;
+// PRODUCTION
+using namespace player;
+using media::State;
+using media::Nav;
+void tick(){serviceStorage(audio);pump(audio);}
+void settle(){
+  for(int n=0;n<8000;++n){tick();if(snapshot().card!=State::Checking)return;}
+  CHECK(false);
+}
+void act(Action a){request(a);settle();}
+void card(Storage s){storage(s,snapshot().generation);settle();}
+void add(string p,string name,int attr=0){
+  FILINFO i{}; strcpy(i.fname,name.c_str());i.fattrib=attr;i.fsize=123;tree[p].push_back(i);
+}
+int main(){
+  add("0:/","Music",AM_DIR);
+  add("0:/","Phosphor",AM_DIR);
+  add("0:/","hidden.mp3",AM_HID);
+  add("0:/","10.mp3");add("0:/","2.mp3");
+  add("0:/","../x.mp3"); add("0:/",string(235,'a')+".mp3");
+  add("0:/Music","Album",AM_DIR);
+  for(int i=9999;i>=0;--i)add("0:/Music/Album",std::to_string(i)+".mp3");
+  media::boot(true);booted();
+  act(Action::Open);
+  CHECK(snapshot().count==3 && media::directory(0) && !strcmp(media::path(1),"/2.mp3"));
+  act(Action::Next);act(Action::Toggle);
+  CHECK(playing);
+  auto old=snapshot().generation;
+  storage(Storage::Eject,old);storage(Storage::Mount,old);request(Action::Next);
+  tick();CHECK(snapshot().card==State::Safe && !playing && !descriptors);
+  act(Action::Close);act(Action::Open);CHECK(mounts==1);
+  card(Storage::Mount);
+  storage(Storage::Eject,old);tick(); CHECK(snapshot().card==State::Ready && !playing);
+  act(Action::Next);act(Action::Toggle);act(Action::Toggle);
+  CHECK(snapshot().mode==Mode::Paused);card(Storage::Eject);CHECK(!playing);
+  missing=true;card(Storage::Mount);CHECK(snapshot().card==State::NoCard);
+  missing=false;card(Storage::Mount);
+  act(Action::Toggle);act(Action::Toggle);
+  CHECK(snapshot().count==64);
+  act(Action::Forward);act(Action::Forward);CHECK(!strcmp(media::path(0),"/Music/Album/128.mp3"));
+  act(Action::Back);CHECK(!strcmp(media::path(0),"/Music/Album/64.mp3"));
+  tree["0:/Music/Album"][9999-64].fsize++;
+  CHECK(!media::fresh(0));
+  request(Action::Root);tick();act(Action::Toggle);request(Action::Toggle);tick();
+  CHECK(descriptors);card(Storage::Eject);CHECK(!descriptors);
+  card(Storage::Mount);act(Action::Rebuild);
+  CHECK(media::details().tracks==10000 && media::details().indexed);
+  auto prior=files;
+  full=true;act(Action::Update);CHECK(prior==files && media::details().problem);full=false;
+  readonly=true;act(Action::Rebuild);CHECK(prior==files && snapshot().count==3);readonly=false;
+  request(Action::Update);
+  for(int i=0;i<700;++i)tick();
+  CHECK(descriptors);card(Storage::Eject);CHECK(!descriptors);
+  card(Storage::Mount);act(Action::Library);CHECK(media::details().tracks==10000);
+  tree["0:/Music/Album"][3].ftime++;
+  act(Action::Update);CHECK(files.size()==2 && files.at("0:/Phosphor/Library/music.b")[12]==2);
+  files["0:/Phosphor/Library/music.b"][55]^=1;
+  card(Storage::Mount);act(Action::Library);CHECK(media::details().tracks==10000);
+  files["0:/Phosphor/Library/music.idx"].resize(33);
+  card(Storage::Mount);act(Action::Library);CHECK(snapshot().count==3 && media::details().problem);
+  act(Action::Close);auto n=stops;card(Storage::Eject);card(Storage::Mount);CHECK(stops==n);
+  badUnmount=true;card(Storage::Eject);CHECK(snapshot().card==State::Locked);
+  card(Storage::Mount);CHECK(snapshot().card==State::Locked);
+  puts("Media ownership, catalog, pagination and FAT fault tests passed.");
+}

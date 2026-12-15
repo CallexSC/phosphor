@@ -41,7 +41,8 @@ class Contracts(unittest.TestCase):
         station = source(core / "Station.h")
         self.assertIn("PROFILE_LIMIT = 16;", station)
         self.assertIn("SCAN_LIMIT = 24;", station)
-        self.assertIn("maxTracks = 128, maxEntries = 1024", source(gadget / "MediaCard.cpp"))
+        self.assertIn("Page = 64, Limit = 10000", source(gadget / "MusicIndex.h"))
+        self.assertIn("++w.examined > 50000", source(gadget / "MediaCard.cpp"))
         player = source(gadget / "LocalPlayer.cpp")
         self.assertIn("(current.index + count + (action == Action::Next ? 1 : -1)) % count", player)
         for count in range(1, 129):
@@ -60,6 +61,13 @@ class Contracts(unittest.TestCase):
         self.assertGreaterEqual(step, width)
         self.assertLessEqual(left + 5*step + width, 640)
         self.assertLessEqual(top + height, 172)
+        zones = [(10+156*(i%4), 65+52*(i//4), 150, 46) for i in range(8)]
+        for group in (zones, [(226,108,190,52), (426,108,194,52)],
+                      [(350,0,105,30), (463,0,66,30)]):
+            for i, (x,y,w,h) in enumerate(group):
+                self.assertTrue(0 <= x < x+w <= 640 and 0 <= y < y+h <= 172)
+                for a,b,c,d in group[:i]:
+                    self.assertTrue(x+w<=a or a+c<=x or y+h<=b or b+d<=y)
         self.assertIn("if (v.card == State::NoCard) player::request(Action::Retry);", ui)
         keyboard = source(gadget / "WifiUi.cpp")
         self.assertIn("keys[layout][(y - 32) / 34 * 11 + (x - 1) / 58]", keyboard)

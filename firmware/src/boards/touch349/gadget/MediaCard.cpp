@@ -5,20 +5,35 @@
 #include <esp_vfs_fat.h>
 #include <driver/sdmmc_host.h>
 #include <sdmmc_cmd.h>
-#include <dirent.h>
-#include <errno.h>
+#include <esp_crc.h>
+#include <ff.h>
+#include <diskio_sdmmc.h>
+#include "MusicIndex.h"
 
 namespace media {
 namespace {
 // Waveshare Rev1.1 TF1 pin 9 is grounded. IO38 is DAT3, not detect.
 // Use the V2 example's one-bit bus. GPIO8 is not a storage control.
 constexpr char root[] = "/music";
-constexpr int maxTracks = 128, maxEntries = 1024;
-struct Track { char path[161]; };
-Track *tracks;
-DIR *directory;
+using namespace music;
+struct Catalog {
+  enum Job { Idle, Folder, Verify, Walk, Check, Load } job;
+  FF_DIR dirs[Depth+1];
+  int openDirs, depth;
+  FIL file;
+  bool opened, reverse, more, bounded, updating, rebuilding, validated, indexed, problem;
+  bool foreign[2];
+  int active, slot, page, examined, folders, skipped, cursor, librarySize;
+  uint32_t epoch, rolling, serial, previousChecksum, previousSkipped;
+  Header header;
+  Record entries[Page], pivot, item;
+  char folder[Path], drive[Path+3];
+  uint64_t capacity, available;
+};
+Catalog *work;
+static_assert(sizeof(Catalog) <= 32768);
 sdmmc_card_t *card;
-int total, examined;
+int total;
 bool limited, supported, suppressed, locked;
 uint32_t epoch;
 State current = State::Checking;
@@ -43,13 +58,33 @@ void report(State s)
   Diag_Event(DiagEvent::Card, int(s), total);
 }
 
+bool closeFile()
+{
+  if (work->opened && f_close(&work->file) != FR_OK) locked = true;
+  work->opened = false;
+  return !locked;
+}
+
+bool closeDir()
+{
+  if (f_closedir(&work->dirs[--work->openDirs]) != FR_OK) locked = true;
+  return !locked;
+}
+
+void cancel()
+{
+  if (!work) return;
+  closeFile();
+  while (work->openDirs) closeDir();
+  work->job = Catalog::Idle;
+}
+
 void discard()
 {
-  if (directory && closedir(directory)) locked = true;
-  directory = nullptr;
-  free(tracks);
-  tracks = nullptr;
-  total = examined = 0;
+  cancel();
+  free(work);
+  work = nullptr;
+  total = 0;
   limited = false;
 }
 
@@ -98,11 +133,310 @@ void mount()
   report(State::Mounted);
 }
 
-bool playable(const char *name)
+const char *drive(const char *path)
 {
-  auto ext = strrchr(name, '.');
-  return name[0] != '.' && ext && (!strcasecmp(ext, ".mp3") || !strcasecmp(ext, ".aac") ||
-                                  !strcasecmp(ext, ".m4a") || !strcasecmp(ext, ".wav"));
+  snprintf(work->drive, sizeof(work->drive), "%u:%s", unsigned(ff_diskio_get_pdrv_card(card)), path);
+  return work->drive;
+}
+
+bool enterDir()
+{
+  auto &w = *work;
+  if (w.openDirs > Depth || f_opendir(&w.dirs[w.openDirs], drive(*w.folder ? w.folder : "/")) != FR_OK)
+    return false;
+  ++w.openDirs;
+  ++w.folders;
+  return true;
+}
+
+void browse(bool reverse = false, bool bounded = false)
+{
+  cancel();
+  if (locked) return report(State::Locked);
+  auto &w = *work;
+  w.reverse = reverse;
+  w.bounded = bounded;
+  w.indexed = w.more = false;
+  w.updating = w.rebuilding = false;
+  w.examined = w.skipped = w.folders = total = 0;
+  limited = false;
+  if (!enterDir()) return fail();
+  w.job = Catalog::Folder;
+  report(State::Checking);
+}
+
+void insert()
+{
+  auto &w = *work;
+  if (w.bounded && (w.reverse ? compare(w.item,w.pivot) >= 0 : compare(w.item,w.pivot) <= 0)) return;
+  int pos = 0;
+  while (pos < total && compare(w.entries[pos],w.item) < 0) ++pos;
+  if (total == Page) {
+    w.more = true;
+    if (w.reverse) {
+      if (!pos) return;
+      --pos;
+      memmove(w.entries, w.entries+1, pos*sizeof(Record));
+    } else {
+      if (pos == Page) return;
+      memmove(w.entries+pos+1,w.entries+pos,(Page-pos-1)*sizeof(Record));
+    }
+  } else {
+    memmove(w.entries+pos+1,w.entries+pos,(total-pos)*sizeof(Record));
+    ++total;
+  }
+  w.entries[pos] = w.item;
+}
+
+const char *indexName(int slot)
+{
+  return drive(slot ? "/Phosphor/Library/music.b" : "/Phosphor/Library/music.idx");
+}
+
+bool readExact(void *dst, UINT size)
+{
+  UINT n = 0;
+  return f_read(&work->file,dst,size,&n) == FR_OK && n == size;
+}
+
+bool writeExact(const void *src, UINT size)
+{
+  UINT n = 0;
+  return f_write(&work->file,src,size,&n) == FR_OK && n == size;
+}
+
+bool openIndex(int slot, BYTE mode)
+{
+  work->opened = f_open(&work->file,indexName(slot),mode) == FR_OK;
+  return work->opened;
+}
+
+void fallback(bool problem = true)
+{
+  auto &w = *work;
+  w.problem = problem;
+  w.folder[0] = 0;
+  w.depth = w.page = 0;
+  browse();
+}
+
+void loadPage(int page)
+{
+  auto &w = *work;
+  if (page < 0 || page*Page >= w.librarySize || !openIndex(w.active,FA_READ)) return fallback();
+  Header h{};
+  if (!readExact(&h,sizeof(h)) || !valid(h,f_size(&w.file)) ||
+      h.serial != w.serial || int(h.count) != w.librarySize ||
+      f_lseek(&w.file,sizeof(h)+page*Page*sizeof(Record)) != FR_OK) return fallback();
+  w.header = h;
+  w.job = Catalog::Load;
+  w.page = page;
+  w.indexed = true;
+  w.skipped = int(h.skipped);
+  limited = w.skipped != 0;
+  total = 0;
+  report(State::Checking);
+}
+
+void mutate()
+{
+  auto &w = *work;
+  if (!healthy(true)) return fail();
+  if (esp_vfs_fat_info(root,&w.capacity,&w.available) != ESP_OK ||
+      w.available < Limit*sizeof(Record)+131072 || w.serial == UINT32_MAX) return fallback();
+  for (const char *dir : {"/Phosphor","/Phosphor/Library"}) {
+    FRESULT r = f_mkdir(drive(dir));
+    if (r != FR_OK && r != FR_EXIST) return fallback();
+  }
+  w.slot = w.active == 0 ? 1 : 0;
+  w.header = {0x31444850,1,sizeof(Record),w.serial+1,0,0,0,0};
+  if (w.foreign[w.slot]) return fallback();
+  // Invalid until all records are synced and checked. Retain a recognizable
+  // signature so a later rebuild can reuse an interrupted staging slot.
+  Header staging = w.header;
+  staging.serial = 0;
+  if (!openIndex(w.slot,FA_CREATE_ALWAYS|FA_WRITE) ||
+      !writeExact(&staging,sizeof(staging)) || f_sync(&w.file) != FR_OK) return fallback();
+  w.job = Catalog::Walk;
+  w.depth = w.examined = w.folders = w.skipped = total = 0;
+  w.folder[0] = 0;
+  if (!enterDir()) return fallback();
+}
+
+void verified()
+{
+  auto &w = *work;
+  w.validated = true;
+  if (w.rebuilding || w.updating) return mutate();
+  if (!w.librarySize) return fallback(w.active < 0);
+  loadPage(0);
+}
+
+void verifyNext()
+{
+  auto &w = *work;
+  if (!closeFile()) return report(State::Locked);
+  while (++w.slot < 2) {
+    FRESULT result = f_open(&w.file,indexName(w.slot),FA_READ);
+    if (result == FR_NO_FILE || result == FR_NO_PATH) continue;
+    if (result != FR_OK) return fallback();
+    w.opened = true;
+    w.foreign[w.slot] = true;
+    if (f_size(&w.file) >= sizeof(Header)) {
+      if (!readExact(&w.header,sizeof(Header))) return fallback();
+      w.foreign[w.slot] = w.header.magic != 0x31444850 || w.header.version != 1 ||
+                          w.header.bytes != sizeof(Record) ||
+                          f_size(&w.file) > sizeof(Header)+Limit*sizeof(Record);
+      if (valid(w.header,f_size(&w.file))) {
+        w.job = Catalog::Verify;
+        w.rolling = w.cursor = 0;
+        return;
+      }
+    }
+    if (!closeFile()) return report(State::Locked);
+  }
+  verified();
+}
+
+void beginIndex(bool update, bool rebuild)
+{
+  auto &w = *work;
+  cancel();
+  if (locked) return report(State::Locked);
+  w.problem = false;
+  w.updating = update;
+  w.rebuilding = rebuild;
+  report(State::Checking);
+  if (w.validated && !update && !rebuild) return verified();
+  w.active = w.slot = -1;
+  w.foreign[0] = w.foreign[1] = false;
+  w.validated = false;
+  w.serial = w.librarySize = 0;
+  verifyNext();
+}
+
+void checkedRecord()
+{
+  auto &w = *work;
+  if (w.cursor < int(w.header.count)) {
+    if (!readExact(&w.item,sizeof(Record))) return fallback();
+    if (!valid(w.item)) {
+      if (w.job == Catalog::Check) return fallback();
+      return verifyNext();
+    }
+    w.rolling = hash(&w.item,sizeof(Record)-4,w.rolling);
+    ++w.cursor;
+    return;
+  }
+  if (w.job == Catalog::Check) {
+    if (w.rolling != w.header.checksum || !closeFile() || !healthy(true) ||
+        !openIndex(w.slot,FA_WRITE|FA_OPEN_EXISTING) ||
+        !writeExact(&w.header,sizeof(Header)) || f_sync(&w.file) != FR_OK ||
+        !closeFile()) return fallback();
+    w.updating = w.rebuilding = false;
+    w.validated = false;
+    beginIndex(false,false);
+    return;
+  }
+  if (w.rolling == w.header.checksum && w.header.serial > w.serial) {
+    w.serial = w.header.serial;
+    w.previousChecksum = w.header.checksum;
+    w.previousSkipped = w.header.skipped;
+    w.librarySize = w.header.count;
+    w.active = w.slot;
+  }
+  verifyNext();
+}
+
+void finishWalk()
+{
+  auto &w = *work;
+  if (!closeDir()) return report(State::Locked);
+  if (w.depth) {
+    --w.depth;
+    *strrchr(w.folder,'/') = 0;
+    return;
+  }
+  w.header.skipped = w.skipped;
+  // Update compares the complete ordered path, size, format and FAT time
+  // stream. There are no optional tags to copy from the old collection.
+  if (w.updating && w.active >= 0 && w.header.count == unsigned(w.librarySize) &&
+      w.previousChecksum == w.header.checksum && w.previousSkipped == w.header.skipped) {
+    if (!closeFile()) return report(State::Locked);
+    w.updating = false;
+    return verified();
+  }
+  w.header.crc = hash(&w.header,sizeof(Header)-4);
+  if (f_sync(&w.file) != FR_OK || !closeFile() || !openIndex(w.slot,FA_READ) ||
+      f_size(&w.file) != sizeof(Header)+w.header.count*sizeof(Record) ||
+      f_lseek(&w.file,sizeof(Header)) != FR_OK) return fallback();
+  w.cursor = w.rolling = 0;
+  w.job = Catalog::Check;
+}
+
+void step()
+{
+  auto &w = *work;
+  if (w.job == Catalog::Check || w.job == Catalog::Verify) return checkedRecord();
+  if (w.job == Catalog::Load) {
+    auto &r = w.entries[total];
+    if (!readExact(&r,sizeof(r)) || !valid(r)) return fallback();
+    if (++total == Page || w.page*Page+total == w.librarySize) {
+      if (!closeFile()) return report(State::Locked);
+      w.job = Catalog::Idle;
+      report(State::Ready);
+    }
+    return;
+  }
+  bool walk = w.job == Catalog::Walk;
+  FILINFO info{};
+  if (f_readdir(&w.dirs[w.openDirs-1],&info) != FR_OK) return fail();
+  if (!info.fname[0]) {
+    if (walk) return finishWalk();
+    if (!closeDir()) return report(State::Locked);
+    w.job = Catalog::Idle;
+    limited = w.skipped != 0;
+    report(total ? State::Ready : State::Empty);
+    return;
+  }
+  if (++w.examined > 50000) {
+    if (walk) return fallback();
+    ++w.skipped;
+    limited = true;
+    if (!closeDir()) return report(State::Locked);
+    w.job = Catalog::Idle;
+    report(total ? State::Ready : State::Empty);
+    return;
+  }
+  bool dir = info.fattrib & AM_DIR;
+  const char *name = info.fname;
+  size_t len = strnlen(name,sizeof(info.fname));
+  auto &r = w.item;
+  r = {};
+  if ((info.fattrib & (AM_HID|AM_SYS)) || len == sizeof(info.fname) || !segment(name,len) ||
+      (dir && w.depth == Depth) || strlen(w.folder)+len+2 > Path ||
+      (!dir && !(r.format = codec(name)))) {
+    ++w.skipped;
+    return;
+  }
+  size_t base = strlen(w.folder);
+  memcpy(r.path,w.folder,base);
+  r.path[base] = '/';
+  memcpy(r.path+base+1,name,len+1);
+  r.size = info.fsize;
+  r.modified = uint32_t(info.fdate)<<16 | info.ftime;
+  if (!walk) return insert();
+  if (dir) {
+    strcpy(w.folder,r.path);
+    ++w.depth;
+    if (!enterDir()) return fallback();
+    return;
+  }
+  if (w.header.count == Limit) { ++w.skipped; return; }
+  r.crc = hash(&r,sizeof(r)-4);
+  if (!writeExact(&r,sizeof(r))) return fallback();
+  ++w.header.count;
+  w.header.checksum = hash(&r,sizeof(r)-4,w.header.checksum);
 }
 }
 
@@ -141,8 +475,9 @@ uint32_t generation() { return epoch; }
 
 void eject()
 {
+  if (!card) return report(locked ? State::Locked : State::Error);
   suppressed = true;
-  if (!card || !unmount()) return report(locked ? State::Locked : State::Error);
+  if (!unmount()) return report(locked ? State::Locked : State::Error);
   report(State::Safe);
 }
 
@@ -164,46 +499,92 @@ void open(bool remount)
   }
   if (!card) mount();
   if (!card) return;
-  tracks = static_cast<Track *>(ps_calloc(maxTracks, sizeof(Track)));
-  if (!tracks || !(directory = opendir(root))) return fail();
-  report(State::Checking);
+  work = static_cast<Catalog *>(ps_calloc(1,sizeof(Catalog)));
+  if (!work) return fail();
+  work->epoch = epoch;
+  work->active = -1;
+  esp_vfs_fat_info(root,&work->capacity,&work->available);
+  browse();
 }
 
 void browseStep()
 {
-  if (!directory) return;
-  if (!healthy()) return fail();
-  // Yield between batches so abort/retry commands can be serviced.
-  int i = 0;
-  for (; i < 8; ++i) {
-    if (examined >= maxEntries || total >= maxTracks) { limited = true; break; }
-    errno = 0;
-    dirent *entry = readdir(directory);
-    if (!entry) {
-      if (errno) return fail();
-      break;
-    }
-    ++examined;
-    const char *name = entry->d_name;
-    if (entry->d_type != DT_REG || !playable(name) || strpbrk(name, "/\\")) continue;
-    size_t length = strnlen(name, sizeof(Track));
-    if (length + 2 > sizeof(Track)) { limited = true; continue; }
-    auto &dst = tracks[total++];
-    dst.path[0] = '/';
-    memcpy(dst.path + 1, name, length + 1);
+  if (!work || work->epoch != epoch || !healthy(true)) return fail();
+  uint32_t start = millis();
+  for (int i=0; i<16 && current == State::Checking; ++i) {
+    step();
+    if (millis()-start >= 6) break;
   }
-  if (i == 8) return;
-  int result = closedir(directory);
-  directory = nullptr;
-  if (result) { locked = true; return report(State::Locked); }
-  if (!healthy(true)) return fail();
-  report(total ? State::Ready : State::Empty);
+}
+
+bool directory(int index)
+{
+  return work && index >= 0 && index < total && !work->entries[index].format;
+}
+
+bool fresh(int index)
+{
+  if (!work || index < 0 || index >= total || work->epoch != epoch) return false;
+  auto &r = work->entries[index];
+  FILINFO f{};
+  return f_stat(drive(r.path),&f) == FR_OK && !(f.fattrib & (AM_DIR|AM_HID|AM_SYS)) &&
+         r.size == f.fsize && r.modified == (uint32_t(f.fdate)<<16 | f.ftime);
+}
+
+void navigate(Nav nav, int index)
+{
+  if (!work || work->epoch != epoch || locked) return;
+  auto &w = *work;
+  if (nav == Nav::Root) { fallback(false); return; }
+  if (current == State::Checking) return;
+  if (nav == Nav::Library || nav == Nav::Update || nav == Nav::Rebuild)
+    return beginIndex(nav == Nav::Update,nav == Nav::Rebuild);
+  if (nav == Nav::Enter && directory(index)) {
+    strcpy(w.folder,w.entries[index].path);
+    ++w.depth;
+    w.page = 0;
+    return browse();
+  }
+  if (nav == Nav::Up) {
+    if (w.indexed || !w.depth) return fallback(false);
+    *strrchr(w.folder,'/') = 0;
+    --w.depth;
+    w.page = 0;
+    return browse();
+  }
+  if (!total) return;
+  bool back = nav == Nav::Back;
+  if (w.indexed) {
+    if (back ? w.page > 0 : (w.page+1)*Page < w.librarySize) loadPage(w.page+(back?-1:1));
+  } else if (back ? w.page > 0 : (w.reverse || w.more)) {
+    w.pivot = w.entries[back ? 0 : total-1];
+    w.page += back ? -1 : 1;
+    browse(back,true);
+  }
+}
+
+Details details()
+{
+  Details d{};
+  if (work) {
+    auto &w = *work;
+    d.page = w.page;
+    d.indexed = w.indexed;
+    d.folders = w.folders;
+    d.skipped = w.skipped;
+    d.problem = w.problem;
+    d.tracks = w.job == Catalog::Walk ? w.header.count :
+               w.job == Catalog::Verify || w.job == Catalog::Check ? w.cursor : w.librarySize;
+    d.capacity = w.capacity >> 20;
+    d.available = w.available >> 20;
+  }
+  return d;
 }
 
 State state() { return current; }
 int count() { return total; }
 bool truncated() { return limited; }
-const char *path(int index) { return index >= 0 && index < total ? tracks[index].path : nullptr; }
+const char *path(int index) { return index >= 0 && index < total ? work->entries[index].path : nullptr; }
 fs::FS &filesystem() { return volume(); }
 }
 #endif
