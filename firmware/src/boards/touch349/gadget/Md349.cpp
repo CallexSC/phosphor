@@ -17,16 +17,24 @@ void icon(int x, int y, uint16_t color)
   }
 }
 
-bool confirming, meterLive;
+bool confirming, meterLive, storagePage;
+player::Storage confirmStorage;
+uint32_t confirmEpoch, confirmTime;
 int lastIndex;
 uint32_t shownAt;
 
-void enter() { confirming = false; lastIndex = -1; player::request(Action::Open); }
+void enter() { storagePage = false; player::resetStorageUI(); confirming = false; lastIndex = -1; player::request(Action::Open); }
 void leave() { confirming = false; player::request(Action::Close); }
 
 const char *cardText(media::State s)
 {
   switch (s) {
+    case media::State::Safe: return "SAFE TO REMOVE";
+    case media::State::Locked: return "SD FAULT - RESTART";
+    case media::State::Mounting: return "MOUNTING...";
+    case media::State::Ejecting: return "EJECTING...";
+    case media::State::Mounted: return "READY";
+    case media::State::Ready: return "READY";
     case media::State::NoCard: return "NO CARD";
     case media::State::Error: return "CARD ERROR";
     case media::State::Empty: return "NO TRACKS";
@@ -134,6 +142,13 @@ void draw(const DateTime &)
   text("PHOSPHOR", 12, 11, 2, label);
   text("MD-349", 124, 11, 2, ink);
   text("DIGITAL AUDIO SYSTEM", 215, 11, 2, label);
+  if (storagePage) {
+    clear(glass);
+    Key{12,52,170,54}.draw("BACK", ink);
+    player::drawStorage();
+    return;
+  }
+  Key{463,0,66,30}.draw("SD", ink);
   char volume[12];
   snprintf(volume, sizeof(volume), "VOL %03d", Radio_Volume());
   text(volume, 545, 11, 2, ink);
@@ -160,6 +175,16 @@ bool gesture(Gesture g, int x, int y)
 {
   if (g != Gesture::Tap) return false;
   auto v = player::snapshot();
+  if (storagePage) {
+    if (Key{12,52,170,54}.hit(x,y)) storagePage = false;
+    else player::tapStorage(x,y);
+    return true;
+  }
+  if (!confirming && Key{463,0,66,30}.hit(x,y)) {
+    player::resetStorageUI();
+    storagePage = true;
+    return true;
+  }
   if (v.mode == Mode::Unavailable) return true;
   if (confirming) {
     if (no.hit(x,y)) confirming = false;
@@ -186,6 +211,53 @@ bool gesture(Gesture g, int x, int y)
   return true;
 }
 uint32_t interval() { return meterLive ? 66 : 150; }
+}
+
+namespace player {
+namespace {
+constexpr Key mountKey{226,108,190,52}, ejectKey{426,108,194,52};
+
+bool mounted(State s)
+{
+  return s == State::Ready || s == State::Mounted || s == State::Empty || s == State::Checking;
+}
+
+bool actionable(State s)
+{
+  return s != State::Locked && s != State::Unsupported && s != State::Mounting && s != State::Ejecting;
+}
+}
+
+void resetStorageUI() { confirmStorage = Storage::Idle; }
+
+void drawStorage()
+{
+  View v = snapshot();
+  if (millis() - confirmTime > 5000 || confirmEpoch != v.generation) resetStorageUI();
+  text("SD CARD", 226, 12, 2, label);
+  text(cardText(v.card), 226, 40, 2, phosphor());
+  if (!actionable(v.card)) return;
+  if (confirmStorage != Storage::Idle) text("TAP AGAIN TO CONFIRM", 226, 74, 2, label);
+  mountKey.draw(mounted(v.card) ? "REMOUNT" : "MOUNT", phosphor(), confirmStorage == Storage::Mount);
+  if (mounted(v.card)) ejectKey.draw("EJECT", phosphor(), confirmStorage == Storage::Eject);
+}
+
+void tapStorage(int x, int y)
+{
+  View v = snapshot();
+  if (!actionable(v.card)) return;
+  Storage next = mountKey.hit(x,y) ? Storage::Mount :
+    mounted(v.card) && ejectKey.hit(x,y) ? Storage::Eject : Storage::Idle;
+  if (next != Storage::Idle && next == confirmStorage && confirmEpoch == v.generation &&
+      millis() - confirmTime <= 5000) {
+    storage(next, v.generation);
+    resetStorageUI();
+  } else {
+    confirmStorage = next;
+    confirmTime = millis();
+    confirmEpoch = v.generation;
+  }
+}
 }
 
 const App APP_MD349 = {"md349", "MD-349", "MD-349", icon, true, true, enter, leave, draw, gesture, nullptr, interval};

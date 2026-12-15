@@ -10,6 +10,9 @@ namespace {
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 View current, published;
 Action pending;
+Storage control;
+bool storageBusy;
+uint32_t requestedEpoch;
 bool entered;
 std::atomic<bool> ended{false};
 uint32_t progressAt, sampled;
@@ -17,6 +20,7 @@ uint32_t progressAt, sampled;
 void publish()
 {
   current.card = media::state();
+  current.generation = media::generation();
   current.count = media::count();
   current.limited = media::truncated();
   auto path = media::path(current.index);
@@ -135,10 +139,51 @@ void command(Audio &audio, Action action)
 void request(Action action)
 {
   portENTER_CRITICAL(&lock);
-  if (action == Action::Open || action == Action::Close || pending == Action::None) {
+  if (action == Action::Open || action == Action::Close ||
+      (!storageBusy && (pending == Action::None || action == Action::Stop))) {
     pending = action;
-    if (action == Action::Open || action == Action::Retry) published = {};
+    if (action == Action::Open || action == Action::Retry) published.card = media::State::Checking;
   }
+  portEXIT_CRITICAL(&lock);
+}
+
+void storage(Storage action, uint32_t generation)
+{
+  portENTER_CRITICAL(&lock);
+  if (!storageBusy && action != Storage::Idle && generation == published.generation) {
+    requestedEpoch = generation;
+    storageBusy = true;
+    control = action;
+    if (pending != Action::Open && pending != Action::Close) pending = Action::None;
+  }
+  portEXIT_CRITICAL(&lock);
+}
+
+// Also serviced while a network stream owns the decoder.
+void serviceStorage(Audio &audio)
+{
+  portENTER_CRITICAL(&lock);
+  Storage action = control;
+  uint32_t epoch = requestedEpoch;
+  portEXIT_CRITICAL(&lock);
+  if (action == Storage::Idle) {
+    if (!entered && media::state() == media::State::Mounted && !media::healthy()) {
+      media::fail();
+      publish();
+    }
+    return;
+  }
+  if (epoch == media::generation()) {
+    if (entered) halt(audio);
+    current = {};
+    if (action == Storage::Eject) media::eject();
+    else if (entered) media::open(true);
+    else media::remount();
+  }
+  publish();
+  portENTER_CRITICAL(&lock);
+  control = Storage::Idle;
+  storageBusy = false;
   portEXIT_CRITICAL(&lock);
 }
 
@@ -146,15 +191,21 @@ View snapshot()
 {
   portENTER_CRITICAL(&lock);
   View result = published;
+  if (storageBusy) result.card = control == Storage::Eject ? media::State::Ejecting : media::State::Mounting;
   portEXIT_CRITICAL(&lock);
   if (!Radio_Ready()) result.mode = Mode::Unavailable;
   return result;
 }
 
+void booted() { publish(); }
+
 void eof() { ended = true; }
 
 void yieldToRadio(Audio &audio)
 {
+  portENTER_CRITICAL(&lock);
+  pending = Action::None;
+  portEXIT_CRITICAL(&lock);
   if (!entered) return;
   halt(audio);
   media::release();

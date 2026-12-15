@@ -411,6 +411,7 @@ static void radioTask(void *)
 {
   // Panel detection is complete before Gadget_Begin starts this task.
   media::boot(!strncmp(board().boardRevision(), "v2", 2));
+  player::booted();
   uint32_t last_ok_ms = 0;
   int retries = 0;
   bool amp_on = false;
@@ -442,6 +443,7 @@ static void radioTask(void *)
         rstate = RadioState::Off;
       }
     }
+    player::serviceStorage(*audio);
     bool streaming = ownsStream(rstate);
     bool local = false;
     if (!streaming) {

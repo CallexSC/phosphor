@@ -2,6 +2,7 @@
 
 #include "SettingsUi.h"
 #include "WifiUi.h"
+#include "LocalPlayer.h"
 #include <HTTPClient.h>
 #include <Preferences.h>
 #include <WiFi.h>
@@ -24,7 +25,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -45,6 +46,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "HELP", "YARDIM", nullptr, nullptr },
   { "WI-FI", "WI-FI", nullptr, nullptr },
   { "ABOUT", "HAKKINDA", nullptr, nullptr },
+  { "SD CARD", "SD KART", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -526,6 +528,8 @@ void SettingsUi_Draw()
       drawLines(up ? L("SCAN FOR SETTINGS", "AYARLAR İÇİN OKUT") : L("NETWORK", "AĞ"), p, 4, true);
       if (up) drawQr(("http://" + l[1] + "/settings").c_str());  // the IP: Android often cannot resolve .local
     }
+  } else if (sel == SD_CARD) {
+    player::drawStorage();
   } else if (sel == ABOUT) {
     String host = state.name + ".local/settings";
     String news = String(L("NEW: ", "YENİ: ")) + UpdateCheck_Newer();
@@ -553,6 +557,7 @@ void SettingsUi_Draw()
 void SettingsUi_Step(int dir)
 {
   if (wifiui::active()) return wifiui::step(dir);
+  player::resetStorageUI();
   sel = constrain(sel + dir, 0, ITEM_COUNT - 1);
 }
 
@@ -574,6 +579,7 @@ void SettingsUi_Hold()
 void SettingsUi_Select(int item, int page)
 {
   wifiui::close();
+  player::resetStorageUI();
   sel = constrain(item, 0, ITEM_COUNT - 1);
   help_page = constrain(page, 0, HELP_COUNT - 1);
 }
@@ -583,6 +589,7 @@ void SettingsUi_Tap(int x, int y)
   if (wifiui::active()) return wifiui::tap(x, y);
   if (x < DIV_X + 8) {
     int r = constrain((y - ROW_Y + ROW_H / 4) / ROW_H, 0, ROWS - 1);
+    player::resetStorageUI();
     sel = listTop() + r;
     return;
   }
@@ -591,6 +598,7 @@ void SettingsUi_Tap(int x, int y)
     else wifiui::open();
     return;
   }
+  if (sel == SD_CARD) return player::tapStorage(x,y);
   if (sel == ABOUT) return;
   if (sel == HELP) {
     change(x < (PX0 + PX1) / 2 ? -1 : 1);

@@ -20,7 +20,11 @@ uint32_t clockMs;
 uint32_t millis() { return clockMs; }
 void mbedtls_platform_zeroize(void *p, size_t n) { memset(p, 0, n); }
 struct Audio { int stops = 0; void stopSong() { ++stops; } } engine, *audio = &engine;
-namespace player { bool yielded; void yieldToRadio(Audio &) { yielded = true; } }
+namespace player {
+bool yielded;
+void yieldToRadio(Audio &) { yielded = true; }
+void serviceStorage(Audio &) {}
+}
 std::atomic<bool> want_on;
 bool cmd_pending;
 int want_station, last_ok_ms;

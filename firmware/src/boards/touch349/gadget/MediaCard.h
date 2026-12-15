@@ -4,9 +4,12 @@
 // All calls, including reads of names, belong to the existing radio task.
 // Close the engine's file BEFORE release, failure or a new open.
 namespace media {
-enum class State : uint8_t { Checking, Mounted, NoCard, Error, Empty, Ready, Unsupported };
+enum class State : uint8_t { Checking, Mounting, Ejecting, Safe, Locked, Mounted, NoCard, Error, Empty, Ready, Unsupported };
 void boot(bool v2);
 void open(bool remount);
+void eject();
+void remount();
+uint32_t generation();
 void browseStep();
 bool healthy(bool force = false);
 void fail();

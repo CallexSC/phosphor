@@ -603,3 +603,7 @@ Windows PowerShell 5.1 build -SkipLibraryInstall -ProtectedKey 0 -Clean (partiti
 - assets ce7e343cc3e19449ee035f0d373c394bba8c888423361dd609002938f85f6da6
 
 No hardware, push or release. Next group S1/S2. Test the actual driver, protected storage, crash handling, rollback, migration refusal and runtime margins before real data.
+
+## 27. S1 source checkpoint — 15 December 2026
+
+After 266db37, Radio services a serialized SD command even when streaming. LocalPlayer alone stops its decoder, including paused files, before MediaCard closes traversal handles, detaches the wrapper and calls esp_vfs_fat_sdcard_unmount. Generation checks discard stale commands. Deliberate eject suppresses probing and reopen until mount. An uncertain teardown latches an error requiring restart. Two-tap confirmation shared between MD-349 and Settings. No new task or queue. Existing Python and MSVC regression suites passed. Source checkpoint only, combined S1/S2 build, full media tests and physical timing still pending.

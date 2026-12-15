@@ -19,7 +19,8 @@ Track *tracks;
 DIR *directory;
 sdmmc_card_t *card;
 int total, examined;
-bool limited, supported;
+bool limited, supported, suppressed, locked;
+uint32_t epoch;
 State current = State::Checking;
 uint32_t checked;
 esp_err_t probeError;
@@ -44,7 +45,7 @@ void report(State s)
 
 void discard()
 {
-  if (directory) closedir(directory);
+  if (directory && closedir(directory)) locked = true;
   directory = nullptr;
   free(tracks);
   tracks = nullptr;
@@ -55,15 +56,19 @@ void discard()
 bool unmount()
 {
   discard();
+  if (locked) return false;
   if (!card) return true;
+  ++epoch;
   volume().mounted(false);
   esp_err_t result = esp_vfs_fat_sdcard_unmount(root, card);
   card = nullptr;
-  return result == ESP_OK;
+  locked = result != ESP_OK;
+  return !locked;
 }
 
 void mount()
 {
+  if (locked) return report(State::Locked);
   if (!supported) return report(State::Unsupported);
   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
   host.flags = SDMMC_HOST_FLAG_1BIT;
@@ -85,6 +90,7 @@ void mount()
     // No electrical presence signal. Timeout is also possible on faulty media.
     return report(result == ESP_ERR_TIMEOUT || result == ESP_ERR_NOT_FOUND ? State::NoCard : State::Error);
   }
+  ++epoch;
   card = mounted;
   volume().mounted(true);
   checked = millis();
@@ -120,21 +126,41 @@ void fail()
 {
   if (card && probeError == ESP_OK) healthy(true);
   bool missing = probeError == ESP_ERR_TIMEOUT || probeError == ESP_ERR_NOT_FOUND;
-  if (!unmount()) missing = false;
+  if (!unmount()) return report(State::Locked);
   report(missing ? State::NoCard : State::Error);
 }
 
 void release()
 {
   discard();
+  if (locked) return report(State::Locked);
   if (card) report(State::Mounted);
+}
+
+uint32_t generation() { return epoch; }
+
+void eject()
+{
+  suppressed = true;
+  if (!card || !unmount()) return report(locked ? State::Locked : State::Error);
+  report(State::Safe);
+}
+
+void remount()
+{
+  if (!unmount()) return report(State::Locked);
+  suppressed = false;
+  mount();
 }
 
 void open(bool remount)
 {
   discard();
+  if (locked) return report(State::Locked);
+  if (suppressed && !remount) return report(State::Safe);
+  suppressed = false;
   if (card && (remount || !healthy(true))) {
-    if (!unmount()) return report(State::Error);
+    if (!unmount()) return report(State::Locked);
   }
   if (!card) mount();
   if (!card) return;
@@ -169,7 +195,8 @@ void browseStep()
   if (i == 8) return;
   int result = closedir(directory);
   directory = nullptr;
-  if (result || !healthy(true)) return fail();
+  if (result) { locked = true; return report(State::Locked); }
+  if (!healthy(true)) return fail();
   report(total ? State::Ready : State::Empty);
 }
 
