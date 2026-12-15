@@ -4,6 +4,8 @@ Use a supported V2 board and a backed-up FAT card. Copy MP3, ADTS AAC, supported
 
 ## Controls
 
+Use physical taps. MD-349 rejects synthetic taps through /cmd. A pending storage command shows SD STALLED - WAIT after ten seconds. This warning keeps the barrier in place and does not interrupt a blocked driver.
+
 - Open MD-349 to browse the root. PREV/NEXT select within the current page. OPEN enters a folder. PLAY starts a file. Use LIBRARY for UP, ROOT, PAGE −/+, the all-track library, UPDATE and CREATE/REBUILD. CLOSE returns to the deck. Opening the library checks existing indexes without walking the card. With no valid index the deck returns to folders with INDEX !. Select CREATE to scan. Updates and rebuilds stop local playback. CANCEL returns to the root. A card can always be used without creating a cache.
 - Tap the order label under DIGITAL AUDIO SYSTEM to cycle sequence, repeat one, repeat all and shuffle. The scope is the current folder or the all-track library. Automatic sequence crosses pages on qualified local EOF. Invalid media stops advancement. Shuffle samples with replacement and may repeat. In folders the sampled track occupies a single selection. Reopen the folder to restore normal pages. A shuffle draw can require a folder pass. The library uses a random record offset. No large shuffle array.
 - Tap SD in MD-349 or SD CARD in Settings. Tap EJECT twice within five seconds. Wait for SAFE TO REMOVE before removing. Mount or remount also needs two taps. A close/unmount fault requires a restart. Never remove on an error or during progress. Deliberate eject stays latched across app changes until explicit mount or device reboot. No playback resumes on mount.

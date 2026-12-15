@@ -627,3 +627,38 @@ Physical audio, storage, power loss and runtime measurements remain open. Next a
 ## 30. Review corrections — 15 December 2026
 
 Compared all implementation paths against aad1770 separately after the first tests. S3 checkpoint 454c15a. Development now refuses any HMAC_UP purpose even if the enrollment namespace was lost. Station suppresses partial profile publication, requests radio shutdown on startup storage faults and rejects reset on an unopened backend. Block synthetic MD-349 taps because they can authorize FAT writes or eject. Keep pending app reopen when closing without radio takeover. Show delayed teardown at ten seconds without forcing release, refresh the Settings SD panel, prefer a free staging slot to a foreign file, and prevent failed index paging from auto-starting a root track. MSVC and Python passed after corrections. Final builds follow this local source checkpoint.
+
+## 31. Final integration results — 15 December 2026
+
+Firmware ends at aa5d251586b77bb748dd408b91d459592d3e7f94, correcting 454c15a. See [standalone report](Phosphor_Codex_Day3_Final_Integration_Report.md) and [media guide](MEDIA_LIBRARY.md) for all checkpoints, mode selection, tests, limitations and physical gates. No push or device operations. Both final Windows PowerShell 5.1 builds include Agenda, ID v2.0.3-28-gaa5d251. No compiler warnings observed. Final bootloader pin matches the section 24 binary. No new appointment-free build.
+
+- Development .\build.ps1 -SkipLibraryInstall, 560.42 s compile, 562.85 s total. Archive .git/development-aa5d251.
+- Protected same command with -ProtectedKey 0, 557.46 s compile, 559.77 s total. Archive .git/protected-aa5d251 and active build. Test block choice only. Separate clean enrollment required, with no automatic provisioning or import.
+
+Bytes with deltas against section 24
+
+| Metric | Section 24 | Development | Protected |
+|---|---:|---:|---:|
+| Sketch | 2,194,562 | 2,205,726 (+11,164) | 2,208,546 (+13,984) |
+| Application | 2,194,704 | 2,205,872 (+11,168) | 2,208,688 (+13,984) |
+| OTA free | 2,523,888 | 2,512,720 (-11,168) | 2,509,904 (-13,984) |
+| Static RAM | 123,736 | 124,240 (+504) | 124,240 (+504) |
+| Compiler remainder | 203,944 | 203,440 (-504) | 203,440 (-504) |
+| Assets (76) | 932,532 | 932,532 (0) | 932,532 (0) |
+| Merged image | 16,777,216 | 16,777,216 (0) | 16,777,216 (0) |
+
+The compiler remainder is a static estimate. The compiled Catalog type measures 22,080 bytes, one PSRAM allocation on player open versus the previous 20,608-byte track array. The compiled View measures 308 bytes, with two static copies plus snapshots. No new task, decoder, framebuffer or unbounded queue. Temporary HMAC material is 128 bytes before other locals and SDK internals. Verify real internal free/minimum/largest heap, DMA free/largest, PSRAM, 8 KiB Radio task stack, Wi-Fi task stack, crypto and filesystem allocations, decoder buffers and release under stress. The OTA and asset thresholds remain satisfied. No runtime headroom claim.
+
+### SHA-256
+
+| Output | SHA-256 |
+|---|---|
+| Development firmware.ino.bin | `f47f4637e60fa1e9fb7ac95b640395c9f3ddf179a23d1d5275e40dab73ead095` |
+| Development phosphor-full.bin | `5286a1e4a977da33d61513100d75d3fa4f29d5d5c86b36e25446db046cfcbd59` |
+| Protected firmware.ino.bin | `b9fc751d80d073ad008ad006237ac2ed3f4094cf56721e6c272f5f46b24db117` |
+| Protected phosphor-full.bin | `e92fd909c414c166aba76d172ce29f801fb06802a66c36912908883c82887562` |
+| Both assets.bin | `3a21dc3d02d857a8613fda70446d290be35d3e28e51b71793fb0b074a2cdd9a6` |
+| Both firmware.ino.partitions.bin | `37a892ce917cc09c676a2fe235f5cbe09ef7ced3eea2d8e8bfa922a49f54ee13` |
+| Both firmware.ino.bootloader.bin | `84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc` |
+
+All seven Python regression groups, native MSVC development/protected and media harnesses, Node editor, PowerShell compiler log, diff, crash map, storage ELF and artifact checks passed. Physical validation, enrollment utility and procedure approval, admin/OTA authentication, private Agenda handling and runtime resource evidence remain open. No release approval. Use the archived section 24 firmware first after explicit permission on clean hardware.

@@ -1,5 +1,5 @@
 """Offline package checks. Run at repository root after a Windows build."""
-from hashlib import sha256
+from hashlib import md5, sha256
 from pathlib import Path
 from struct import unpack_from
 import subprocess
@@ -20,6 +20,10 @@ binary = app.read_bytes()
 require(0 < len(binary) <= 0x480000 and binary[0] == 0xe9, "application")
 require(0x10000 + len(binary) <= len(image) <= 0x1000000, "merged size")
 require(image[0x10000:0x10000 + len(binary)] == binary, "application offset")
+boot = (build / "firmware.ino.bootloader.bin").read_bytes()
+require(image.startswith(boot) and sha256(boot).hexdigest() ==
+        "84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc",
+        "reviewed 3.3.12 S3 bootloader")
 table = (build / "firmware.ino.partitions.bin").read_bytes()
 require(image[0x8000:0x8000 + len(table)] == table, "partition table")
 for i, (name, address, size) in enumerate([
@@ -33,7 +37,6 @@ for i, (name, address, size) in enumerate([
     require((magic, label.rstrip(b"\0"), offset, length) ==
             (0x50aa, name, address, size), name.decode())
 
-from hashlib import md5
 require(table[224:240] == b"\xeb\xeb" + b"\xff"*14 and
         table[240:256] == md5(table[:224]).digest() and
         all(b == 255 for b in table[256:]), "partition digest or extra entries")

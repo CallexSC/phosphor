@@ -1,5 +1,11 @@
 # First device handoff — 14 December 2026
 
+## 15 December layout warning
+
+Start with the **section 24 archive** in `.git/section24-0cabf28` on clean, unenrolled hardware after confirmation and permission. Verify SHA256SUMS and the three section 24 hashes. The checkout's current build directory and artifact checker now target the new layout. Use the archived source and its checker with the old outputs in an isolated directory for the baseline. Do not mix the two tables, bootloaders, app slots, merged images or assets.
+
+On the new table the last 64 KiB is **secure_nvs**, never a dump cleanup target. Even an ordinary Day 3 development build uses the new table. No app-only OTA can change the table. Stop before USB/table changes for review of existing data, both boot slots, bootloader compatibility, power and recovery. No `-Target` on this branch pending deployment review. Never use a padded full image for preserving data. Follow [credential recovery](CREDENTIAL_RECOVERY.md) before enrollment. No mechanism stops an external programmer from overwriting the store or restoring old plaintext firmware. See the [integration report](Phosphor_Codex_Day3_Final_Integration_Report.md) for mode, hashes and unresolved gates.
+
 **No hardware confirmed, flashed or tested. No release approval.** Read the repository instructions, DEVNOTES and [physical plan](PHYSICAL_TEST_PLAN.md). Use the existing christmas-2026 checkout. Confirm arrival and obtain explicit permission for the chosen operation before touching hardware. No pushing.
 
 ## Before connecting
@@ -10,6 +16,8 @@
 4. Before a credential-bearing boot, complete the dump and serial gates in the plan. No raw capture. Keep recovery, old dump inspection/erase and controlled panic tests separately authorized. Check ordinary reset and absence of unexpected serial data. If panic privacy cannot be verified, stop before AP, Improv provisioning or adding profiles. Continue offline checks only.
 
 ## Deployment reference for a separately authorized operator
+
+The commands below are historical section 24 references. Use only a verified isolated baseline build directory after approval. They do not authorize deployment of the active checkout. For Day 3, both modes can have the same git-derived version. Identify the mode by build options, ELF checks and the application hash before any deployment decision.
 
 Use a fresh disposable unit first. With confirmed permission for bootloader, table, OTA selection, app and assets, use the verified individual build outputs with the existing USB upload recipe. The following is a reference, never a preflight command. Replace COM_PORT only after identification. Verify the selected files match the candidate. Keep the board offline during the first boot. Do not start serial capture.
 

@@ -29,6 +29,8 @@ The D1 map cross-reference names SDK exports even for discarded functions. Xtens
 
 ## Day 3 amendment, 15 December 2026
 
+The final review added a second development-mode interlock. Any HMAC_UP purpose blocks development profile initialization even if the default enrollment namespace was erased. A unit using HMAC_UP for another application will also refuse development Wi-Fi. On startup storage failure Station clears its public slot list, requests Wi-Fi off, rejects commands and prevents reset against an unopened store. Confirm physical radio shutdown and offline behavior during preflight. Use the application hash and ELF to distinguish modes because version strings can match.
+
 This supersedes the earlier provider proposal and compile-time rejection. The reviewed layout replaces only the last 16 pages. Default builds still use plaintext profiles. Windows builds with `-ProtectedKey N` require PHOSPHOR_REQUIRE_PROTECTED_NVS and a specific 0–5 block. The number is public. Do not select one for a device until preflight. There is no automatic conversion or provisioning. Neither configuration protects Agenda.
 
 Pinned evidence from esp32s3-libs 3.3.12 and section 24 ELF inspection

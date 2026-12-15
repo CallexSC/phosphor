@@ -1,5 +1,7 @@
 # Agenda on Touch349
 
+**15 December 2026**. Both Day 3 modes retain the development LittleFS Agenda. Protected Wi-Fi does not encrypt appointments. No Agenda data or migration marker is written to secure_nvs or the SD library. Keep records synthetic. A future transition needs separate namespace and recovery tests, two generations, staged verification before retiring old files, physical recovery consent, independent erase and a remanence decision. HTTP editing still needs an isolated trusted LAN. Use an appointment-free checkpoint if these risks cannot be accepted, subject to the layout restrictions in HARDWARE_ARRIVAL.md.
+
 Use Tools → Agenda on the physical screen. Swipe sideways to exit. Open editing only on a trusted isolated Wi-Fi network. Enter the displayed IP and port with http:// in a trusted browser and type the temporary device code. Load the editor from the displayed address directly, without a proxy or alternate host. Add, edit or delete rows there. End the session and close the tab. Stop editing on the device if the network changes, the response is lost, or the tab is closed.
 
 ## Privacy boundary
