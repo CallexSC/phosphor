@@ -250,6 +250,7 @@ void mutate()
     if (r != FR_OK && r != FR_EXIST) return fallback();
   }
   w.slot = w.active == 0 ? 1 : 0;
+  if (w.active < 0 && w.foreign[0]) w.slot = 1;
   w.header = {0x31444850,1,sizeof(Record),w.serial+1,0,0,0,0};
   if (w.foreign[w.slot]) return fallback();
   // Invalid until all records are synced and checked. Retain a recognizable

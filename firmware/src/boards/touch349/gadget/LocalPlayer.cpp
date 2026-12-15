@@ -12,9 +12,9 @@ View current, published;
 Action pending;
 Storage control;
 bool storageBusy;
-uint32_t requestedEpoch;
+uint32_t requestedEpoch, requestedAt;
 bool entered;
-bool advancePending, selecting;
+bool advancePending, selecting, fromIndex;
 std::atomic<bool> ended{false};
 uint32_t progressAt, sampled;
 
@@ -175,6 +175,7 @@ void storage(Storage action, uint32_t generation)
   portENTER_CRITICAL(&lock);
   if (!storageBusy && action != Storage::Idle && generation == published.generation) {
     requestedEpoch = generation;
+    requestedAt = millis();
     storageBusy = true;
     control = action;
     if (pending != Action::Open && pending != Action::Close) pending = Action::None;
@@ -214,7 +215,11 @@ View snapshot()
 {
   portENTER_CRITICAL(&lock);
   View result = published;
-  if (storageBusy) result.card = control == Storage::Eject ? media::State::Ejecting : media::State::Mounting;
+  if (storageBusy) {
+    result.card = control == Storage::Eject ? media::State::Ejecting : media::State::Mounting;
+    // A blocked driver does not authorize removal or a second mount.
+    if (millis() - requestedAt >= 10000) result.card = media::State::Delayed;
+  }
   portEXIT_CRITICAL(&lock);
   if (!Radio_Ready()) result.mode = Mode::Unavailable;
   return result;
@@ -227,7 +232,7 @@ void eof() { ended = true; }
 void yieldToRadio(Audio &audio)
 {
   portENTER_CRITICAL(&lock);
-  pending = Action::None;
+  if (Radio_On()) pending = Action::None;
   portEXIT_CRITICAL(&lock);
   if (!entered) return;
   halt(audio);
@@ -265,7 +270,7 @@ bool pump(Audio &audio)
   if (advancePending || selecting) {
     if (media::state() == media::State::Checking) return false;
     if (Radio_On() || media::state() != media::State::Ready ||
-        media::details().problem || current.generation != media::generation()) {
+        (fromIndex && !media::details().indexed) || current.generation != media::generation()) {
       selecting = advancePending = false;
       return false;
     }
@@ -307,6 +312,7 @@ bool pump(Audio &audio)
     audio.stopSong();
     current.mode = complete ? Mode::Ended : Mode::Invalid;
     advancePending = complete;
+    fromIndex = media::details().indexed;
     if (complete && current.duration) current.elapsed = current.duration;
     publish();
     Diag_Memory(DiagPhase::RadioChange);

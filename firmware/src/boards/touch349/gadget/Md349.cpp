@@ -33,6 +33,7 @@ const char *cardText(media::State s)
     case media::State::Locked: return "SD FAULT - RESTART";
     case media::State::Mounting: return "MOUNTING...";
     case media::State::Ejecting: return "EJECTING...";
+    case media::State::Delayed: return "SD STALLED - WAIT";
     case media::State::Mounted: return "READY";
     case media::State::Ready: return "READY";
     case media::State::NoCard: return "NO CARD";
@@ -274,7 +275,8 @@ bool mounted(State s)
 
 bool actionable(State s)
 {
-  return s != State::Locked && s != State::Unsupported && s != State::Mounting && s != State::Ejecting;
+  return s != State::Locked && s != State::Delayed && s != State::Unsupported &&
+         s != State::Mounting && s != State::Ejecting;
 }
 }
 

@@ -166,6 +166,7 @@ int main(){
   act(Action::Cycle);playing=false;eof();tick();tick();settle();tick();CHECK(playing);
   auto old=snapshot().generation;
   storage(Storage::Eject,old);storage(Storage::Mount,old);request(Action::Next);
+  now+=10001;CHECK(snapshot().card==State::Delayed);
   tick();CHECK(snapshot().card==State::Safe && !playing && !descriptors);
   act(Action::Close);act(Action::Open);CHECK(mounts==1);
   card(Storage::Mount);
@@ -212,6 +213,7 @@ int main(){
   files["0:/Phosphor/Library/music.idx"].resize(33);
   card(Storage::Mount);act(Action::Library);CHECK(snapshot().count==3 && media::details().problem);
   files["0:/Phosphor/Library/music.idx"].assign(128,99);
+  files["0:/Phosphor/Library/music.b"].assign(128,99);
   prior=files;act(Action::Rebuild);CHECK(media::details().problem && prior==files);
   act(Action::Next);act(Action::Toggle);act(Action::Toggle);
   missing=true;now+=2000;tick();CHECK(!playing && snapshot().card==State::NoCard);

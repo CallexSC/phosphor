@@ -4,7 +4,7 @@
 // All calls, including reads of names, belong to the existing radio task.
 // Close the engine's file BEFORE release, failure or a new open.
 namespace media {
-enum class State : uint8_t { Checking, Mounting, Ejecting, Safe, Locked, Mounted, NoCard, Error, Empty, Ready, Unsupported };
+enum class State : uint8_t { Checking, Mounting, Ejecting, Delayed, Safe, Locked, Mounted, NoCard, Error, Empty, Ready, Unsupported };
 enum class Nav : uint8_t { Enter, Up, Back, Forward, Root, Library, Update, Rebuild };
 struct Details {
   int page, folders, skipped, tracks;

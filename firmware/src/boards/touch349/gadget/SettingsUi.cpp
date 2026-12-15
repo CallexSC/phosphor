@@ -298,6 +298,7 @@ static bool wifiConfirming() { return wifi_confirm_until && (int32_t)(wifi_confi
 
 bool SettingsUi_Busy()
 {
+  if (sel == SD_CARD) return true;
   return wifiConfirming() || look == Look::Running || ((look == Look::Found || look == Look::Failed) && millis() - look_done_ms < NOTE_MS + 200);
 }
 

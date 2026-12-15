@@ -43,6 +43,7 @@ class Contracts(unittest.TestCase):
         self.assertIn("SCAN_LIMIT = 24;", station)
         self.assertIn("Page = 64, Limit = 10000", source(gadget / "MusicIndex.h"))
         self.assertIn("++w.examined > 50000", source(gadget / "MediaCard.cpp"))
+        self.assertIn('!strcmp(Apps_Key(), "md349")', source(gadget / "Gadget.cpp"))
         player = source(gadget / "LocalPlayer.cpp")
         self.assertIn("(current.index + count + (action == Action::Next ? 1 : -1)) % count", player)
         for count in range(1, 129):

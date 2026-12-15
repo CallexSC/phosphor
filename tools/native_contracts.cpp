@@ -54,7 +54,8 @@ constexpr int EFUSE_BLK_KEY0 = 0, ESP_EFUSE_KEY_PURPOSE_HMAC_UP = 8;
 constexpr int ESP_PARTITION_TYPE_DATA = 1, ESP_PARTITION_SUBTYPE_DATA_NVS = 2;
 struct nvs_sec_cfg_t { uint8_t eky[32], tky[32]; };
 struct Part { int address = 0xff0000, size = 65536; bool encrypted = false; } part;
-bool absent, unlocked, mounted, initFail, missingKey, legacyPresent;
+bool absent, unlocked, mounted, initFail, missingKey, protectedPurpose;
+bool esp_efuse_find_purpose(int, int *) { return protectedPurpose; }
 Part *esp_partition_find_first(int, int, const char *) { return absent ? nullptr : &part; }
 bool esp_efuse_key_block_unused(int) { return missingKey; }
 int esp_efuse_get_key_purpose(int) { return 8; }
@@ -232,6 +233,9 @@ int main() {
 #endif
   CHECK(!profiles::begin(devEnabled));
   db.clear();
+  protectedPurpose = true;
+  CHECK(!Station_Begin("") && !Net_Status().enabled && !Station_Reset());
+  protectedPurpose = false;
   {
     using namespace migrationTest;
     begin();

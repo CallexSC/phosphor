@@ -339,17 +339,19 @@ bool Net_Submit(NetAction action, int slot, const Credential *entry, uint8_t pri
 
 bool Station_Begin(const char *hostname)
 {
-  WiFi.setHostname(hostname);
-  if (!enableRadio() || !profiles::begin(statusNow.enabled)) {
+  auto unavailable = [] {
+    ready = false;
+    statusNow.enabled = false;
+    for (auto &slot : slots) slot = {};
+    WiFi.mode(WIFI_OFF);
     publish(NetResult::Storage);
     return false;
-  }
+  };
+  WiFi.setHostname(hostname);
+  if (!enableRadio() || !profiles::begin(statusNow.enabled)) return unavailable();
   for (int i = 0; i < PROFILE_LIMIT; ++i) {
     Credential tmp;
-    if (!profiles::read(i, tmp, slots[i])) {
-      publish(NetResult::Storage);
-      return false;
-    }
+    if (!profiles::read(i, tmp, slots[i])) return unavailable();
   }
   if (!statusNow.enabled && !WiFi.mode(WIFI_OFF)) return false;
   ready = true;
@@ -359,6 +361,7 @@ bool Station_Begin(const char *hostname)
 
 bool Station_Reset()
 {
+  if (!profiles::opened()) return false;
   interrupt();
   return (statusNow.enabled || enableRadio()) && esp_wifi_restore() == ESP_OK && profiles::clear() && profiles::enable(true);
 }

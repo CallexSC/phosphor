@@ -6,7 +6,7 @@
 #if defined(PHOSPHOR_REQUIRE_PROTECTED_NVS)
 #include "ProtectedStore.h"
 #else
-#include <esp_partition.h>
+#include <esp_efuse.h>
 #endif
 #if !defined(CORE_DEBUG_LEVEL) || CORE_DEBUG_LEVEL != 0
 #error "Arduino library debug output can disclose request data. Use the pinned DebugLevel=None."
@@ -103,6 +103,7 @@ bool save(int slot, const Credential &entry, const ProfileInfo &info)
 }
 
 bool remove(int slot) { return !erasing && unsigned(slot) < PROFILE_LIMIT && eraseKey(key(slot)); }
+bool opened() { return handle != 0; }
 bool enable(bool on) { return !erasing && writeFlag("enabled", on); }
 bool clear()
 {
@@ -126,7 +127,10 @@ bool begin(bool &enabled)
   mbedtls_platform_zeroize(&prior, sizeof(prior));
   if (!clean || !protectedStore::open(handle)) return false;
 #else
-  // Never start the development backend on a known enrolled device.
+  // Default NVS may have been cleared by Arduino before setup. In that case
+  // the purpose survives even though the enrollment verifier is gone.
+  esp_efuse_block_t block{};
+  if (esp_efuse_find_purpose(ESP_EFUSE_KEY_PURPOSE_HMAC_UP, &block)) return false;
   nvs_handle_t enrollment{};
   esp_err_t found = nvs_open("phos-enroll", NVS_READONLY, &enrollment);
   if (found == ESP_OK) nvs_close(enrollment);

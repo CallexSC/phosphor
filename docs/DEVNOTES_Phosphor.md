@@ -623,3 +623,7 @@ Windows PowerShell 5.1 -SkipLibraryInstall, Agenda development, v2.0.3-26-ge69ac
 - assets b2c00266da79508bc33156e79ea84fa66da4669cb3a81da6370399d1d4105b25
 
 Physical audio, storage, power loss and runtime measurements remain open. Next apply separate review findings and reverify both configurations.
+
+## 30. Review corrections — 15 December 2026
+
+Compared all implementation paths against aad1770 separately after the first tests. S3 checkpoint 454c15a. Development now refuses any HMAC_UP purpose even if the enrollment namespace was lost. Station suppresses partial profile publication, requests radio shutdown on startup storage faults and rejects reset on an unopened backend. Block synthetic MD-349 taps because they can authorize FAT writes or eject. Keep pending app reopen when closing without radio takeover. Show delayed teardown at ten seconds without forcing release, refresh the Settings SD panel, prefer a free staging slot to a foreign file, and prevent failed index paging from auto-starting a root track. MSVC and Python passed after corrections. Final builds follow this local source checkpoint.

@@ -1380,6 +1380,8 @@ String Gadget_Command(const String &name, const String &arg)
     return "{\"hints_seen\":" + String(hints_seen) + "}";
   }
   if (name == "touch") {  // "tap,x,y" or "hold,x,y" in screen pixels: a gesture without a finger (screenshots, tests)
+    // MD-349 taps now authorize FAT writes and storage teardown.
+    if (!strcmp(Apps_Key(), "md349")) return "{\"error\":\"local only\"}";
     int c1 = arg.indexOf(','), c2 = arg.indexOf(',', c1 + 1);
     if (c1 < 0 || c2 < 0) return "{\"error\":\"tap|hold|left|right|up|down,x,y\"}";
     String kind = arg.substring(0, c1);
