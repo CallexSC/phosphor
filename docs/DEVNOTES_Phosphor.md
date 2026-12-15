@@ -767,6 +767,7 @@ The developer explicitly elected to defer protected NVS enrollment rather than r
 4. Improve playback-mode discoverability; user found shuffle after guidance. Confirm actual labels/hit targets from final source for the manual. Test repeat-one/all, shuffle boundaries and long-running playback.
 5. Agenda QR-assisted local authorization and optional device PIN; review threat model, token expiration, screenshot privacy and recovery before implementation. PIN must not be presented as storage encryption.
 6. Complete outstanding physical test plan, including runtime resource measurements, card/flash fault paths, provisioning, RTC/DST and battery endurance. Charging indicator already observed; no need to add a duplicate feature. Keep future SD extension architecture in section 25 as deferred design.
+7. **MD-349 library initialization after cold boot.** Following a complete power-off/power-on cycle, opening the library initially appeared to show an empty index. Tapping Library a second time restored the expected contents without rescanning or rebuilding. Library persistence therefore appears intact. Investigate asynchronous index loading, initial view synchronization and UI refresh timing. The root cause remains unverified. Ensure the library displays a loading state rather than appearing empty while initialization is pending. Reproduce across repeated cold boots and different library sizes. Non-blocking for Christmas delivery. Current workaround: reopen the library view.
 
 ### 33.6 Immediate handoff — documentation and gift preparation
 
