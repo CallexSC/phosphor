@@ -768,6 +768,14 @@ The developer explicitly elected to defer protected NVS enrollment rather than r
 5. Agenda QR-assisted local authorization and optional device PIN; review threat model, token expiration, screenshot privacy and recovery before implementation. PIN must not be presented as storage encryption.
 6. Complete outstanding physical test plan, including runtime resource measurements, card/flash fault paths, provisioning, RTC/DST and battery endurance. Charging indicator already observed; no need to add a duplicate feature. Keep future SD extension architecture in section 25 as deferred design.
 7. **MD-349 library initialization after cold boot.** Following a complete power-off/power-on cycle, opening the library initially appeared to show an empty index. Tapping Library a second time restored the expected contents without rescanning or rebuilding. Library persistence therefore appears intact. Investigate asynchronous index loading, initial view synchronization and UI refresh timing. The root cause remains unverified. Ensure the library displays a loading state rather than appearing empty while initialization is pending. Reproduce across repeated cold boots and different library sizes. Non-blocking for Christmas delivery. Current workaround: reopen the library view.
+8. **Unexpected audio and battery-only startup behavior.**
+   Wavy01 emitted an unexplained beep both with the display
+   active and after apparent shutdown, while disconnected
+   from USB power. A subsequent battery-only startup failed
+   until USB power was connected. Investigate shutdown
+   semantics, RTC alarms, inherited chimes, power-management
+   behavior and battery contacts. Root cause unverified.
+   Reproduce on the spare unit before modifying firmware.
 
 ### 33.6 Immediate handoff — documentation and gift preparation
 
