@@ -70,10 +70,22 @@ int nvs_get_stats(const char *p, nvs_stats_t *s) {
   return mounted ? 0 : ESP_ERR_NVS_NOT_INITIALIZED;
 }
 int nvs_get_stats(std::nullptr_t, nvs_stats_t *) { return 0; }
-int nvs_flash_secure_init_partition(const char *, nvs_sec_cfg_t *) { return initFail ? -1 : 0; }
-int nvs_open_from_partition(const char *p, const char *ns, int, int *out) {
+int failMode=-1, deinitializations;
+bool failDeinit;
+int nvs_flash_secure_init_partition(const char *, nvs_sec_cfg_t *) {
+  if(initFail)return -1;
+  mounted=true;return 0;
+}
+int nvs_flash_deinit_partition(const char *p) {
+  CHECK(mounted && !strcmp(p,"secure_nvs"));
+  ++deinitializations;
+  if(failDeinit)return -1;
+  mounted=false;return 0;
+}
+int nvs_open_from_partition(const char *p, const char *ns, int mode, int *out) {
   CHECK(!strcmp(p, "secure_nvs") && !strcmp(ns, "phos-net"));
   *out = 2;
+  if(mode==failMode)return -1;
   return 0;
 }
 int nvs_commit(int) { return 0; }
@@ -206,11 +218,26 @@ int main() {
   CHECK(!protectedStore::open(secure));
   db["check"][0] ^= 1;
   db["schema"] = {2};
-  CHECK(!protectedStore::open(secure));
+  CHECK(!protectedStore::open(secure) && !mounted && !secure && deinitializations==1);
   db["schema"] = {1};
+  for(int mode:{NVS_READONLY,NVS_READWRITE}){
+    failMode=mode;
+    CHECK(!protectedStore::open(secure) && !mounted && !secure);
+  }
+  CHECK(deinitializations==3);
+  failMode=-1;
   CHECK(protectedStore::open(secure) && secure == 2);
+  mounted=false; // fresh boot
   bool devEnabled;
 #ifdef PHOSPHOR_REQUIRE_PROTECTED_NVS
+  db.erase("schema");
+  auto untouched=db;
+  failDeinit=true;
+  CHECK(!Station_Begin("") && mounted && !Net_Status().enabled && !profiles::opened());
+  CHECK(!Station_Reset() && db==untouched && deinitializations==4);
+  CHECK(!protectedStore::open(secure) && deinitializations==4);
+  mounted=failDeinit=false; // simulate reboot
+  db["schema"]={1};
   db.erase("check");
   CHECK(!profiles::begin(devEnabled));
   db["check"].assign(32, 'k');

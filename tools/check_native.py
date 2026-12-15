@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as work:
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
     crc = test[test.index("uint32_t esp_crc32_le"):test.index("#define strncasecmp")]
-    media = crc + "\n".join(body(gadget / n) for n in
+    media = crc + body(root / "libraries/ESP32-audioI2S/src/LocalDecode.h") + "\n".join(body(gadget / n) for n in
         ("MusicIndex.h", "MediaCard.h", "MediaCard.cpp", "LocalPlayer.h", "LocalPlayer.cpp"))
     fixture = (root / "tools/media_contracts.cpp").read_text(encoding="utf-8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", media), encoding="utf-8")

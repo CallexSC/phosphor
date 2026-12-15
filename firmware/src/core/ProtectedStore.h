@@ -51,10 +51,20 @@ inline bool open(nvs_handle_t &result)
       !memcmp(m.config.eky, m.config.tky, 32) ||
       nvs_flash_secure_init_partition(label, &m.config) != ESP_OK) return false;
 
-  if (nvs_open_from_partition(label, "phos-net", NVS_READONLY, &h) != ESP_OK) return false;
-  uint8_t schema{};
-  ok = nvs_get_u8(h, "schema", &schema) == ESP_OK && schema == 1;
-  nvs_close(h);
-  return ok && nvs_open_from_partition(label, "phos-net", NVS_READWRITE, &result) == ESP_OK;
+  // This worker owns the newly initialized partition exclusively. Publish
+  // a handle only after both validation and writable open succeed.
+  if (nvs_open_from_partition(label, "phos-net", NVS_READONLY, &h) == ESP_OK) {
+    uint8_t schema{};
+    ok = nvs_get_u8(h, "schema", &schema) == ESP_OK && schema == 1;
+    nvs_close(h);
+    if (ok && nvs_open_from_partition(label, "phos-net", NVS_READWRITE, &h) == ESP_OK) {
+      result = h;
+      return true;
+    }
+  }
+  // Best effort only. Station stays offline until reboot even if deinit
+  // fails. Never erase, retry initialization or open a fallback namespace.
+  (void)nvs_flash_deinit_partition(label);
+  return false;
 }
 }

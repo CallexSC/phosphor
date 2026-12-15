@@ -138,6 +138,13 @@ constexpr Key library{350,0,105,30};
 Key option(int i) { return {10+156*(i%4), 65+52*(i/4), 150, 46}; }
 constexpr Action choices[] = {Action::Up, Action::Back, Action::Forward, Action::Root,
                               Action::Library, Action::Update, Action::Rebuild, Action::None};
+bool enabledOption(int i, const media::Details &d)
+{
+  constexpr media::Nav nav[] = {media::Nav::Up, media::Nav::Back, media::Nav::Forward,
+    media::Nav::Root, media::Nav::Library, media::Nav::Update, media::Nav::Rebuild};
+  return i == 7 || media::available(nav[i],d);
+}
+
 void catalog(const player::View &v, Ink ink)
 {
   const auto &d = v.details;
@@ -150,7 +157,8 @@ void catalog(const player::View &v, Ink ink)
   text(line,12,35,2,label);
   const char *names[] = {"UP","PAGE -","PAGE +","ROOT","LIBRARY","UPDATE",
                          d.tracks ? "REBUILD" : "CREATE","CLOSE"};
-  for (int i=0; i<8; ++i) option(i).draw(names[i],ink,i==4);
+  for (int i=0; i<8; ++i)
+    if (enabledOption(i,d)) option(i).draw(names[i],ink,i==4);
 }
 
 void draw(const DateTime &)
@@ -208,6 +216,7 @@ bool gesture(Gesture g, int x, int y)
   auto v = player::snapshot();
   if (libraryPage) {
     for (int i=0; i<8; ++i) if (option(i).hit(x,y)) {
+      if (!enabledOption(i,v.details)) return true;
       libraryPage = false;
       if (i<7) player::request(choices[i]);
       break;

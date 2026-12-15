@@ -75,7 +75,8 @@ inline bool valid(const Record &r)
 inline int compare(const Record &a, const Record &b)
 {
   if (!a.format != !b.format) return a.format ? 1 : -1;
-  const char *x = strrchr(a.path,'/')+1, *y = strrchr(b.path,'/')+1;
+  const char *left = strrchr(a.path,'/')+1, *right = strrchr(b.path,'/')+1;
+  const char *x = left, *y = right;
   size_t i = strspn(x,"0123456789"), j = strspn(y,"0123456789");
   if (i && j) {
     while (i && *x == '0') { ++x; --i; }
@@ -84,7 +85,9 @@ inline int compare(const Record &a, const Record &b)
     int result = memcmp(x,y,i);
     if (result) return result;
   }
-  int result = strcasecmp(a.path,b.path);
+  // Use the leaf for both numeric and lexical comparisons. Mixing leaf
+  // numbers with full-path lexical ordering can create a cycle.
+  int result = strcasecmp(left,right);
   return result ? result : strcmp(a.path,b.path);
 }
 }

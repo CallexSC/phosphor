@@ -131,11 +131,12 @@ void command(Audio &audio, Action action)
   if ((action >= Action::Up && (state == media::State::Ready || state == media::State::Empty ||
        (state == media::State::Checking && action == Action::Root))) ||
       (state == media::State::Ready && action == Action::Toggle && media::directory(current.index))) {
-    halt(audio);
     Nav nav = action == Action::Up ? Nav::Up : action == Action::Back ? Nav::Back :
               action == Action::Forward ? Nav::Forward : action == Action::Root ? Nav::Root :
               action == Action::Library ? Nav::Library : action == Action::Update ? Nav::Update :
               action == Action::Rebuild ? Nav::Rebuild : Nav::Enter;
+    if (!media::canNavigate(nav,current.index)) return;
+    halt(audio);
     media::navigate(nav,current.index);
     current.index = 0;
     return publish();
@@ -254,12 +255,12 @@ bool pump(Audio &audio)
   Action action = pending;
   pending = Action::None;
   portEXIT_CRITICAL(&lock);
-  if (action != Action::None) advancePending = selecting = false;
+  if (action != Action::None && action < Action::Up) advancePending = selecting = false;
   if (action == Action::Close) yieldToRadio(audio);
   else if (action != Action::None) command(audio, action);
   if (!entered) return false;
   if (media::state() == media::State::Checking) {
-    media::browseStep();
+    media::browseStep(current.index);
     publish();
   }
   if ((media::state() == media::State::Ready || media::state() == media::State::Empty) &&

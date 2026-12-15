@@ -9,9 +9,22 @@ enum class Nav : uint8_t { Enter, Up, Back, Forward, Root, Library, Update, Rebu
 struct Details {
   int page, folders, skipped, tracks;
   uint32_t capacity, available;
-  bool indexed, problem, more;
+  bool indexed, problem, more, nested, back;
 };
+inline bool available(Nav nav, const Details &d)
+{
+  switch (nav) {
+    case Nav::Back: return d.back;
+    case Nav::Forward: return d.more;
+    case Nav::Up: return d.indexed || d.nested;
+    case Nav::Root: return d.indexed || d.nested || d.page > 0 || d.problem;
+    case Nav::Library: return !d.indexed || d.page > 0;
+    case Nav::Update: case Nav::Rebuild: return true;
+    default: return false;
+  }
+}
 Details details();
+bool canNavigate(Nav nav, int index);
 void navigate(Nav nav, int index);
 bool directory(int index);
 bool fresh(int index);
@@ -21,7 +34,7 @@ void open(bool remount);
 void eject();
 void remount();
 uint32_t generation();
-void browseStep();
+void browseStep(int &index);
 bool healthy(bool force = false);
 void fail();
 void release();

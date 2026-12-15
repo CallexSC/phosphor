@@ -62,7 +62,11 @@ int esp_vfs_fat_sdmmc_mount(const char*,sdmmc_host_t*,sdmmc_slot_config_t*,esp_v
 }
 int sdmmc_get_status(sdmmc_card_t*){return missing?1:0;}
 int esp_vfs_fat_sdcard_unmount(const char*,sdmmc_card_t*){CHECK(!descriptors && !playing);return badUnmount;}
-int esp_vfs_fat_info(const char*,uint64_t *a,uint64_t *b){*a=1ull<<35; *b=full?0:*a;return 0;}
+int spaceCalls;
+uint64_t freeBytes=1ull<<35;
+int esp_vfs_fat_info(const char*,uint64_t *a,uint64_t *b){
+  ++spaceCalls; *a=1ull<<35; *b=full?0:freeBytes;return 0;
+}
 int ff_diskio_get_pdrv_card(sdmmc_card_t*){return 0;}
 struct FILINFO { char fname[256]; int fattrib; uint32_t fsize,fdate,ftime; };
 struct FF_DIR { const char *path; size_t pos; };
@@ -95,6 +99,7 @@ int f_sync(FIL*){return full;}
 int f_lseek(FIL*f,size_t pos){f->pos=pos;return pos>f_size(f);}
 int f_write(FIL*f,const void*p,UINT n,UINT *done){
   if(full)return 1;
+  freeBytes-=n;
   f->bytes->resize(std::max(f_size(f),f->pos+n)); memcpy(f->bytes->data()+f->pos,p,n);
   f->pos+=n; *done=n;return 0;
 }
@@ -103,7 +108,8 @@ int f_read(FIL*f,void*p,UINT n,UINT*done){
   memcpy(p,f->bytes->data()+f->pos,n);f->pos+=n;*done=n;return 0;
 }
 bool Radio_Ready(){return true;}
-bool Radio_On(){return false;}
+bool radioOwns;
+bool Radio_On(){return radioOwns;}
 void strlcpy(char *dst,const char*src,size_t n){snprintf(dst,n,"%s",src);}
 struct Audio {
   void stopSong(){playing=false;++stops;}
@@ -131,7 +137,73 @@ void card(Storage s){storage(s,snapshot().generation);settle();}
 void add(string p,string name,int attr=0){
   FILINFO i{}; strcpy(i.fname,name.c_str());i.fattrib=attr;i.fsize=123;tree[p].push_back(i);
 }
+void pagination(){
+  for(int n=150;n>=0;--n)add("0:/",std::to_string(n)+".mp3");
+  add("0:/","002.mp3");add("0:/","!Intro.mp3");add("0:/","Été.mp3");
+  add("0:/","東京.mp3");add("0:/","Folder",AM_DIR);
+  act(Action::Open);
+  std::vector<string> forward,reverse;
+  for(int page=0;page<3;++page){
+    CHECK(snapshot().details.page==page);
+    for(int i=0;i<media::count();++i)forward.push_back(media::path(i));
+    if(page<2)act(Action::Forward);
+  }
+  CHECK(forward.size()==tree["0:/"].size() && !snapshot().details.more);
+  for(auto &row:tree["0:/"])CHECK(std::count(forward.begin(),forward.end(),string("/")+row.fname)==1);
+  act(Action::Next);act(Action::Toggle);
+  int before=stops; act(Action::Forward);
+  CHECK(playing && stops==before && snapshot().index==1);
+  act(Action::Stop);
+  for(int page=2;page>=0;--page){
+    for(int i=media::count()-1;i>=0;--i)reverse.push_back(media::path(i));
+    if(page)act(Action::Back);
+  }
+  CHECK(std::equal(forward.begin(),forward.end(),reverse.rbegin(),reverse.rend()));
+  act(Action::Close);tree.clear();
+}
+
+void ordering(){
+  std::vector<music::Record> rows;
+  for(auto p:{"/2.mp3","/10.mp3","/0002.mp3","/000.mp3","/0.mp3","/2a.MP3",
+              "/A.mp3","/a.mp3","/!x.mp3","/_x.mp3","/é.mp3","/東京.mp3",
+              "/9999999999999999999999999.mp3","/z/2.mp3","/a/10.mp3","/m/x.mp3"}){
+    for(unsigned type:{0u,1u}){
+      music::Record r{};strcpy(r.path,p);r.format=type;rows.push_back(r);
+    }
+  }
+  for(auto &a:rows)for(auto &b:rows){
+    int ab=music::compare(a,b),ba=music::compare(b,a);
+    CHECK((ab<0)==(ba>0));
+    CHECK((ab==0)==(a.format==b.format && !strcmp(a.path,b.path)));
+    if(ab<0)for(auto &c:rows)if(music::compare(b,c)<0)CHECK(music::compare(a,c)<0);
+  }
+}
+
+void decoder(){
+  LocalDecode d;
+  for(int result:{-1,-21}){
+    d.reset();
+    CHECK(!d.complete(true,true,false,0,false));
+    d.output(0,128,64);
+    d.error(result);
+    d.output(0,0,64); d.output(0,128,0);d.output(100,128,64);
+    CHECK(!d.complete(true,true,false,0,false));
+    d.output(0,128,64);
+    CHECK(d.complete(true,true,false,0,false));
+    CHECK(d.complete(true,true,false,128,true));
+    CHECK(!d.complete(true,true,false,128,false));
+    CHECK(!d.complete(true,true,false,7,false));
+    CHECK(!d.complete(true,true,true,0,false));
+    CHECK(!d.complete(true,false,false,0,false));
+    CHECK(!d.complete(false,true,false,0,false));
+    d.error(-100); d.error(-1); d.output(0,128,64);
+    CHECK(!d.complete(true,true,false,0,false));
+  }
+}
+
 int main(){
+  decoder();
+  ordering();
   music::Record bad{};
   bad.format=1;
   for(auto p:{"/../bad.mp3","/x//bad.mp3","/Phosphor/file.mp3","/x/.. /file.mp3",
@@ -144,6 +216,8 @@ int main(){
   bad.crc=music::hash(&bad,sizeof(bad)-4);CHECK(!music::valid(bad));
   music::Header oversized{0x31444850,1,256,1,10001,0,0,0};
   oversized.crc=music::hash(&oversized,28);CHECK(!music::valid(oversized,32+10001*256));
+  media::boot(true);booted();
+  pagination();
   add("0:/","Music",AM_DIR);
   add("0:/","Phosphor",AM_DIR);
   add("0:/","hidden.mp3",AM_HID);
@@ -151,12 +225,21 @@ int main(){
   add("0:/","../x.mp3"); add("0:/",string(235,'a')+".mp3");
   add("0:/Music","Album",AM_DIR);
   for(int i=9999;i>=0;--i)add("0:/Music/Album",std::to_string(i)+".mp3");
-  media::boot(true);booted();
   act(Action::Open);
   CHECK(snapshot().count==3 && media::directory(0) && !strcmp(media::path(1),"/2.mp3"));
   act(Action::Next);act(Action::Toggle);
   CHECK(playing);
-  playing=false; eof(); tick();tick();tick();
+  int before=stops;
+  for(auto a:{Action::Up,Action::Back,Action::Root,Action::Forward}){
+    act(a);CHECK(playing && snapshot().index==1 && stops==before);
+  }
+  act(Action::Toggle);act(Action::Back);
+  CHECK(snapshot().mode==Mode::Paused && snapshot().index==1 && stops==before);
+  act(Action::Toggle);
+  playing=false;eof();tick();radioOwns=true;yieldToRadio(audio);tick();
+  CHECK(!playing && snapshot().mode==Mode::Unavailable);
+  radioOwns=false;act(Action::Open);act(Action::Next);act(Action::Toggle);
+  playing=false; eof(); tick();request(Action::Back);tick();tick();
   CHECK(playing && snapshot().index==2);
   playing=false; eof(); tick();act(Action::Stop);tick();CHECK(!playing);
   act(Action::Toggle);playing=false;tick();tick();CHECK(snapshot().mode==Mode::Invalid && !playing);
@@ -165,6 +248,7 @@ int main(){
   act(Action::Cycle);playing=false;eof();tick();tick();settle();tick();CHECK(playing && snapshot().index==1);
   act(Action::Cycle);playing=false;eof();tick();tick();settle();tick();CHECK(playing);
   auto old=snapshot().generation;
+  playing=false;eof();tick();
   storage(Storage::Eject,old);storage(Storage::Mount,old);request(Action::Next);
   now+=10001;CHECK(snapshot().card==State::Delayed);
   tick();CHECK(snapshot().card==State::Safe && !playing && !descriptors);
@@ -177,6 +261,15 @@ int main(){
   missing=false;card(Storage::Mount);
   act(Action::Toggle);act(Action::Toggle);
   CHECK(snapshot().count==64);
+  act(Action::Toggle);for(int i=0;i<3;++i)act(Action::Cycle);
+  playing=false;eof();tick();tick();settle();tick();
+  CHECK(playing && snapshot().count==64 && snapshot().details.page==155 && snapshot().index==57);
+  CHECK(!strcmp(media::path(57),"/Music/Album/9977.mp3"));
+  act(Action::Previous);CHECK(snapshot().index==56);
+  act(Action::Next);CHECK(snapshot().index==57);
+  act(Action::Cycle);CHECK(snapshot().order==Order::Linear);
+  playing=false;eof();tick();tick();tick();CHECK(playing && snapshot().index==58);
+  act(Action::Stop);act(Action::Up);act(Action::Toggle);
   for(int n=0;n<63;++n)act(Action::Next);
   act(Action::Toggle);playing=false;eof();tick();tick();settle();tick();
   CHECK(playing && !strcmp(media::path(snapshot().index),"/Music/Album/64.mp3"));
@@ -189,6 +282,14 @@ int main(){
   CHECK(descriptors);card(Storage::Eject);CHECK(!descriptors);
   card(Storage::Mount);act(Action::Rebuild);
   CHECK(media::details().tracks==10000 && media::details().indexed);
+  CHECK(snapshot().details.available==freeBytes>>20);
+  int queries=spaceCalls;
+  for(int i=0;i<10;++i){snapshot();media::details();}
+  CHECK(spaceCalls==queries);
+  act(Action::Next);act(Action::Toggle);before=stops;
+  act(Action::Back);act(Action::Library);
+  CHECK(playing && snapshot().index==1 && before==stops);
+  act(Action::Stop);act(Action::Previous);
   act(Action::Toggle);act(Action::Cycle);act(Action::Cycle);act(Action::Cycle);
   playing=false;eof();tick();tick();settle();tick();
   CHECK(playing && snapshot().index==23);
@@ -198,9 +299,11 @@ int main(){
   readonly=true;act(Action::Rebuild);CHECK(prior==files && snapshot().count==3);readonly=false;
   request(Action::Rebuild);for(int i=0;i<700;++i)tick();
   act(Action::Root);CHECK(!descriptors && snapshot().count==3);
+  CHECK(snapshot().details.available==freeBytes>>20);
   request(Action::Rebuild);for(int i=0;i<700;++i)tick();
   full=true;settle();full=false;
   CHECK(!descriptors && media::details().problem);
+  CHECK(!snapshot().details.available);
   CHECK(files.at("0:/Phosphor/Library/music.idx")==prior.begin()->second);
   request(Action::Update);
   for(int i=0;i<700;++i)tick();

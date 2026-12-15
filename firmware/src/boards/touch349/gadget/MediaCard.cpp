@@ -17,17 +17,18 @@ namespace {
 constexpr char root[] = "/music";
 using namespace music;
 struct Catalog {
-  enum Job { Idle, Folder, Verify, Walk, Check, Load, Pick } job;
+  enum Job { Idle, Folder, Verify, Walk, Check, Load, Pick, Rank, Locate } job;
   FF_DIR dirs[Depth+1];
   int openDirs, depth;
   FIL file;
   bool opened, reverse, more, bounded, updating, rebuilding, validated, indexed, problem;
   bool foreign[2];
   int active, slot, page, examined, folders, skipped, cursor, librarySize;
-  int candidates;
+  int candidates, rank;
+  bool spaceDirty;
   uint32_t epoch, rolling, serial, previousChecksum, previousSkipped;
   Header header;
-  Record entries[Page], pivot, item;
+  Record entries[Page], pivot, item, sample;
   char folder[Path], drive[Path+3];
   uint64_t capacity, available;
 };
@@ -150,11 +151,21 @@ bool enterDir()
   return true;
 }
 
+bool refreshSpace()
+{
+  auto &w = *work;
+  w.spaceDirty = false;
+  if (esp_vfs_fat_info(root,&w.capacity,&w.available) == ESP_OK) return true;
+  w.capacity = w.available = 0;
+  return false;
+}
+
 void browse(bool reverse = false, bool bounded = false)
 {
   cancel();
   if (locked) return report(State::Locked);
   auto &w = *work;
+  if (w.spaceDirty) refreshSpace();
   w.reverse = reverse;
   w.bounded = bounded;
   w.indexed = w.more = false;
@@ -170,6 +181,7 @@ void insert()
 {
   auto &w = *work;
   if (w.bounded && (w.reverse ? compare(w.item,w.pivot) >= 0 : compare(w.item,w.pivot) <= 0)) return;
+  if (w.job == Catalog::Rank) ++w.rank;
   int pos = 0;
   while (pos < total && compare(w.entries[pos],w.item) < 0) ++pos;
   if (total == Page) {
@@ -243,8 +255,9 @@ void mutate()
 {
   auto &w = *work;
   if (!healthy(true)) return fail();
-  if (esp_vfs_fat_info(root,&w.capacity,&w.available) != ESP_OK ||
+  if (!refreshSpace() ||
       w.available < Limit*sizeof(Record)+131072 || w.serial == UINT32_MAX) return fallback();
+  w.spaceDirty = true;
   for (const char *dir : {"/Phosphor","/Phosphor/Library"}) {
     FRESULT r = f_mkdir(drive(dir));
     if (r != FR_OK && r != FR_EXIST) return fallback();
@@ -268,6 +281,7 @@ void mutate()
 void verified()
 {
   auto &w = *work;
+  if (w.spaceDirty) refreshSpace();
   w.validated = true;
   if (w.rebuilding || w.updating) return mutate();
   if (!w.librarySize) return fallback(w.active < 0);
@@ -376,7 +390,42 @@ void finishWalk()
   w.job = Catalog::Check;
 }
 
-void step()
+void finishFolder(int &index)
+{
+  auto &w = *work;
+  if (!closeDir()) return report(State::Locked);
+  // Keep the normal page boundaries after a shuffle. First count the
+  // sample's predecessors, retaining just the nearest page of them.
+  if (w.job == Catalog::Pick) {
+    if (!w.candidates) return fail();
+    w.pivot = w.sample;
+    w.rank = 0;
+    browse(true,true);
+    if (current == State::Checking) work->job = Catalog::Rank;
+    return;
+  }
+  if (w.job == Catalog::Rank) {
+    w.page = w.rank / Page;
+    index = w.rank % Page;
+    // The last record before the desired page is the forward cursor.
+    if (w.page) {
+      if (total <= index) return fail();
+      w.pivot = w.entries[total-index-1];
+    }
+    browse(false,w.page != 0);
+    if (current == State::Checking) work->job = Catalog::Locate;
+    return;
+  }
+  if (w.job == Catalog::Locate && (index >= total ||
+      strcmp(w.entries[index].path,w.sample.path) ||
+      w.entries[index].size != w.sample.size || w.entries[index].modified != w.sample.modified))
+    return fail();
+  w.job = Catalog::Idle;
+  limited = w.skipped != 0;
+  report(total ? State::Ready : State::Empty);
+}
+
+void step(int &index)
 {
   auto &w = *work;
   if (w.job == Catalog::Check || w.job == Catalog::Verify) return checkedRecord();
@@ -395,20 +444,12 @@ void step()
   if (f_readdir(&w.dirs[w.openDirs-1],&info) != FR_OK) return fail();
   if (!info.fname[0]) {
     if (walk) return finishWalk();
-    if (!closeDir()) return report(State::Locked);
-    w.job = Catalog::Idle;
-    limited = w.skipped != 0;
-    report(total ? State::Ready : State::Empty);
-    return;
+    return finishFolder(index);
   }
   if (++w.examined > 50000) {
     if (walk) return fallback();
     ++w.skipped;
-    limited = true;
-    if (!closeDir()) return report(State::Locked);
-    w.job = Catalog::Idle;
-    report(total ? State::Ready : State::Empty);
-    return;
+    return finishFolder(index);
   }
   bool dir = info.fattrib & AM_DIR;
   const char *name = info.fname;
@@ -429,10 +470,7 @@ void step()
   r.modified = uint32_t(info.fdate)<<16 | info.ftime;
   if (w.job == Catalog::Pick) {
     // Reservoir sample across this folder, independent of page size.
-    if (!dir && esp_random() % ++w.candidates == 0) {
-      w.entries[0] = r;
-      total = 1;
-    }
+    if (!dir && esp_random() % ++w.candidates == 0) w.sample = r;
     return;
   }
   if (!walk) return insert();
@@ -513,16 +551,16 @@ void open(bool remount)
   if (!work) return fail();
   work->epoch = epoch;
   work->active = -1;
-  esp_vfs_fat_info(root,&work->capacity,&work->available);
+  refreshSpace();
   browse();
 }
 
-void browseStep()
+void browseStep(int &index)
 {
   if (!work || work->epoch != epoch || !healthy(true)) return fail();
   uint32_t start = millis();
   for (int i=0; i<16 && current == State::Checking; ++i) {
-    step();
+    step(index);
     if (millis()-start >= 6) break;
   }
 }
@@ -541,9 +579,18 @@ bool fresh(int index)
          r.size == f.fsize && r.modified == (uint32_t(f.fdate)<<16 | f.ftime);
 }
 
+bool canNavigate(Nav nav, int index)
+{
+  if (!work || work->epoch != epoch || locked) return false;
+  if (current == State::Checking) return nav == Nav::Root;
+  if (current != State::Ready && current != State::Empty) return false;
+  if (nav == Nav::Enter) return directory(index);
+  return available(nav,details());
+}
+
 void navigate(Nav nav, int index)
 {
-  if (!work || work->epoch != epoch || locked) return;
+  if (!canNavigate(nav,index)) return;
   auto &w = *work;
   if (nav == Nav::Root) { fallback(false); return; }
   if (current == State::Checking) return;
@@ -612,8 +659,10 @@ Details details()
   if (work) {
     auto &w = *work;
     d.page = w.page;
+    d.back = total && w.page > 0;
     d.indexed = w.indexed;
-    d.more = w.indexed ? (w.page+1)*Page < w.librarySize : (w.reverse || w.more);
+    d.nested = w.depth > 0;
+    d.more = total && (w.indexed ? (w.page+1)*Page < w.librarySize : (w.reverse || w.more));
     d.folders = w.folders;
     d.skipped = w.skipped;
     d.problem = w.problem;

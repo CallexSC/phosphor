@@ -8,6 +8,7 @@
 #pragma once
 #pragma GCC optimize("Ofast")
 #include "audiolib_structs.hpp"
+#include "LocalDecode.h"
 #include "esp_arduino_version.h"
 #include "psram_unique_ptr.hpp"
 #include <Arduino.h>
@@ -340,7 +341,7 @@ class Audio {
 
     File                m_audiofile;
     bool                m_localReadError = false;
-    bool                m_localDecoded = false, m_localDecodeError = false;
+    LocalDecode         m_localDecode;
     NetworkClient       client;
     NetworkClientSecure clientsecure;
     NetworkClient*      m_client = nullptr;
