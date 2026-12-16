@@ -776,6 +776,13 @@ The developer explicitly elected to defer protected NVS enrollment rather than r
    semantics, RTC alarms, inherited chimes, power-management
    behavior and battery contacts. Root cause unverified.
    Reproduce on the spare unit before modifying firmware.
+9. Turn the mp3 player and agenda into a top level screen; agenda needs some 1980's style rework for that. 1980s electronic personal organizer aesthetic:
+- Monochrome phosphor typography.
+- Prominent date and weekday header.
+- Inverted rectangular selection highlights.
+- Chronological appointments with aligned time columns.
+- Compact month overview with marked appointment dates.
+- Period-appropriate abbreviations and minimal iconography.
 
 ### 33.6 Immediate handoff — documentation and gift preparation
 
