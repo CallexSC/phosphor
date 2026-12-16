@@ -1,6 +1,6 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-15
+**Last updated:** 2026-12-16
 **Status:** Corrected Day 3 development firmware `4d42d7e` physically running on Wavy01; basic functional acceptance and logical test-data cleanup passed on December 15. E1/E2 protected build compiled but not enrolled; S1–S3 implemented and partially hardware-validated. Developer explicitly deferred irreversible enrollment for the Christmas gift; development storage limitations must be disclosed. No general production/security release approval. See sections 26–33, especially section 33 for current evidence, outstanding sanitization and packaging gates, and next-session handoff. Earlier schedules, checklists and pending-test statements are historical unless reaffirmed there.
 
 ## 1. Scope and upstream baseline
@@ -794,3 +794,85 @@ Freeze firmware source at `4d42d7e`; do not recompile or integrate optional feat
 - Power down, wrap the device and accompanying gifts, finish the card and package securely. Confirm current carrier rules for the installed lithium-ion cell before purchasing/printing the label; shipment is planned for December 16, delivery target Christmas Eve. No carrier eligibility or delivery guarantee established in this session.
 
 End of December 15 session: first hardware unit functional, logical cleanup confirmed, development build frozen by decision, enrollment deferred, sanitization/readback and documentation/packaging still open.
+
+
+
+## 34. Post-dispatch backlog update — 16 December 2026
+
+Developer reports Wavy01 was packaged with the printed manual and gifts at approximately 02:00 and shipped. The Christmas development candidate remains the frozen shipped baseline; no new firmware has been built or deployed in this session. Completion of final readback, physical sanitization and CD preparation is not independently established. The spare unit is the development and validation target. Section 33 remains the historical acceptance record; this section supersedes its scheduling and gift-preparation priorities, not its security limitations.
+
+### 34.1 Upstream review
+
+The developer identified five new upstream commits and supplied a comparison diff. The conversational review identified the following candidate changes. Recheck exact commit IDs, patch contents and dependencies against the fetched upstream checkout before implementation; this is a planning record, not a verified integration result.
+
+| Upstream commit (reported short ID) | Scope | Disposition |
+|---|---|---|
+| `e6e1ffe` | Backlight PWM curve / low brightness cutoff | Adopt after source reconciliation and physical brightness sweep. |
+| `436cf95` | Movement reminder, battery saver, one-time alarm, shutdown touch protection | Split into independent changes; adapt to fork architecture. |
+| `8cfa2d64` | Snooze, weekday/custom repeat and alarm volume persistence | Adopt with audio ownership and migration checks. |
+| `3a136bf` | Alarm settings keyboard focus | Adopt alongside alarm changes. |
+| `fe58310` | Shutdown latch protection after button release | Adopt together with preceding shutdown fix. |
+
+Do not merge upstream wholesale. Preserve fork-specific network ownership, provisioning, protected-storage gates, crash privacy, Agenda privacy, SD lifecycle, build tooling and partition layout. Retrieve actual binary artwork from upstream if Move is adopted; a textual diff is not sufficient. Reconcile mode IDs, navigation, API mode mappings, settings and preference migrations explicitly. Retain attribution.
+
+### 34.2 Consolidated active backlog
+
+Priorities below are provisional planning categories, not an approved Codex execution sequence. All entries remain open unless evidence in earlier sections establishes a narrower completed portion.
+
+| ID | Priority | Work item |
+|---|---|---|
+| H1 | P0 | Reproduce and diagnose battery-only startup failure and apparent shutdown behavior on the spare unit. |
+| H2 | P0 | Reproduce unexplained double beep and investigate audio regression; add bounded source-tagged beep diagnostics. |
+| H3 | P1 | Investigate inaccurate battery state-of-charge telemetry and rapid percentage fluctuations during charging and discharging; verify ADC calibration, voltage conversion, load-dependent voltage sag, charging compensation and percentage smoothing. Establish reliable battery telemetry before implementing automatic battery saver (U5). |
+| U1 | P0 | Integrate upstream backlight PWM correction; validate off, low brightness, full brightness, fades and wake. |
+| U2 | P0 | Integrate both upstream shutdown latch protections; test touch during and after shutdown, intentional wake, USB and battery transitions. |
+| S4 | P1 | Complete protected NVS enrollment/recovery validation on the spare unit, subject to separate explicit approval for irreversible actions. |
+| S5 | P1 | Complete Wi-Fi provisioning/rollback validation, USB Improv fallback, credential/dump exclusion, trusted-LAN administration and OTA authentication review. |
+| M1 | P1 | Fix MD-349 cold-boot library view synchronization; expose a loading state instead of a misleading empty index. |
+| M2 | P1 | Reproduce Apple M4A rejection; investigate bounded extended-size atom handling and decoder compatibility. |
+| A1-next | P1 | Coordinate shared audio ownership, notification priorities, background playback and safe handover/eject. This identifier is distinct from historical networking milestone A1. |
+| N1 | P1 | Promote MD-349 and Agenda to top-level screens; restyle Agenda as a 1980s electronic organizer. |
+| U3 | P1 | Integrate alarm recurrence, one-time alarms, snooze, volume persistence and keyboard focus fixes. |
+| U4 | P1 | Establish centralized performance policy before adapting upstream battery saver. |
+| U5 | P2 | Integrate battery saver with audio, indexing, alarms, network and UI performance safeguards. |
+| M3 | P2 | Improve playback-mode discoverability; validate repeat, shuffle, long playback and supported MP3/AAC/M4A/WAV formats. |
+| L1 | P2 | Investigate deliberate button-activated screen lock, swipe-to-unlock, optional six-digit PIN and background MD-349 playback. |
+| C3 | P2 | Agenda QR-assisted local authorization and optional PIN; review privacy, expiration, recovery and access control. |
+| U6 | P2 | Adapt Move reminder, artwork, background timing and navigation restoration without interrupting playback or bypassing lock. |
+| V1 | Release gate | Complete outstanding physical test plan, resource measurements, security checks, artifact validation, upgrade and rollback testing. |
+
+E3 encrypted Agenda, secure boot, full flash encryption and future SD extension architecture remain conditional or deferred as previously documented. No irreversible provisioning, automatic updates, or recipient-device deployment is authorized by this backlog.
+
+### Battery telemetry observations — 2026-12-16
+
+- Device: Wavy02 (laboratory unit).
+- Firmware: Archived Christmas release candidate `4d42d7e`.
+- Battery: Samsung INR18650-35E, 3500 mAh.
+- Initial indicated charge after approximately 30 minutes of charging: ~56%.
+- Indicated charge after flashing and approximately five minutes of UI interaction: 32%.
+- Indicated charge after reconnecting external power for several minutes: 85%.
+- Charging indicator displayed correctly.
+- Actual battery voltage and charging current not measured.
+- Suspected voltage-based state-of-charge estimation issue; root cause unconfirmed.
+- Establish a fully charged baseline and compare factory firmware against custom firmware before modifying the estimation algorithm.
+- H3 must be addressed before enabling automatic battery saver thresholds in U5.
+
+### 34.3 Hardware and unexplained audio investigation
+
+Section 33.2 establishes that battery-only playback worked during initial acceptance; section 33.5 records a subsequent failed battery-only startup and unexplained beeping with the display active and after apparent shutdown. Distinguish display-off, logical sleep and actual latch-off. Establish a reproducible baseline before changing behavior. Inspect battery contacts, power-button/latch sequencing, charging transitions, RTC alarms, inherited chimes and all shared audio/beep callers. Upstream shutdown fixes address accidental reassertion of the latch, not necessarily failure to start on battery.
+
+The upstream Move feature reportedly uses shared Radio_Beep() calls including a two-beep notification. It was not integrated into the frozen gift firmware, so the new feature is not itself an established explanation for the observed sound. Verify call sites in the actual shipped source, identify recurring or scheduled double-beep paths, and instrument request source and monotonic time through existing numeric bounded diagnostics. Avoid private payloads, unbounded logs and audio-task blocking. Record requested versus actually emitted audio where feasible. Do not label the root cause or the beep regression fixed until reproduced and verified.
+
+### 34.4 Cross-feature requirements and feasibility gates
+
+- Background MD-349 playback: preserve a single audio engine and filesystem owner; distinguish foreground navigation from playback lifecycle; safe eject and stop from other displays; defined alarm/radio takeover and resume behavior; no autoplay after media faults.
+- Top-level navigation: retain existing gesture/theme framework; reconcile mode identifiers and API mappings. Agenda design retains monochrome phosphor typography, prominent date/weekday, inverted selections, aligned chronological time columns, compact marked month overview and period-appropriate abbreviations.
+- Screen lock: feasibility review before implementation. Define button gesture, accidental-touch prevention, swipe, optional six-digit PIN, retry limits, recovery, reboot behavior, local versus remote commands and snapshot privacy. A UI lock is not encryption or a guarantee against physical access. Keep playback and authorized alarm controls functional without unlocking private screens.
+- Alarm/Move: define notification priority and return-to-screen behavior, including active MD-349, locked/sleeping display and deliberate shutdown. Test repeat preference migration, snooze across midnight, volume restoration and offline behavior. Move must not silently bypass lock or reactivate a shut-down device.
+- Battery saver: establish an explicit performance policy; initially retain full CPU speed for active audio, indexing and other timing-sensitive work until measured safe. Review frequency-change return values and peripheral timing. Validate hysteresis, brightness cap, animation cadence, charge transitions and real battery endurance.
+- Media compatibility: use synthetic or consented fixtures, preserve bounded parsing and malformed-file recovery. Retain existing format exclusions unless separately justified by measurements.
+- Release discipline: preserve known-good build artifacts; isolate reversible commits; run existing host checks and both applicable build configurations, crash/storage ELF checks and artifact checks. Measure internal heap, DMA, PSRAM, task stacks and soak behavior. Test on spare unit first. No automatic push or flash; developer controls deployment. Do not represent development NVS as encrypted or the gift candidate as a generally approved security release.
+
+### 34.5 Next planning checkpoint
+
+Discuss and approve the Codex implementation sequence separately. Prefer reproducible hardware diagnosis and narrowly scoped upstream hardware corrections before larger behavioral changes; preserve a small hardware-fix release option independent of optional features. Actual source compatibility, binary asset retrieval, builds and physical validation remain pending. Update this document with measured evidence after each milestone.
