@@ -93,6 +93,34 @@ int main()
   using namespace rtcCalendar;
   uint8_t r[]={0,0,0,0,0x59,0x59,0x23,0x29,4,0x02,0x24};
   assert(decode(r)==1709251199);
+  uint8_t calendar[]={4,0x59,0x59,0x23,0x29,0,0x02,0x24};
+  for (int failure=0; failure<=6; ++failure) {
+    int step=0;
+    uint8_t chip[11]{};
+    auto read = [&](uint8_t *out) {
+      if (++step==failure) return false;
+      for(int i=0;i<11;i++) out[i]=chip[i];
+      return true;
+    };
+    auto write = [&](uint8_t *data,int n) {
+      if (++step==failure) return false;
+      for(int i=1;i<n;i++) chip[data[0]+i-1]=data[i];
+      return true;
+    };
+    assert(persist(1709251199,calendar,read,write)==(failure==0));
+    if(failure>0 && failure<6) assert(retained(chip)<0);
+    if(!failure) {
+      for(int i=0;i<256;i++) {
+        chip[3]=uint8_t(i);
+        assert((retained(chip)>=0)==(i==utcV2));
+      }
+      chip[3]=utcV2;
+      chip[8]=4;
+      assert(retained(chip)<0);
+      assert(persist(1709251199,calendar,read,write));
+      assert(retained(chip)==1709251199);
+    }
+  }
   r[10]=0x26;
   assert(decode(r)==-1);
   r[7]=0x28;

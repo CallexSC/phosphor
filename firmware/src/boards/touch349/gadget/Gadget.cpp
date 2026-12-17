@@ -1119,12 +1119,12 @@ void Gadget_Render(const DateTime &now)
     case Mode::Clock:
       if (!Clock_Usable()) {
         clear(BG);
-        text("TIME UNSET - SYNC NEEDED", 100, 72, 3, HOT_INK);
+        text("TIME UNSET - SETTINGS", 100, 72, 3, HOT_INK);
       } else {
         drawClock(now);
-        if (!Net_ClockSynced()) {
+        if (strcmp(Clock_Status(), "NTP")) {
           rect(8, 8, 82, 16, BG);
-          text("RTC ONLY", 10, 9, 1, HOT_INK);
+          text(Clock_Status(), 10, 9, 1, HOT_INK);
         }
       }
       break;

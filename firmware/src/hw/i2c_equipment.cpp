@@ -3,7 +3,7 @@
 #include <freertos/FreeRTOS.h>
 #include "i2c_equipment.h"
 #include "i2c_bsp.h"
-#include "SensorPCF85063.hpp"
+#include <time.h>
 #include "RtcCalendar.h"
 
 Shtc3Port::Shtc3Port(I2cMasterBus &i2cbus)
@@ -170,29 +170,7 @@ uint8_t Shtc3Port::Shtc3_ReadTempHumi(float *t, float *h) {
 }
 
 static i2c_master_dev_handle_t I2cRTCdev = NULL;
-static uint8_t I2cRTCAddress;
 static I2cMasterBus *I2cbus_ = NULL;
-SensorPCF85063 rtc;
-
-static bool I2cDevCallback(uint8_t address, uint8_t reg, uint8_t *buf, size_t len, bool writeReg, bool isWrite) {
-  int ret;
-  i2c_master_dev_handle_t dev_handle = NULL;
-  dev_handle = I2cRTCdev;
-  if (isWrite) {
-    if (writeReg) {
-      ret = I2cbus_->i2c_write_buff(dev_handle, reg, buf, len);
-    } else {
-      ret = I2cbus_->i2c_write_buff(dev_handle, -1, buf, len);
-    }
-  } else {
-    if (writeReg) {
-      ret = I2cbus_->i2c_read_buff(dev_handle, reg, buf, len);
-    } else {
-      ret = I2cbus_->i2c_read_buff(dev_handle, -1, buf, len);
-    }
-  }
-  return (ret == ESP_OK) ? true : false;
-}
 
 void Rtc_Setup(I2cMasterBus *i2cbus, uint8_t dev_addr) {
   if (I2cbus_ == NULL) {
@@ -204,34 +182,29 @@ void Rtc_Setup(I2cMasterBus *i2cbus, uint8_t dev_addr) {
     dev_cfg.dev_addr_length = I2C_ADDR_BIT_LEN_7;
     dev_cfg.scl_speed_hz = 300000;
     dev_cfg.device_address = dev_addr;
-    ESP_ERROR_CHECK(i2c_master_bus_add_device(BusHandle, &dev_cfg, &I2cRTCdev));
-    I2cRTCAddress = dev_addr;
-  }
-  if (rtc.begin(I2cDevCallback)) {
-    ESP_LOGI("rtc", "InitWill");
-  } else {
-    ESP_LOGE("rtc", "InitFailure");
+    if (i2c_master_bus_add_device(BusHandle, &dev_cfg, &I2cRTCdev) != ESP_OK) I2cRTCdev = nullptr;
   }
 }
 
-int64_t Rtc_Read(int &offset)
+static bool readRtc(uint8_t *data)
+{
+  return I2cRTCdev && I2cbus_->i2c_read_buff(I2cRTCdev, 0, data, 11) == ESP_OK;
+}
+
+int64_t Rtc_Read()
 {
   uint8_t data[11]{};
-  if (I2cbus_->i2c_read_buff(I2cRTCdev, 0, data, sizeof(data)) != ESP_OK) return -1;
-  offset = rtcCalendar::offset(data[3]);
-  return rtcCalendar::decode(data);
+  return readRtc(data) ? rtcCalendar::retained(data) : -1;
 }
 
-bool Rtc_Write(const struct tm &local, int offset)
+bool Rtc_Write(time_t utc)
 {
+  struct tm t{};
+  if (!I2cRTCdev || !gmtime_r(&utc, &t)) return false;
   auto encode = [](int v) -> uint8_t { return (v/10)*16 + v%10; };
-  uint8_t data[] = {3, rtcCalendar::tag(offset), encode(local.tm_sec), encode(local.tm_min),
-    encode(local.tm_hour), encode(local.tm_mday), encode(local.tm_wday),
-    encode(local.tm_mon+1), encode(local.tm_year-100)};
-  if (!data[1] || I2cbus_->i2c_write_buff(I2cRTCdev, -1, data, sizeof(data)) != ESP_OK) return false;
-  int actualOffset = 0;
-  int64_t actual = Rtc_Read(actualOffset);
-  int64_t expected = rtcCalendar::seconds(local.tm_year+1900,local.tm_mon+1,local.tm_mday,
-                                         local.tm_hour,local.tm_min,local.tm_sec);
-  return actualOffset == offset && (actual == expected || actual == expected+1);
+  uint8_t data[] = {4, encode(t.tm_sec), encode(t.tm_min), encode(t.tm_hour),
+    encode(t.tm_mday), uint8_t((t.tm_wday+3)%7), encode(t.tm_mon+1), encode(t.tm_year-100)};
+  return rtcCalendar::persist(utc, data, readRtc, [](uint8_t *bytes, int n) {
+    return I2cbus_->i2c_write_buff(I2cRTCdev, -1, bytes, n) == ESP_OK;
+  });
 }

@@ -27,6 +27,8 @@
 #include <Preferences.h>
 #include <esp_mac.h>
 #include <esp_sntp.h>
+#include "../hw/RtcCalendar.h"
+#include "../hw/i2c_equipment.h"
 #include "net.h"
 #include "Diagnostics.h"
 #include "Board.h"
@@ -48,17 +50,37 @@
 
 #define TZ_ISTANBUL "TRT-3"
 static String activeZone;
-#define TIME_RESYNC_MS (6UL * 3600 * 1000)
+
 
 
 static WebServer server(80);
 static Preferences prefs;
 static bool services_started = false;
-static std::atomic<bool> clockChanged{false};
-static std::atomic<bool> utcSynced{false};
-bool Net_ClockSynced() {
-  time_t now = time(nullptr);
-  return utcSynced.load() && now >= 1704067200LL && now < 4102444800LL;
+enum class Source { Unset, RTC, Manual, Network };
+static Source source = Source::Unset;
+static bool retained = false, retry = false, maintenance = false;
+static uint32_t lastAttempt;
+static portMUX_TYPE clockLock = portMUX_INITIALIZER_UNLOCKED;
+static struct timeval sample{};
+static int64_t sampleAt;
+
+bool Clock_Usable() { return source != Source::Unset && rtcCalendar::supported(time(nullptr)); }
+bool Net_ClockSynced() { return source == Source::Network && Clock_Usable(); }
+const char *Clock_Status()
+{
+  if (!Clock_Usable()) return "UNSET";
+  if (!retained) return "RTC UNSAVED";
+  return source == Source::RTC ? "RTC" : source == Source::Manual ? "MANUAL" : "NTP";
+}
+
+// Override the SDK weak hook. Never let an invalid packet set system time first.
+extern "C" void sntp_sync_time(struct timeval *tv)
+{
+  if (!tv || !rtcCalendar::supported(tv->tv_sec) || tv->tv_usec < 0 || tv->tv_usec >= 1000000) return;
+  portENTER_CRITICAL(&clockLock);
+  sample = *tv;
+  sampleAt = esp_timer_get_time();
+  portEXIT_CRITICAL(&clockLock);
 }
 
 
@@ -482,21 +504,56 @@ static void startServices()
   Diag_Event(DiagEvent::Services);
 }
 
-// Loop owns I2C. Consume SNTP corrections even after the link disappears.
+static constexpr uint32_t witness = 0x55544332;
+static void persistClock()
+{
+  lastAttempt = millis();
+  retained = board().saveClock(time(nullptr));
+  uint32_t old = prefs.getUInt("rtcV2", 0);
+  uint32_t desired = retained ? witness : 0;
+  if (old != desired && (prefs.putUInt("rtcV2", desired) != 4 ||
+                         prefs.getUInt("rtcV2", ~desired) != desired)) retained = false;
+  retry = !retained;
+  Diag_Event(retained ? DiagEvent::TimeSync : DiagEvent::RtcFail);
+  state.dirty = true;
+}
+
+bool Clock_Forget()
+{
+  if (prefs.putUInt("rtcV2", 0) != 4 || prefs.getUInt("rtcV2", witness)) return false;
+  maintenance = true;
+  retry = retained = false;
+  source = Source::Unset;
+  state.dirty = true;
+  return true;
+}
+
+static bool correct(struct timeval tv, Source from)
+{
+  if (!rtcCalendar::supported(tv.tv_sec) || settimeofday(&tv, nullptr)) return false;
+  source = from;
+  retained = from == Source::RTC;
+  if (!retained) persistClock();
+  return true;
+}
+
+bool Clock_Manual(time_t utc) { return !maintenance && correct({utc, 0}, Source::Manual); }
+
 static void syncTime()
 {
-  static bool attempted = false, saved = false;
-  static uint32_t last = 0;
-  if (!Net_ClockSynced()) return;
-  if (clockChanged.exchange(false)) {
-    attempted = false;
-    state.dirty = true;
+  portENTER_CRITICAL(&clockLock);
+  auto tv = sample;
+  auto at = sampleAt;
+  sample = {};
+  portEXIT_CRITICAL(&clockLock);
+  if (maintenance) return;
+  if (tv.tv_sec) {
+    int64_t us = tv.tv_usec + esp_timer_get_time() - at;
+    tv.tv_sec += us/1000000;
+    tv.tv_usec = us%1000000;
+    correct(tv, Source::Network);
   }
-  if (attempted && millis()-last < (saved ? TIME_RESYNC_MS : 60000UL)) return;
-  attempted = true;
-  last = millis();
-  saved = board().saveClock(time(nullptr));
-  Diag_Event(saved ? DiagEvent::TimeSync : DiagEvent::RtcFail);
+  if (retry && Clock_Usable() && millis()-lastAttempt >= 60000) persistClock();
 }
 
 static void networkTask(void *)
@@ -541,11 +598,10 @@ static void networkTask(void *)
 
 void Net_Begin()
 {
-  esp_sntp_set_time_sync_notification_cb([](struct timeval *) {
-    utcSynced = true;
-    clockChanged = true;
-  });
   prefs.begin("rlcd", false);
+  int64_t boot = Rtc_Read();
+  if (prefs.getUInt("rtcV2", 0) == witness && boot >= 0) correct({time_t(boot), 0}, Source::RTC);
+  Diag_Event(DiagEvent::RtcRead, Clock_Usable(), 0);
   state.name = prefs.getString("name", defaultName());
   state.home = Mode::Clock;
   state.mode = Mode::Clock;
@@ -681,7 +737,6 @@ void Net_SetTimezone(const char *posix_tz)
   if (prefs.getString("tz", "") != posix_tz && !prefs.putString("tz", posix_tz)) Diag_Event(DiagEvent::ZoneFail);
   setenv("TZ", posix_tz, 1);
   tzset();
-  clockChanged = true;
   state.dirty = true;
   Diag_Event(DiagEvent::Timezone);
 }

@@ -52,7 +52,7 @@ public:
 
 
 void Rtc_Setup(I2cMasterBus *i2cbus, uint8_t dev_addr);
-int64_t Rtc_Read(int &offset);
-bool Rtc_Write(const struct tm &local, int offset);
+int64_t Rtc_Read();
+bool Rtc_Write(time_t utc);
 
 #endif
