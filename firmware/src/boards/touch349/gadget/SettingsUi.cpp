@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "SettingsUi.h"
+#include "../../../hw/CivilTime.h"
 #include "WifiUi.h"
 #include "LocalPlayer.h"
 #include <HTTPClient.h>
@@ -25,7 +26,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -47,6 +48,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "WI-FI", "WI-FI", nullptr, nullptr },
   { "ABOUT", "HAKKINDA", nullptr, nullptr },
   { "SD CARD", "SD KART", nullptr, nullptr },
+  { "SET TIME", "SAAT AYARI", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -395,6 +397,91 @@ static void drawLines(const char *title, const char *const *lines, int n, bool f
   }
 }
 
+namespace manual {
+static int fields[5];
+static bool editing, confirming, forgetting;
+static civil::Choices choices;
+static const char *notice;
+
+static void reset()
+{
+  editing = confirming = forgetting = false;
+  notice = nullptr;
+}
+
+static void draw()
+{
+  if (!editing) {
+    const char *lines[] = {notice ? notice : Clock_Status(), "TAP TO EDIT LOCAL DATE / TIME",
+                           "", "ROLLBACK: FORGET RTC"};
+    drawLines(forgetting ? "TAP FORGET AGAIN TO CONFIRM" : "DEVICE TIME", lines, 4, true);
+    return;
+  }
+  const char *names[] = {"YEAR","MON","DAY","HOUR","MIN"};
+  for (int i=0; i<5; ++i) {
+    int x = PX0 + i*80;
+    text(names[i], x, 5, 1, DIM_INK);
+    text("+", x+14, 23, 2, HOT_INK);
+    char value[10];
+    int v = fields[i];
+    if (i==3 && !settings::h24()) snprintf(value,sizeof(value),"%02d%s",v%12?v%12:12,v<12?"AM":"PM");
+    else snprintf(value,sizeof(value),"%02d",v);
+    text(value, x, 51, 2, LIT_INK);
+    text("-", x+14, 80, 2, HOT_INK);
+  }
+  text(notice ? notice : "LOCAL TIME", PX0, 105, 2, DIM_INK);
+  text("CANCEL", PX0, 141, 2, HOT_INK);
+  text(!confirming ? "REVIEW" : choices.count==2 ? "FIRST      SECOND" : "APPLY",
+       PX0+154, 141, 2, LIT_INK);
+}
+
+static void tap(int x, int y)
+{
+  if (!editing) {
+    if (y >= 122) {
+      if (!forgetting) { forgetting = true; return; }
+      notice = Clock_Forget() ? "FORGOTTEN - RESTART" : "FAILED - DO NOT ROLLBACK";
+      forgetting = false;
+      return;
+    }
+    reset();
+    time_t now = Clock_Usable() ? time(nullptr) : 1767268800LL;
+    struct tm t{};
+    localtime_r(&now, &t);
+    fields[0]=t.tm_year+1900;
+    fields[1]=t.tm_mon+1;
+    fields[2]=t.tm_mday;
+    fields[3]=t.tm_hour;
+    fields[4]=t.tm_min;
+    editing = true;
+    return;
+  }
+  if (y < 102) {
+    constexpr int low[] = {2024,1,1,0,0}, high[] = {2099,12,31,23,59};
+    int i = constrain((x-PX0)/80,0,4);
+    int &v = fields[i];
+    v += y < 53 ? 1 : -1;
+    if (v > high[i]) v = low[i];
+    if (v < low[i]) v = high[i];
+    confirming = false;
+    notice = nullptr;
+    return;
+  }
+  if (y < 126) return;
+  if (x < PX0+130) return reset();
+  if (!confirming) {
+    choices = civil::resolve(fields[0],fields[1],fields[2],fields[3],fields[4]);
+    confirming = choices.count != 0;
+    notice = !confirming ? "INVALID DATE OR DST GAP" :
+             choices.count==2 ? "REPEATED TIME - PICK ONE" : "CONFIRM LOCAL TIME";
+    return;
+  }
+  bool ok = Clock_Manual(choices.utc[choices.count==2 && x>=PX0+270]);
+  reset();
+  notice = ok ? Clock_Status() : "SET FAILED";
+}
+}
+
 static void drawValue()
 {
   const ItemText &it = ITEMS[sel];
@@ -529,6 +616,8 @@ void SettingsUi_Draw()
       drawLines(up ? L("SCAN FOR SETTINGS", "AYARLAR İÇİN OKUT") : L("NETWORK", "AĞ"), p, 4, true);
       if (up) drawQr(("http://" + l[1] + "/settings").c_str());  // the IP: Android often cannot resolve .local
     }
+  } else if (sel == SET_TIME) {
+    manual::draw();
   } else if (sel == SD_CARD) {
     player::drawStorage();
   } else if (sel == ABOUT) {
@@ -558,6 +647,7 @@ void SettingsUi_Draw()
 void SettingsUi_Step(int dir)
 {
   if (wifiui::active()) return wifiui::step(dir);
+  manual::reset();
   player::resetStorageUI();
   sel = constrain(sel + dir, 0, ITEM_COUNT - 1);
 }
@@ -580,6 +670,7 @@ void SettingsUi_Hold()
 void SettingsUi_Select(int item, int page)
 {
   wifiui::close();
+  manual::reset();
   player::resetStorageUI();
   sel = constrain(item, 0, ITEM_COUNT - 1);
   help_page = constrain(page, 0, HELP_COUNT - 1);
@@ -591,6 +682,7 @@ void SettingsUi_Tap(int x, int y)
   if (x < DIV_X + 8) {
     int r = constrain((y - ROW_Y + ROW_H / 4) / ROW_H, 0, ROWS - 1);
     player::resetStorageUI();
+    manual::reset();
     sel = listTop() + r;
     return;
   }
@@ -599,6 +691,7 @@ void SettingsUi_Tap(int x, int y)
     else wifiui::open();
     return;
   }
+  if (sel == SET_TIME) return manual::tap(x,y);
   if (sel == SD_CARD) return player::tapStorage(x,y);
   if (sel == ABOUT) return;
   if (sel == HELP) {
