@@ -38,6 +38,12 @@
  X(RadioReady,3,"AUD","radio ready") \
  X(RadioCodecFail,1,"AUD","radio codec unavailable") \
  X(RadioI2sFail,1,"AUD","radio I2S setup failed") \
+ X(ToneRequest,4,"AUD","tone request src=%ld count=%ld") \
+ X(ToneAccept,4,"AUD","tone accept src=%ld gen=%ld") \
+ X(ToneReject,4,"AUD","tone reject src=%ld off=%ld") \
+ X(ToneMix,4,"AUD","tone mix src=%ld gen=%ld") \
+ X(ToneWrite,4,"AUD","tone write src=%ld bytes=%ld") \
+ X(ToneCancel,4,"AUD","tone cancel src=%ld gen=%ld") \
  X(Memory,4,"MEM","")
 #define DIAG_ENUM(n,l,s,f) n,
 enum class DiagEvent : uint8_t { DIAG_EVENTS(DIAG_ENUM) Count };

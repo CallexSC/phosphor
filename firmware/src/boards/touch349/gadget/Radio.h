@@ -51,4 +51,37 @@ void Radio_Vu(float &left, float &right);
 void Radio_Trace(int8_t out[RADIO_TRACE]);
 
 // count beeps of hz for ms each, gap_ms apart; mixed into the radio, or played alone.
-void Radio_Beep(int hz, int ms, int count = 1, int gap_ms = 120);
+enum class ToneSource : uint8_t {
+  TimerEnd = 1,
+  TimerStart = 2,
+  Alarm = 3,
+  Volume = 4,
+  AlarmToggle = 5,
+  Touch = 6,
+  AlarmEdit = 7,
+  Blackjack = 8,
+  FenerNote = 9,
+  FenerPair = 10,
+  FenerTick = 11,
+  FenerSetting = 12,
+  RunnerHit = 13,
+  RunnerStep = 14,
+  RunnerJump = 15,
+  RunnerA = 16,
+  RunnerB = 17,
+  GlassEnd = 18,
+  GlassStart = 19,
+  GlassReset = 20,
+  StudyStart = 21,
+  StudyReset = 22,
+  StudyTriple = 23,
+  StudyPair = 24,
+  ToolTap = 25,
+  Coin = 26,
+  ToolReset = 27,
+  BreathPhase = 28,
+  BreathStart = 29,
+  ToolStop = 30,
+  Horn = 31,
+};
+void Radio_Beep(ToneSource source, int hz, int ms, int count = 1, int gap_ms = 120);

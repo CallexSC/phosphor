@@ -355,7 +355,7 @@ void Hourglass_Draw(const char *)
   int up = upperCount();
   if (flowing && up == 0 && !beeped && total > 0) {
     beeped = true;
-    Radio_Beep(1318, 110, 2, 90);
+    Radio_Beep(ToneSource::GlassEnd, 1318, 110, 2, 90);
   }
 
   uint32_t secs = total ? (uint32_t)(up * DURATIONS[dur_idx] * 60.0f / total + 0.5f) : 0;
@@ -390,14 +390,14 @@ void Hourglass_Tap()
   dur_idx = (dur_idx + 1) % 4;
   if (!ready) hgInit();
   refill();
-  Radio_Beep(1046, 30);
+  Radio_Beep(ToneSource::GlassStart, 1046, 30);
 }
 
 void Hourglass_Reset()
 {
   if (!ready) hgInit();
   refill();
-  Radio_Beep(523, 60);
+  Radio_Beep(ToneSource::GlassReset, 523, 60);
 }
 
 void Hourglass_Tick() {}

@@ -46,7 +46,7 @@ void Study_Tap()
 {
   running = !running;
   last_ms = millis();
-  Radio_Beep(running ? 1046 : 660, 40);
+  Radio_Beep(ToneSource::StudyStart, running ? 1046 : 660, 40);
 }
 
 void Study_Reset()
@@ -55,7 +55,7 @@ void Study_Reset()
   on_break = false;
   left_ms = FOCUS_MS;
   done_count = 0;
-  Radio_Beep(523, 60);
+  Radio_Beep(ToneSource::StudyReset, 523, 60);
 }
 
 void Study_Tick()
@@ -75,11 +75,11 @@ void Study_Tick()
       done_count++;
       on_break = true;
       left_ms = done_count % 4 == 0 ? LONG_MS : BREAK_MS;
-      Radio_Beep(784, 120, 3, 110);
+      Radio_Beep(ToneSource::StudyTriple, 784, 120, 3, 110);
     } else {
       on_break = false;
       left_ms = FOCUS_MS;
-      Radio_Beep(1046, 120, 2, 110);
+      Radio_Beep(ToneSource::StudyPair, 1046, 120, 2, 110);
     }
   } else {
     left_ms -= dt;

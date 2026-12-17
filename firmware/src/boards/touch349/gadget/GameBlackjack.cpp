@@ -232,7 +232,7 @@ uint32_t beep_quiet_until = 0;
 
 void beep(int hz, int ms)
 {
-  Radio_Beep(hz, ms);
+  Radio_Beep(ToneSource::Blackjack, hz, ms);
   beep_quiet_until = millis() + ms + 250;
 }
 

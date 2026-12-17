@@ -197,7 +197,7 @@ static bool levelGesture(Gesture g, int, int)
   tools_prefs.putFloat("lvx", zero_x);
   tools_prefs.putFloat("lvy", zero_y);
   level_note_until = millis() + 1800;
-  Radio_Beep(g == Gesture::Tap ? 1046 : 523, 50);
+  Radio_Beep(ToneSource::ToolTap, g == Gesture::Tap ? 1046 : 523, 50);
   return true;
 }
 
@@ -340,7 +340,7 @@ static void coinTick()
     last_face = flip_result;
     coin_count[flip_result]++;
     flip_cool = millis() + 800;
-    Radio_Beep(flip_result ? 660 : 880, 40);
+    Radio_Beep(ToneSource::Coin, flip_result ? 660 : 880, 40);
     state.dirty = true;
   }
   if (!flipping && millis() > flip_cool && Motion_Shake() > 0.55f) coinFlip();
@@ -355,7 +355,7 @@ static bool coinGesture(Gesture g, int, int)
   if (g == Gesture::LongPress) {
     coin_count[0] = coin_count[1] = 0;
     last_face = -1;
-    Radio_Beep(523, 50);
+    Radio_Beep(ToneSource::ToolReset, 523, 50);
     return true;
   }
   return false;
@@ -459,7 +459,7 @@ static void breatheBeep()
 {
   if (!br_beep || Radio_On()) return;
   static const int HZ[4] = { 523, 440, 392, 440 };
-  Radio_Beep(HZ[br_phase], 45);
+  Radio_Beep(ToneSource::BreathPhase, HZ[br_phase], 45);
 }
 
 static void breatheEnter()
@@ -494,7 +494,7 @@ static bool breatheGesture(Gesture g, int, int)
   }
   if (g == Gesture::LongPress) {
     br_beep = !br_beep;
-    if (br_beep && !Radio_On()) Radio_Beep(660, 40);
+    if (br_beep && !Radio_On()) Radio_Beep(ToneSource::BreathStart, 660, 40);
     return true;
   }
   return false;
@@ -601,7 +601,7 @@ static bool scoreGesture(Gesture g, int x, int y)
       if (reset_armed_until && (int32_t)(millis() - reset_armed_until) < 0) {  // the second tap within 2 s
         score[0] = score[1] = 0;
         reset_armed_until = 0;
-        Radio_Beep(523, 60);
+        Radio_Beep(ToneSource::ToolStop, 523, 60);
       } else {
         reset_armed_until = millis() + 2000;
       }

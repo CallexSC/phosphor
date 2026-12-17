@@ -305,13 +305,15 @@ static bool beepActive()
 // Adds the beep to (or writes it into) 48 kHz stereo frames. Works on a copy of the beep state so interrupts stay on
 // while the samples are computed; a Radio_Beep in the meantime wins (generation check).
 static uint32_t beep_gen = 0;
+static int beep_source = 0;
 
-static void beepMix(int16_t *stereo, int frames, bool replace)
+static int beepMix(int16_t *stereo, int frames, bool replace)
 {
   portENTER_CRITICAL(&beep_mux);
   int hz = beep_hz, on = beep_on_frames, gap = beep_gap_frames, left = beep_left, pos = beep_pos;
   float phase = beep_phase;
   uint32_t gen = beep_gen;
+  int first = pos == 0 && hz > 0 && on > 0 && frames > 0 ? beep_source : 0;
   portEXIT_CRITICAL(&beep_mux);
 
   // follows the volume on the same square-law feel as the stream, so a quiet night stays quiet
@@ -345,34 +347,47 @@ static void beepMix(int16_t *stereo, int frames, bool replace)
     beep_left = left;
     beep_pos = pos;
     beep_phase = phase;
-  }
+  } else first = 0;
   portEXIT_CRITICAL(&beep_mux);
+  if (first) Diag_Event(DiagEvent::ToneMix, first, gen);
+  return first;
 }
 
 void Radio_SetShutdown(bool off)
 {
   portENTER_CRITICAL(&beep_mux);
+  int cancelled = off && (beep_left || beep_pos < beep_on_frames) ? beep_source : 0;
+  uint32_t gen = beep_gen;
   shutdownAudio = off;
   if (off) {
     beep_hz = beep_left = beep_on_frames = beep_pos = 0;
     ++beep_gen;
   }
   portEXIT_CRITICAL(&beep_mux);
+  if (cancelled) Diag_Event(DiagEvent::ToneCancel, cancelled, gen);
   if (off) Radio_Stop();
 }
 
-void Radio_Beep(int hz, int ms, int count, int gap_ms)
+void Radio_Beep(ToneSource source, int hz, int ms, int count, int gap_ms)
 {
+  Diag_Event(DiagEvent::ToneRequest, int(source), count);
   portENTER_CRITICAL(&beep_mux);
-  if (shutdownAudio) { portEXIT_CRITICAL(&beep_mux); return; }
+  bool off = shutdownAudio;
+  if (off || !ready) {
+    portEXIT_CRITICAL(&beep_mux);
+    Diag_Event(DiagEvent::ToneReject, int(source), off);
+    return;
+  }
+  beep_source = int(source);
   beep_hz = hz;
   beep_on_frames = ms * 48;
   beep_gap_frames = gap_ms * 48;
   beep_left = max(0, count - 1);
   beep_pos = 0;
   beep_phase = 0;
-  beep_gen++;
+  uint32_t gen = ++beep_gen;
   portEXIT_CRITICAL(&beep_mux);
+  Diag_Event(DiagEvent::ToneAccept, int(source), gen);
 }
 
 // Called by the audio library with every decoded block (48 kHz stereo, after volume).
@@ -494,9 +509,12 @@ static void radioTask(void *)
         amp_on = true;
         delay(30);
       }
-      beepMix(beep_buf, 480, true);
+      int first = beepMix(beep_buf, 480, true);
       size_t written = 0;
-      i2s_channel_write(audio->getTxHandle(), beep_buf, sizeof(beep_buf), &written, 100);
+      if (!shutdownAudio) {
+        i2s_channel_write(audio->getTxHandle(), beep_buf, sizeof(beep_buf), &written, 100);
+        if (first) Diag_Event(DiagEvent::ToneWrite, first, written);
+      }
       last_sound_ms = millis();
       continue;
     }

@@ -254,7 +254,7 @@ static void timerTick()
       state.dirty = true;
     } else if (millis() - egg_beep_ms > 1600) {
       egg_beep_ms = millis();
-      Radio_Beep(1318, 110, 2, 90);
+      Radio_Beep(ToneSource::TimerEnd, 1318, 110, 2, 90);
     }
   }
 }
@@ -266,7 +266,7 @@ static void timerStartPause()
       if (egg_set_s <= 0) return;
       egg_end_ms = millis() + egg_set_s * 1000;
       phase = Phase::Running;
-      Radio_Beep(880, 60);
+      Radio_Beep(ToneSource::TimerStart, 880, 60);
       break;
     case Phase::Running:
       egg_left_ms = eggLeftMs();
@@ -1091,7 +1091,7 @@ void Gadget_Tick(const DateTime &now)
     } else if ((!radio_by_alarm || Radio_State() != RadioState::Playing) && t > ALARM_RADIO_GRACE_MS &&
                millis() - ring_beep_ms > 2000) {
       ring_beep_ms = millis();  // no stream: plain beeps
-      Radio_Beep(1046, 140, 3, 90);
+      Radio_Beep(ToneSource::Alarm, 1046, 140, 3, 90);
     }
   }
   for (int i = 0; i < PAGE_COUNT; i++) {  // the page on screen was just hidden (web settings): back to the clock
@@ -1205,7 +1205,7 @@ static void changeVolume(int delta)
   Radio_SetVolume(Radio_Volume() + delta);
   prefs.putUChar("volume", Radio_Volume());
   volume_shown_ms = millis();
-  if (!Radio_On()) Radio_Beep(880, 60);  // something to hear the new level by
+  if (!Radio_On()) Radio_Beep(ToneSource::Volume, 880, 60);  // something to hear the new level by
   state.dirty = true;
 }
 
@@ -1224,7 +1224,7 @@ static void tapClock(int x, int y)
     return;
   }
   savePrefs();
-  Radio_Beep(alarm_on ? 1046 : 523, 60);
+  Radio_Beep(ToneSource::AlarmToggle, alarm_on ? 1046 : 523, 60);
 }
 
 static void tapRadio(int x, int y)
@@ -1261,7 +1261,7 @@ static void tapTimer(int x, int y)
     } else {
       eggAddMinutes(COUNT_STEPS[i]);
     }
-    Radio_Beep(1046, 30);
+    Radio_Beep(ToneSource::Touch, 1046, 30);
   } else {
     timerStartPause();
   }
@@ -1321,7 +1321,7 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
       if (state.mode == Mode::Clock) {
         alarm_on = !alarm_on;
         savePrefs();
-        Radio_Beep(alarm_on ? 1046 : 523, 60);
+        Radio_Beep(ToneSource::AlarmEdit, alarm_on ? 1046 : 523, 60);
       } else if (state.mode == Mode::Timer) {
         timerReset();
       } else if (state.mode == Mode::Study) {

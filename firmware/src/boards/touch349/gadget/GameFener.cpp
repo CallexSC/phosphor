@@ -121,7 +121,7 @@ static void soundTick(uint32_t now)
 {
   if (sq_i >= sq_n || (int32_t)(now - sq_next) < 0) return;
   const Note &n = sq[sq_i++];
-  if (n.hz) Radio_Beep(n.hz, n.ms);
+  if (n.hz) Radio_Beep(ToneSource::FenerNote, n.hz, n.ms);
   sq_next = now + n.ms + 15;
 }
 
@@ -159,7 +159,7 @@ static void startGame(int g)
   ph = Ph::Ready;
   ph_t0 = millis();
   last_input = ph_t0;
-  Radio_Beep(1760, 50, 2, 90);
+  Radio_Beep(ToneSource::FenerPair, 1760, 50, 2, 90);
   sq_n = sq_i = 0;
   sq_next = ph_t0 + 260;
   state.dirty = true;
@@ -250,7 +250,7 @@ static void step(uint32_t now)
     crash_until = now + CRASH_FREEZE_MS;
   } else {
     next_tick = now + (uint32_t)T;
-    if (tick_snd && !sound && !soundBusy(now)) Radio_Beep(1000, 6);
+    if (tick_snd && !sound && !soundBusy(now)) Radio_Beep(ToneSource::FenerTick, 1000, 6);
   }
   state.dirty = true;
 }
@@ -317,7 +317,7 @@ static bool fenerGesture(Gesture g, int x, int y)
       tick_snd = !tick_snd;
       if (!prefs_open) prefs_open = prefs.begin("play", false);
       prefs.putBool("fener_tick", tick_snd);
-      Radio_Beep(tick_snd ? 1046 : 523, 40);
+      Radio_Beep(ToneSource::FenerSetting, tick_snd ? 1046 : 523, 40);
     } else {
       startGame(x < W / 2 + 56 ? 0 : 1);
     }

@@ -124,7 +124,7 @@ void die()
     new_hi = true;
     prefs.putUInt("run_hi2", score_hi);  // new key: the old, easier game's scores (rn_hi) do not stand
   }
-  Radio_Beep(150, 220);
+  Radio_Beep(ToneSource::RunnerHit, 150, 220);
   state.dirty = true;
 }
 
@@ -725,13 +725,13 @@ void runnerTick()
     if (sim.dead) {
       die();
     } else if (ev & EV_ARROW) {
-      Radio_Beep(1500, 10);
+      Radio_Beep(ToneSource::RunnerStep, 1500, 10);
     } else if (ev & EV_MILE) {
-      Radio_Beep(1318, 22);
+      Radio_Beep(ToneSource::RunnerJump, 1318, 22);
     } else if (ev & EV_JUMP) {
-      Radio_Beep(740, 18);
+      Radio_Beep(ToneSource::RunnerA, 740, 18);
     } else if (ev & EV_DUCK) {
-      Radio_Beep(420, 14);
+      Radio_Beep(ToneSource::RunnerB, 420, 14);
     }
   } else if (rs == Rs::Dead && sim.fell && sim.y > -20) {
     sim.y -= 70.0f * dt;  // it falls into the pit
