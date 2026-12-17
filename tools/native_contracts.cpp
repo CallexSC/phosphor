@@ -204,6 +204,16 @@ void esp_fill_random(char *p, size_t n) {
   for (size_t i = 0; i < n; ++i) p[i] = char(++counter);
   ++counter;
 }
+// Windows CRT has no POSIX rule parser. Supply known 2027 Berlin UTC
+// transitions to exercise production inverse conversion and storage.
+#include <ctime>
+static int fixedMinutes = -1;
+static tm *gmtime_r(const time_t *utc, tm *t) { return gmtime_s(t,utc) ? nullptr : t; }
+static tm *localtime_r(const time_t *utc, tm *t) {
+  time_t local = *utc + (fixedMinutes >= 0 ? fixedMinutes*60 :
+      *utc >= 1806195600 && *utc < 1824944400 ? 7200 : 3600);
+  return gmtime_r(&local,t);
+}
 // PRODUCTION
 
 int main() {
@@ -285,6 +295,20 @@ int main() {
   CHECK(instant("2027-03-28T03:00") - instant("2027-03-28T01:59") == 60);
   CHECK(instant("2027-10-31T03:00") - instant("2027-10-31T01:59") == 7260);
   CHECK(instant("2028-02-29T00:00") > 0 && instant("2027-02-29T00:00") < 0);
+  auto fold = civil::resolve(2027,10,31,2,15);
+  CHECK(fold.count == 2 && fold.utc[1]-fold.utc[0]==3600);
+  CHECK(civil::resolve(2027,3,28,2,15).count==0);
+  CHECK(civil::resolve(2027,2,29,12,0).count==0);
+  fixedMinutes = 330;
+  CHECK(instant("2027-01-01T00:00")==rtcCalendar::seconds(2026,12,31,18,30,0));
+  Store changed{};
+  Item gap{"2027-03-28T02:05","Example"};
+  CHECK(changed.open() && changed.change(0,&gap));
+  fixedMinutes = -1;
+  CHECK(changed.open() && !changed.needsConsent && !changed.change(0,&gap));
+  bool conflict;
+  CHECK(firstVisible(changed.current,2000000000,&conflict)==0 && conflict);
+  CHECK(!std::remove(Store::path(0)) && !std::remove(Store::path(1)));
   Store store{};
   Item first{"2027-01-02T00:00", "A"}, second{"2027-01-01T00:00", "B"};
   CHECK(store.open() && store.change(0, &first));

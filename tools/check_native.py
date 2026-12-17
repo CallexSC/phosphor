@@ -25,6 +25,7 @@ production = "\n".join([enum, predicate, "void dispatch() { int retries = 0;" + 
 test = (root / "tools/native_contracts.cpp").read_text(encoding="utf-8")
 agenda = gadget / "AgendaData.h"
 # MSVC rename cannot replace an existing file. Use same-directory replacement.
+production += "\n" + body(src / "hw/RtcCalendar.h") + body(src / "hw/CivilTime.h")
 production += body(agenda).replace("/fs/", "").replace("rename(tmp,", "replaceFile(tmp,")
 settings = body(gadget / "Settings.cpp")
 helpers = settings[settings.index("enum class FileResult"):settings.index("static bool save(")]

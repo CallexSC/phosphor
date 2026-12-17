@@ -10,7 +10,7 @@ button{background:#75ead2;cursor:pointer}li{padding:.8rem 0;border-bottom:1px so
 ul{list-style:none;padding:0}output{color:#ffd27c;display:block;margin:1rem 0}#title{width:90%}
 </style>
 <small>PHOSPHOR / LOCAL</small><h1>Agenda</h1>
-<p>Central European time (CET/CEST). Use only on a trusted network. HTTP is unencrypted.</p>
+<p>Device local time. Changing zone keeps the displayed date and time. Avoid skipped or repeated hours. Use only on a trusted network. HTTP is unencrypted.</p>
 <form id=login autocomplete=off><label>Device code <input id=pin type=password maxlength=16 required></label> <button>Unlock</button></form>
 <output id=status role=status></output>
 <section hidden id=editor><form id=entry autocomplete=off>

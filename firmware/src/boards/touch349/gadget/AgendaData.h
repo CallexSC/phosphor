@@ -5,11 +5,12 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <esp_crc.h>
+#include "../../../hw/CivilTime.h"
 
 namespace agenda {
 constexpr int capacity = 16;
 struct Item {
-  char when[17];  // YYYY-MM-DDTHH:MM, Central European civil time
+  char when[17];  // YYYY-MM-DDTHH:MM, device-local civil time
   char title[39];
 };
 struct Book {
@@ -19,16 +20,8 @@ struct Book {
 };
 static_assert(sizeof(Book) == 912);
 
-inline int days(int year, int month, int day)
-{
-  static constexpr int start[] = {0,31,59,90,120,151,181,212,243,273,304,334};
-  return (year-1970)*365 + (year-1969)/4 + start[month-1] + day-1 +
-         (month > 2 && year%4 == 0);
-}
-
-// Current EU rule. Exclude both missing and repeated civil hours, so a
-// string sort is also an instant sort. No process-global TZ changes.
-inline int64_t instant(const char *s)
+// On-disk validation must never depend on the current timezone.
+inline int64_t instant(const char *s, bool calendarOnly = false)
 {
   for (int i = 0; i < 16; ++i) {
     char sep = i == 4 || i == 7 ? '-' : i == 10 ? 'T' : i == 13 ? ':' : 0;
@@ -37,31 +30,31 @@ inline int64_t instant(const char *s)
   auto pair = [s](int i) { return 10*(s[i]-'0') + s[i+1]-'0'; };
   int y = pair(0)*100 + pair(2), m = pair(5), d = pair(8), h = pair(11), mm = pair(14);
   if (s[16] || y < 2026 || y > 2099 || m < 1 || m > 12 || d < 1 || h > 23 || mm > 59) return -1;
-  int today = days(y,m,d);
-  if (today >= (m == 12 ? days(y+1,1,1) : days(y,m+1,1))) return -1;
-  auto sunday = [y](int month) {
-    int last = days(y,month,31);
-    return last - (last+4)%7;
-  };
-  int spring = sunday(3), autumn = sunday(10);
-  if ((today == spring || today == autumn) && h == 2) return -1;
-  bool summer = (today > spring || (today == spring && h >= 3)) &&
-                (today < autumn || (today == autumn && h < 2));
-  return ((int64_t(today)*24 + h - (summer ? 2 : 1))*60 + mm)*60;
+  if (calendarOnly) return rtcCalendar::seconds(y,m,d,h,mm,0);
+  auto choices = civil::resolve(y,m,d,h,mm);
+  return choices.count == 1 ? choices.utc[0] : -1;
 }
 
-// A build-seeded local RTC is not a UTC reference. Keep every row
-// accessible until SNTP has established an instant on this boot.
-inline unsigned firstVisible(const Book &book, int64_t now)
+// A changed zone may place a previously valid entry in a gap or fold.
+// Keep all rows accessible until the conflict has been resolved.
+inline unsigned firstVisible(const Book &book, int64_t now, bool *conflict = nullptr)
 {
-  unsigned i = 0;
-  while (i < book.count && instant(book.rows[i].when) + 60 <= now) ++i;
-  return i;
+  unsigned first = 0;
+  if (conflict) *conflict = false;
+  for (unsigned i=0; i<book.count; ++i) {
+    auto utc = instant(book.rows[i].when);
+    if (utc < 0) {
+      if (conflict) *conflict = true;
+      return 0;
+    }
+    if (utc+60 <= now) ++first;
+  }
+  return first;
 }
 
 inline bool valid(const Item &item)
 {
-  if (instant(item.when) < 0 || !item.title[0] || item.title[38]) return false;
+  if (instant(item.when, true) < 0 || !item.title[0] || item.title[38]) return false;
   bool visible = false;
   for (const char *p = item.title; *p; ++p) {
     if (*p < 32 || *p > 126) return false;
@@ -139,7 +132,7 @@ struct Store {
   bool change(unsigned index, const Item *replacement)
   {
     if (!opened || needsConsent || index > current.count || (index == current.count && (!replacement || index >= capacity)) ||
-        (replacement && !valid(*replacement)) || current.generation == UINT32_MAX) return false;
+        (replacement && (!valid(*replacement) || instant(replacement->when)<0)) || current.generation == UINT32_MAX) return false;
     // Keep an empty baseline so both slots exist after the first save.
     if (active < 0) {
       next = {};

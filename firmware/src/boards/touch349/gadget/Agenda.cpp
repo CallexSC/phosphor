@@ -254,25 +254,26 @@ constexpr Button prev{20, 118}, next{146, 118}, edit{272, 348};
 int64_t utcNow()
 {
   int64_t now = time(nullptr);
-  return Net_ClockSynced() && now >= 1767225600LL && now < 4102444800LL ? now : -1;
+  return Clock_Usable() && now >= 1704067200LL && now < 4102444800LL ? now : -1;
 }
 
 void upcoming()
 {
   auto &book = session->store.current;
   int64_t now = utcNow();
-  unsigned first = firstVisible(book, now);
+  bool conflict;
+  unsigned first = firstVisible(book, now, &conflict);
   unsigned count = book.count - first;
   if (selection < first || selection >= book.count) selection = first;
   char heading[48];
-  snprintf(heading, sizeof(heading), "%s %u/%u", now < 0 ? "CLOCK UNVERIFIED" : "UPCOMING",
+  snprintf(heading, sizeof(heading), "%s %u/%u", now < 0 ? "CLOCK UNVERIFIED" : conflict ? "CHECK LOCAL TIMES" : "UPCOMING",
            count ? selection-first+1 : 0, count);
-  text(heading, 20, 16, 2, now < 0 ? HOT_INK : LIT_INK);
+  text(heading, 20, 16, 2, now < 0 || conflict ? HOT_INK : LIT_INK);
   if (session->store.recovered) text("RECOVERED", 444, 16, 2, HOT_INK);
   if (count) {
     auto &item = book.rows[selection];
     char stamp[32];
-    snprintf(stamp, sizeof(stamp), "%.10s  %.5s  CET/CEST", item.when, item.when+11);
+    snprintf(stamp, sizeof(stamp), "%.10s  %.5s  %s", item.when, item.when+11, instant(item.when)<0 ? "EDIT TIME" : "LOCAL");
     text(stamp, 20, 41, 2, DIM_INK);
     if (textWidth(item.title, 2) <= 596) {
       text(item.title, 20, 76, 2, LIT_INK);
