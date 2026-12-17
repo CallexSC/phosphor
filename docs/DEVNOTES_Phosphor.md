@@ -1,7 +1,9 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-16
-**Status:** Corrected Day 3 development firmware `4d42d7e` physically running on Wavy01; basic functional acceptance and logical test-data cleanup passed on December 15. E1/E2 protected build compiled but not enrolled; S1–S3 implemented and partially hardware-validated. Developer explicitly deferred irreversible enrollment for the Christmas gift; development storage limitations must be disclosed. No general production/security release approval. See sections 26–33, especially section 33 for current evidence, outstanding sanitization and packaging gates, and next-session handoff. Earlier schedules, checklists and pending-test statements are historical unless reaffirmed there.
+**Last updated:** 2026-12-17
+**Status:** Wavy01 dispatched. Wavy02 lab round 1 at `a044769` passed host and both compile gates. Physical validation pending. See §35 and [lab report](LAB_ROUND_1.md).
+
+**Historical Christmas status:** Corrected Day 3 development firmware `4d42d7e` physically running on Wavy01; basic functional acceptance and logical test-data cleanup passed on December 15. E1/E2 protected build compiled but not enrolled; S1–S3 implemented and partially hardware-validated. Developer explicitly deferred irreversible enrollment for the Christmas gift; development storage limitations must be disclosed. No general production/security release approval. See sections 26–33, especially section 33 for current evidence, outstanding sanitization and packaging gates, and next-session handoff. Earlier schedules, checklists and pending-test statements are historical unless reaffirmed there.
 
 ## 1. Scope and upstream baseline
 
@@ -876,3 +878,56 @@ The upstream Move feature reportedly uses shared Radio_Beep() calls including a 
 ### 34.5 Next planning checkpoint
 
 Discuss and approve the Codex implementation sequence separately. Prefer reproducible hardware diagnosis and narrowly scoped upstream hardware corrections before larger behavioral changes; preserve a small hardware-fix release option independent of optional features. Actual source compatibility, binary asset retrieval, builds and physical validation remain pending. Update this document with measured evidence after each milestone.
+
+## 35. Wavy02 lab round 1 — 17 December 2026
+
+This section supersedes the planning status of §34 for H1–H4, U1/U2 and M1 only. See the [implementation report, hashes and rollback](LAB_ROUND_1.md) and [ordered physical plan](PHYSICAL_TEST_PLAN.md). The dispatched Wavy01 remains historical. This round used the clean christmas-2026 checkout at 7bd7dd6. Only documentation differed from the Christmas source 4d42d7e. Both Christmas archives verified before compiling. Fetched upstream/main through fe58310 without merging. Local commits only.
+
+### 35.1 Developer evidence
+
+Wavy02, reported Christmas development firmware and Samsung INR18650-35E 3500 mAh. Battery startup worked with a roughly three-second PWR hold. Wavy01's reported startup failure and unexplained beep were not reproduced. The indicated plateau was 95% including with a MacBook USB-C charger, then 94% to 91% over 15 minutes on the clock, then 90% on restarting after an unmeasured several hours off. The intended 30-minute result is unknown. Indication alone establishes neither capacity, charger termination nor power cutoff.
+
+Berlin clock readings were 11:53 versus 15:01 and 15:28 versus 18:35, spanning reported shutdown. Offsets −188 and −187 minutes and elapsed 215 versus 214 minutes suggest continued timekeeping with an initial error. RTC validity and accuracy remain unknown. H5 withdrawn as a misunderstanding. No format change.
+
+### 35.2 Evidence and implementation
+
+- **H1/U1/U2.** No speculative startup change. Backlight.h and Touch349Board adapt Melih Koray e6e1ffe, sharing the lit duty range across preferences and fades. WakeGuard and the board adapt 436cf95 and fe58310, requiring PWR release and two seconds before fresh touch wake. A new PWR tap still wakes on USB. A failed expander read no longer writes a guessed high latch. App exit, amplifier mute, Radio stop and cancellation precede the latch request. Display off alone leaves background work running. USB can sustain execution after latch release. This is neither deep sleep nor a guarantee that asynchronous cleanup finishes before battery cutoff.
+- **H2 open.** Radio, Gadget and game/tool callers now tag 31 request sites. Explicit pairs are timer 1, Fener 10, hourglass 18 and Study 24. Alarm fallback uses triples. No Move. Existing Diagnostics records monotonic requests, decisions, generation, cancellation, mixing and stand-alone first-buffer writes with rate/loss limits. No proof of audible output or attribution to Wavy01.
+- **H3 open.** V2 example and fork agree on ADC1 channel 3, 12 bits, 12 dB and ×3. adc_bsp rejects failed conversions and invalid raw data, names the channel in calibration, avoids resampling from getters and reports raw, mV, filtered mV, percentage, inferred charge and valid count. Existing curve, rounding, 5 s cadence, eight samples, 0.1 smoothing and two-minute voltage trend retained. Measure sag, plateau, independent cell voltage and current before considering saver thresholds.
+- **H4.** firmware.ino no longer seeds the RTC from a stale compile timestamp. RtcCalendar, i2c_equipment, Board, Touch349Board and net implement checked calendar reads, RTC-only or unset status, callback-gated UTC and readback after SNTP, correction or zone change. Local calendar plus offset metadata in PCF RAM supports offline conversion without compounding offsets. Legacy times remain unverified. Settings and Weather now separate the Berlin DST rule from transient weather responses and reject stale revisions. Other cities still depend on weather for offset changes. Agenda retains its own civil rules and SNTP gate. Original offset remains unattributed.
+- **M1.** MediaCard previously browsed root first and only checked saved generations on a later library action. LocalPlayer and Md349 now expose pending opens and cooperative validation, then automatically show the newest valid library or folder recovery. No new filesystem owner, rebuild or autoplay. Missing cache, invalid index, valid empty index, card error and missing card have distinct handling. Confirm cold entry physically.
+
+### 35.3 Validation and limits
+
+Host passes include seven regression checks, native MSVC ownership, storage, civil time, media and lab cases, check_lab.py using installed dateutil, Agenda JavaScript and Windows PowerShell compiler log tests. New coverage includes a queued open over boot publication, 10,000 tracks, brightness and guard wraparound, ADC failures, tone source IDs, PCM timing and shutdown cancellation, RTC validity and Berlin winter, summer and both transitions. Separate review retained deliberate BOOT recovery after the guard and aligned Runner event names. Git whitespace checks passed.
+
+No new tasks, persistent diagnostic records or dedicated sample arrays. Protected ELF debug sizes show Catalog 22,344 bytes in PSRAM, View 312 bytes, diagnostic Buffer 2,544 bytes for 48 records and WakeGuard 8 bytes. The retained zone String and transient SDK allocations require workload measurement. Static RAM remainder is not a runtime heap measurement.
+
+### 35.4 Integration builds and rollback anchors
+
+Both lab images use source `a044769` (`v2.0.3-43-ga044769`). Windows PowerShell ran `.\build.ps1 -SkipLibraryInstall -ProtectedKey 0` first and `.\build.ps1 -SkipLibraryInstall` second. There were no retries, compiler warnings or compiler errors. The development storage warning is intentional. Both passed check_crash_privacy.py, check_storage_elf.py and check_artifacts.py. Values in parentheses compare against the matching §32 Christmas image.
+
+| Metric | Development | Protected |
+|---|---:|---:|
+| Compile / total seconds | 561.46 / 563.82 | 587.89 / 590.20 |
+| Compiler sketch B | 2,210,434 (+3,468) | 2,213,794 (+3,488) |
+| App B | 2,210,576 (+3,456) | 2,213,936 (+3,488) |
+| OTA used | 46.85% | 46.92% |
+| OTA free B | 2,508,016 (−3,456) | 2,504,656 (−3,488) |
+| Static RAM B | 124,368 (+120) | 124,368 (+120) |
+| Compiler remainder B | 203,312 (−120) | 203,312 (−120) |
+| 76 assets B | 932,532 (0) | 932,532 (0) |
+| Merged B | 16,777,216 (0) | 16,777,216 (0) |
+
+Both remain below the application, static RAM and asset review thresholds. Bootloader and partition bytes match Christmas. The pack differs only within its 28-byte header. All 17 manifest entries per lab archive and 16 per Christmas archive verified after packaging. Active build matches development.
+
+| Local archive | File | SHA-256 |
+|---|---|---|
+| `.git/lab-development-a044769` | assets.bin | `51d6608288ae0758ca2c84d41c32839b1e51d0822849fee185b6a635a82e0928` |
+| `.git/lab-development-a044769` | firmware.ino.bin | `5a31e85e49536d836931dfbfead4b097a9060647ec5f11878d84a8c9dc647a5f` |
+| `.git/lab-development-a044769` | phosphor-full.bin | `c852f8b243b11d25534156f7ea048f85532a8f8ee880ba8c0917d08b029a8847` |
+| `.git/lab-protected-a044769` | assets.bin | `51d6608288ae0758ca2c84d41c32839b1e51d0822849fee185b6a635a82e0928` |
+| `.git/lab-protected-a044769` | firmware.ino.bin | `693ef7161175328dd6f38aa91e6783591a5c3e2bf198f18eaad4e07226197bed` |
+| `.git/lab-protected-a044769` | phosphor-full.bin | `e6fe87ba35a09064c383e260937d628ce9bb3aff240db65bb557eca7c4881a91` |
+
+Next is the ordered Wavy02 procedure, only under separate developer deployment control. Check actual latch and amplifier state, battery telemetry against a meter, the clock and DST before and after synchronization, index latency, audio attribution and runtime resource margins. Development storage remains plaintext. Protected operation requires verified prior enrollment. Neither build establishes physical privacy or release approval. Preserve both §32 archives and follow the lab report recovery gates.
