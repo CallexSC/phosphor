@@ -51,7 +51,9 @@ with tempfile.TemporaryDirectory() as work:
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
     adc = body(src / "hw/adc_bsp.cpp")
-    lab = "\n".join([body(gadget.parent / "Backlight.h"), body(gadget.parent / "WakeGuard.h"),
+    tone = re.search("enum class ToneSource[^;]+;", body(gadget / "Radio.h"))[0]
+    lab = "\n".join([tone, radio[radio.index("static portMUX_TYPE beep_mux"):radio.index("// Called by the audio library")],
+                     body(gadget.parent / "Backlight.h"), body(gadget.parent / "WakeGuard.h"),
                      body(src / "hw/RtcCalendar.h"), adc[adc.index("float Adc_GetBatteryVoltage"):]])
     fixture = (root / "tools/lab_contracts.cpp").read_text(encoding="utf-8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", lab), encoding="utf-8")
