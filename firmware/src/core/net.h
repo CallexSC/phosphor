@@ -20,5 +20,5 @@ String Net_Ip();
 int Net_Rssi();
 // Forgets Wi-Fi credentials and restarts offline.
 void Net_ResetWifi();
-// POSIX TZ string, e.g. "<+03>-3"; kept in NVS for the next boot, the RTC is resynced.
-void Net_SetTimezone(const char *posix_tz);
+const char *Net_Zone();
+bool Net_SetTimezone(const char *posix_tz);

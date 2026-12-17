@@ -63,10 +63,6 @@ const RadioGroup &group(int i);
 int stationCount();
 const RadioStation &station(int i);
 
-// UTC offset reported by the weather service for the chosen city; sets the clock's time zone.
-void setUtcOffset(int seconds, uint32_t revision);
-void tick();  // main loop: applies a new time zone
-
 }  // namespace settings
 
 // The /settings page (SettingsPage.cpp).

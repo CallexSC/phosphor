@@ -26,7 +26,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -39,7 +39,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "UNITS", "BİRİM", "TEMPERATURE", "SICAKLIK" },
   { "LANGUAGE", "DİL", "TEXT ON SCREEN", "EKRANDAKİ YAZILAR" },
   { "BRIGHTNESS", "PARLAKLIK", "SCREEN LIGHT", "EKRAN IŞIĞI" },
-  { "CITY", "ŞEHİR", "WEATHER AND TIME ZONE", "HAVA DURUMU VE SAAT DİLİMİ" },
+  { "CITY", "ŞEHİR", "WEATHER LOCATION", "HAVA DURUMU" },
   { "AUTO PAGE", "OTO SAYFA", "AMBIENT PAGES TURN BY THEMSELVES", "SAHNELER KENDİLİĞİNDEN DÖNER" },
   { "HOLIDAYS", "YILBAŞI", "WINTER LIGHTS ON THE SNOW PAGE", "KAR SAYFASINDA YILBAŞI IŞIKLARI" },
   { "NIGHT DIM", "GECE KISMA", "SCREEN DIMS AT NIGHT", "EKRAN GECE KISILIR" },
@@ -49,6 +49,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "ABOUT", "HAKKINDA", nullptr, nullptr },
   { "SD CARD", "SD KART", nullptr, nullptr },
   { "SET TIME", "SAAT AYARI", nullptr, nullptr },
+  { "TIME ZONE", "SAAT DILIMI", "LOCAL CLOCK", "YEREL SAAT" },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -94,38 +95,16 @@ static const HelpPage HELP_PAGES[] = {
 };
 static constexpr int HELP_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
 
-// Cities for the list, west to east, so stepping through them walks the time zones.
-struct City {
-  const char *name;
-  float lat, lon;
-};
+#include "Cities.h"
 
-static const City CITIES[] = {
-  { "Honolulu", 21.31f, -157.86f },     { "Anchorage", 61.22f, -149.90f },   { "Vancouver", 49.28f, -123.12f },
-  { "San Francisco", 37.77f, -122.42f }, { "Seattle", 47.61f, -122.33f },     { "Los Angeles", 34.05f, -118.24f },
-  { "Phoenix", 33.45f, -112.07f },      { "Denver", 39.74f, -104.99f },      { "Mexico City", 19.43f, -99.13f },
-  { "Dallas", 32.78f, -96.80f },        { "Houston", 29.76f, -95.37f },      { "Chicago", 41.88f, -87.63f },
-  { "Miami", 25.76f, -80.19f },         { "Toronto", 43.65f, -79.38f },      { "Lima", -12.05f, -77.04f },
-  { "Bogota", 4.71f, -74.07f },         { "New York", 40.71f, -74.01f },     { "Boston", 42.36f, -71.06f },
-  { "Santiago", -33.45f, -70.67f },     { "Buenos Aires", -34.60f, -58.38f }, { "Sao Paulo", -23.55f, -46.63f },
-  { "Rio de Janeiro", -22.91f, -43.17f }, { "Reykjavik", 64.15f, -21.94f },  { "Lisbon", 38.72f, -9.14f },
-  { "Dublin", 53.35f, -6.26f },         { "Madrid", 40.42f, -3.70f },        { "London", 51.51f, -0.13f },
-  { "Paris", 48.86f, 2.35f },           { "Lagos", 6.52f, 3.38f },           { "Brussels", 50.85f, 4.35f },
-  { "Amsterdam", 52.37f, 4.90f },       { "Rome", 41.90f, 12.50f },          { "Berlin", 52.52f, 13.40f },
-  { "Vienna", 48.21f, 16.37f },         { "Stockholm", 59.33f, 18.07f },     { "Warsaw", 52.23f, 21.01f },
-  { "Athens", 37.98f, 23.73f },         { "Helsinki", 60.17f, 24.94f },      { "Johannesburg", -26.20f, 28.05f },
-  { "Istanbul", 41.01f, 28.98f },       { "Kyiv", 50.45f, 30.52f },          { "Cairo", 30.04f, 31.24f },
-  { "Ankara", 39.93f, 32.86f },         { "Nairobi", -1.29f, 36.82f },       { "Moscow", 55.76f, 37.62f },
-  { "Riyadh", 24.71f, 46.68f },         { "Tehran", 35.69f, 51.39f },        { "Dubai", 25.20f, 55.27f },
-  { "Karachi", 24.86f, 67.01f },        { "Mumbai", 19.08f, 72.88f },        { "Delhi", 28.61f, 77.21f },
-  { "Bangalore", 12.97f, 77.59f },      { "Dhaka", 23.81f, 90.41f },         { "Bangkok", 13.76f, 100.50f },
-  { "Singapore", 1.35f, 103.82f },      { "Jakarta", -6.21f, 106.85f },      { "Hong Kong", 22.32f, 114.17f },
-  { "Perth", -31.95f, 115.86f },        { "Beijing", 39.90f, 116.41f },      { "Manila", 14.60f, 120.98f },
-  { "Shanghai", 31.23f, 121.47f },      { "Taipei", 25.03f, 121.57f },       { "Seoul", 37.57f, 126.98f },
-  { "Tokyo", 35.68f, 139.69f },         { "Melbourne", -37.81f, 144.96f },   { "Sydney", -33.87f, 151.21f },
-  { "Auckland", -36.85f, 174.76f },
-};
-static constexpr int CITY_COUNT = sizeof(CITIES) / sizeof(CITIES[0]);
+static int zoneIndex = -1;
+static const char *zoneMessage;
+static int currentZone()
+{
+  for (int i=0; i<CITY_COUNT; i++)
+    if (CITIES[i].rule && !strcmp(CITIES[i].rule, Net_Zone())) return i;
+  return -1;
+}
 
 static const uint8_t CYCLES[] = { 0, 1, 5, 15 };  // auto page, minutes
 
@@ -322,6 +301,11 @@ static void change(int dir)
       board().setBrightness(constrain(to, 5, 100), false);  // the panel shows the level; no overlay
       break;
     }
+    case TIME_ZONE:
+      if (zoneIndex < 0) zoneIndex = currentZone();
+      do { zoneIndex = (zoneIndex + dir + CITY_COUNT) % CITY_COUNT; } while (!CITIES[zoneIndex].rule);
+      zoneMessage = nullptr;
+      break;
     case CITY:
       if (city_idx < 0) city_idx = nearestCity();
       city_idx = (city_idx + dir + CITY_COUNT) % CITY_COUNT;
@@ -504,6 +488,19 @@ static void drawValue()
       value = b < 0 ? String("-") : String(b) + "%";
       break;
     }
+    case TIME_ZONE: {
+      int i = zoneIndex < 0 ? currentZone() : zoneIndex;
+      if (zoneIndex >= 0) value = CITIES[i].name;
+      else {
+        value = Net_Zone();
+        int comma = value.indexOf(',');
+        if (comma >= 0) value = value.substring(0, comma);
+      }
+      note = zoneMessage ? zoneMessage : i < 0 ? "FIXED OFFSET - CHECK ZONE" :
+             zoneIndex >= 0 ? "TAP NAME TO SAVE" :
+             strchr(CITIES[i].rule, ',') ? "ACTIVE - DST RULE" : "ACTIVE - FIXED OFFSET";
+      break;
+    }
     case CITY:
       value = city_idx >= 0 ? CITIES[city_idx].name : settings::city().c_str();
       if (look == Look::Running) note = L("LOOKING UP...", "ARANIYOR...");
@@ -648,6 +645,8 @@ void SettingsUi_Step(int dir)
 {
   if (wifiui::active()) return wifiui::step(dir);
   manual::reset();
+  zoneIndex = -1;
+  zoneMessage = nullptr;
   player::resetStorageUI();
   sel = constrain(sel + dir, 0, ITEM_COUNT - 1);
 }
@@ -671,6 +670,8 @@ void SettingsUi_Select(int item, int page)
 {
   wifiui::close();
   manual::reset();
+  zoneIndex = -1;
+  zoneMessage = nullptr;
   player::resetStorageUI();
   sel = constrain(item, 0, ITEM_COUNT - 1);
   help_page = constrain(page, 0, HELP_COUNT - 1);
@@ -683,6 +684,8 @@ void SettingsUi_Tap(int x, int y)
     int r = constrain((y - ROW_Y + ROW_H / 4) / ROW_H, 0, ROWS - 1);
     player::resetStorageUI();
     manual::reset();
+    zoneIndex = -1;
+    zoneMessage = nullptr;
     sel = listTop() + r;
     return;
   }
@@ -700,6 +703,12 @@ void SettingsUi_Tap(int x, int y)
   }
   if (x < ZONE_L) change(-1);
   else if (x > ZONE_R) change(1);
+  else if (sel == TIME_ZONE) {
+    if (zoneIndex >= 0) {
+      zoneMessage = Net_SetTimezone(CITIES[zoneIndex].rule) ? "SAVED" : "SAVE FAILED";
+      zoneIndex = -1;
+    }
+  }
   else if (sel == CITY) startLookup();
   else if (sel == PAGES) Gadget_PageSetShown(page_sel, !Gadget_PageShown(page_sel));
   else change(1);

@@ -33,10 +33,6 @@ struct Values {
 static Values cur;
 static bool fs_ok = false;
 static std::atomic<uint32_t> ver{1};
-static portMUX_TYPE zoneLock = portMUX_INITIALIZER_UNLOCKED;
-static int pending_off = 0x7fffffff;
-static int applied_off = 0x7fffffff;
-
 static void defaults(Values &v)
 {
   v = Values();
@@ -282,16 +278,12 @@ bool apply(const String &body, String &err)
 {
   Values v = cur;
   if (!parse(body, v, err)) return false;
-  bool moved = fabsf(v.lat - cur.lat) > 0.0001f || fabsf(v.lon - cur.lon) > 0.0001f;
   if (!save(v)) {
     err = "could not write the settings file";
     return false;
   }
   cur = v;
-  portENTER_CRITICAL(&zoneLock);
   ver++;
-  if (moved) pending_off = applied_off = 0x7fffffff;
-  portEXIT_CRITICAL(&zoneLock);
   return true;
 }
 
@@ -331,34 +323,6 @@ int groupCount() { return cur.n_groups; }
 const RadioGroup &group(int i) { return cur.groups[constrain(i, 0, cur.n_groups - 1)]; }
 int stationCount() { return cur.n_stations; }
 const RadioStation &station(int i) { return cur.stations[constrain(i, 0, cur.n_stations - 1)]; }
-
-void setUtcOffset(int seconds, uint32_t revision)
-{
-  portENTER_CRITICAL(&zoneLock);
-  if (revision == ver && seconds >= -43200 && seconds <= 50400 && seconds%900 == 0)
-    pending_off = seconds;
-  portEXIT_CRITICAL(&zoneLock);
-}
-
-void tick()
-{
-  // Resolve the built-in Berlin location without waiting for weather.
-  // Never replace a DST rule with a transient weather offset.
-  if (fabsf(cur.lat-52.52f)<0.1f && fabsf(cur.lon-13.40f)<0.1f) {
-    if (applied_off != 0x7ffffffe) Net_SetTimezone("CET-1CEST,M3.5.0/2,M10.5.0/3");
-    applied_off = 0x7ffffffe;
-    return;
-  }
-  portENTER_CRITICAL(&zoneLock);
-  int off = pending_off;
-  portEXIT_CRITICAL(&zoneLock);
-  if (off == 0x7fffffff || off == applied_off) return;
-  applied_off = off;
-  int minutes = abs(off)/60;
-  char tz[24];
-  snprintf(tz, sizeof(tz), "LOC%s%d:%02d", off >= 0 ? "-" : "", minutes/60, minutes%60);
-  Net_SetTimezone(tz);
-}
 
 }  // namespace settings
 

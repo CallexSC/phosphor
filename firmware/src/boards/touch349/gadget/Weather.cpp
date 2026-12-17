@@ -6,7 +6,7 @@
 
 #include "Settings.h"
 
-// For the city chosen on the settings page; timezone=auto also tells the clock its UTC offset (summer time included).
+// For the city chosen on the settings page; timezone=auto only sets forecast day boundaries.
 static String weatherUrl()
 {
   return "http://api.open-meteo.com/v1/forecast?latitude=" + String(settings::lat(), 4) +
@@ -108,8 +108,6 @@ static bool fetch(uint32_t revision)
 
   WeatherNow w;
   float v;
-  int k = body.indexOf("\"utc_offset_seconds\":");
-  if (k >= 0) settings::setUtcOffset(body.substring(k + 21).toInt(), revision);
   const char *cur = "\"current\":{";
   if (!numberAfter(body, cur, "\"temperature_2m\":", v)) return false;
   w.temp = lroundf(v);

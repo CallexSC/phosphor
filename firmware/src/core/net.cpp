@@ -730,13 +730,18 @@ void Net_ResetWifi()
   Portal_Cancel();
 }
 
-void Net_SetTimezone(const char *posix_tz)
+const char *Net_Zone() { return activeZone.c_str(); }
+
+bool Net_SetTimezone(const char *rule)
 {
-  if (activeZone == posix_tz) return;
-  activeZone = posix_tz;
-  if (prefs.getString("tz", "") != posix_tz && !prefs.putString("tz", posix_tz)) Diag_Event(DiagEvent::ZoneFail);
-  setenv("TZ", posix_tz, 1);
+  if (activeZone == rule) return true;
+  if (!prefs.putString("tz", rule) || prefs.getString("tz", "") != rule || setenv("TZ", rule, 1)) {
+    Diag_Event(DiagEvent::ZoneFail);
+    return false;
+  }
+  activeZone = rule;
   tzset();
   state.dirty = true;
   Diag_Event(DiagEvent::Timezone);
+  return true;
 }
