@@ -1,0 +1,64 @@
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+
+int mode = 0, events = 0;
+constexpr int ADC_CHANNEL_3 = 3, ESP_OK = 0, adc1_handle = 1, cali_handle = 2;
+constexpr float battery_divider = 3;
+using esp_err_t = int;
+int adc_oneshot_read(int,int,int *v) { *v=1900; return mode==1; }
+int adc_cali_raw_to_voltage(int,int,int *v) { *v=1367; return mode==2; }
+enum class DiagEvent { BatteryState, BatteryRaw, BatteryFilter };
+void Diag_Event(DiagEvent,int,int) { ++events; }
+uint32_t millis() { return 100; }
+uint8_t Adc_GetBatteryLevel();
+// PRODUCTION
+int main()
+{
+  assert(backlightDuty(-1)==256 && backlightDuty(0)==256);
+  assert(backlightDuty(5)==150 && backlightDuty(100)==0);
+  for(int n=1;n<=101;n++)
+    assert(backlightDuty(n)<=150 && backlightDuty(n)<=backlightDuty(n-1));
+
+  WakeGuard guard;
+  assert(guard.touchAllowed(false,0) && !guard.touchAllowed(true,0));
+  guard.shutdown(UINT32_MAX-100);
+  assert(!guard.touchAllowed(false,1898) && guard.touchAllowed(false,1899));
+  assert(!guard.touchAllowed(true,3000));
+  guard.shutdown(3000);
+  assert(!guard.touchAllowed(false,4999) && guard.touchAllowed(false,5000));
+
+  for(mode=1;mode<=2;mode++) {
+    int raw;
+    assert(Adc_GetBatteryVoltage(&raw)==0 && raw==-1);
+    Adc_Update();
+    assert(Adc_GetSmoothedVoltage()==0);
+  }
+  assert(events==2);
+  mode=0;
+  Adc_Update();
+  assert(events==5 && Adc_GetBatteryLevel()==95 && !Adc_IsCharging());
+  assert(curvePercent(3)==0 && curvePercent(4.2f)==100);
+  mode=2;
+  Adc_Update();
+  assert(Adc_GetBatteryLevel()==95);
+
+  using namespace rtcCalendar;
+  uint8_t r[]={0,0,0,0,0x59,0x59,0x23,0x29,4,0x02,0x24};
+  assert(decode(r)==1709251199);
+  r[10]=0x26;
+  assert(decode(r)==-1);
+  r[7]=0x28;
+  r[4]|=128;
+  assert(decode(r)==-1);
+  r[4]=0x1a;
+  assert(decode(r)==-1);
+  r[4]=0;
+  r[0]=0x20;
+  assert(decode(r)==-1);
+  assert(offset(0)==86400 && offset(255)==86400);
+  for(int off=-43200;off<=50400;off+=900) assert(offset(tag(off))==off);
+  assert(seconds(2026,1,1,1,0,0)-offset(tag(3600))==1767225600LL);
+  puts("Backlight, shutdown guard, ADC faults and RTC calendar passed.");
+}

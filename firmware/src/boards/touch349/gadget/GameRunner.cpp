@@ -725,13 +725,13 @@ void runnerTick()
     if (sim.dead) {
       die();
     } else if (ev & EV_ARROW) {
-      Radio_Beep(ToneSource::RunnerStep, 1500, 10);
+      Radio_Beep(ToneSource::RunnerArrow, 1500, 10);
     } else if (ev & EV_MILE) {
-      Radio_Beep(ToneSource::RunnerJump, 1318, 22);
+      Radio_Beep(ToneSource::RunnerMile, 1318, 22);
     } else if (ev & EV_JUMP) {
-      Radio_Beep(ToneSource::RunnerA, 740, 18);
+      Radio_Beep(ToneSource::RunnerJump, 740, 18);
     } else if (ev & EV_DUCK) {
-      Radio_Beep(ToneSource::RunnerB, 420, 14);
+      Radio_Beep(ToneSource::RunnerDuck, 420, 14);
     }
   } else if (rs == Rs::Dead && sim.fell && sim.y > -20) {
     sim.y -= 70.0f * dt;  // it falls into the pit

@@ -723,7 +723,10 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     }
   }
 
-  if (wake_.off) { boot_down_ms_ = 0; return; }
+  if (wake_.off && !wake_.touchAllowed(pwr, now_ms)) {
+    boot_down_ms_ = 0;
+    return;
+  }
   bool boot = digitalRead(BOOT_PIN) == LOW;
   if (boot) {
     if (!boot_down_ms_) {
@@ -732,7 +735,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     }
     if (!boot_held_ && now_ms - boot_down_ms_ >= WIFI_RESET_HOLD_MS) {
       boot_held_ = true;
-      setDisplayOn(true);
+      deliberateWake();
       showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Open Settings > Wi-Fi", "Ayarlar > Wi-Fi"));
       delay(1500);
       Net_ResetWifi();
@@ -745,7 +748,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     } else if (tap && display_on_) {
       stepBrightness();
     } else if (tap) {
-      setDisplayOn(true);
+      deliberateWake();
     }
   }
 }

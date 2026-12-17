@@ -50,6 +50,13 @@ with tempfile.TemporaryDirectory() as work:
     for flags in ([], ["/DPHOSPHOR_REQUIRE_PROTECTED_NVS"]):
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+    adc = body(src / "hw/adc_bsp.cpp")
+    lab = "\n".join([body(gadget.parent / "Backlight.h"), body(gadget.parent / "WakeGuard.h"),
+                     body(src / "hw/RtcCalendar.h"), adc[adc.index("float Adc_GetBatteryVoltage"):]])
+    fixture = (root / "tools/lab_contracts.cpp").read_text(encoding="utf-8")
+    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", lab), encoding="utf-8")
+    subprocess.run(args, cwd=work, check=True)
+    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
     crc = test[test.index("uint32_t esp_crc32_le"):test.index("#define strncasecmp")]
     media = crc + body(root / "libraries/ESP32-audioI2S/src/LocalDecode.h") + "\n".join(body(gadget / n) for n in
         ("MusicIndex.h", "MediaCard.h", "MediaCard.cpp", "LocalPlayer.h", "LocalPlayer.cpp"))
