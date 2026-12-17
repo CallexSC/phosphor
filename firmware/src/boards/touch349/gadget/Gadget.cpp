@@ -1070,6 +1070,11 @@ static void dimTick(const DateTime &now)
 void Gadget_Tick(const DateTime &now)
 {
   settings::tick();
+  if (Radio_Shutdown()) {
+    if (ringing) stopAlarm();
+    if (phase == Phase::Done || (phase == Phase::Running && !eggLeftMs())) phase = Phase::Idle;
+    return;
+  }
   hintTick();
   dimTick(now);
   SettingsUi_Tick();

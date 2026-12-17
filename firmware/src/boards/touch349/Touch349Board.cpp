@@ -5,6 +5,7 @@
 
 #include "Touch349Board.h"
 #include "gadget/Apps.h"
+#include "gadget/Radio.h"
 #include "gadget/Settings.h"
 #include "gadget/WifiUi.h"
 #include <Preferences.h>
@@ -162,7 +163,12 @@ void Touch349Board::setExpanderBit(int bit, bool on)
   }
   if (expander_mx_) xSemaphoreTake(expander_mx_, portMAX_DELAY);
   uint8_t value = 0xff;
-  i2c_.i2c_read_buff(expander_, TCA_REG_OUTPUT, &value, 1);
+  // Never write a guessed 0xff on read failure (it would close EXIO6).
+  if (i2c_.i2c_read_buff(expander_, TCA_REG_OUTPUT, &value, 1) != ESP_OK) {
+    if (expander_mx_) xSemaphoreGive(expander_mx_);
+    return;
+  }
+  if (bit == TCA_EXIO_AMP && Radio_Shutdown()) on = false;
   if (on) {
     value |= 1 << bit;
   } else {
@@ -350,7 +356,7 @@ void Touch349Board::stepBrightness()
 // On: the next render unfolds the current page.
 void Touch349Board::setDisplayOn(bool on)
 {
-  if (on == display_on_) {
+  if ((on && wake_.off) || on == display_on_) {
     return;
   }
   level_until_ms_ = 0;
@@ -374,8 +380,20 @@ void Touch349Board::setDisplayOn(bool on)
 // running with the screen off and the next PWR tap wakes it.
 void Touch349Board::powerOff()
 {
+  wake_.shutdown(millis());
+  Radio_SetShutdown(true);
+  setAmp(false);
+  if (Apps_Active()) Apps_Close();
   setDisplayOn(false);
   setPowerLatch(false);
+  touch_x0_ = touch_x_ = -1000;
+}
+
+void Touch349Board::deliberateWake()
+{
+  wake_.off = false;
+  Radio_SetShutdown(false);
+  setDisplayOn(true);
 }
 
 static void fill565(uint16_t *buf, uint16_t color, int count)
@@ -662,13 +680,17 @@ void Touch349Board::checkButtons(uint32_t now_ms)
   } else if (pwr_down_ms_) {
     bool tap = !pwr_held_ && now_ms - pwr_down_ms_ > BUTTON_DEBOUNCE_MS;
     pwr_down_ms_ = 0;
-    if (tap && Gadget_ButtonPressed()) {
+    if (wake_.off && pwr_held_) wake_.shutdown(now_ms);
+    if (tap && wake_.off) {
+      deliberateWake();
+    } else if (tap && Gadget_ButtonPressed()) {
       setDisplayOn(true);
     } else if (tap) {
       setDisplayOn(!display_on_);
     }
   }
 
+  if (wake_.off) { boot_down_ms_ = 0; return; }
   bool boot = digitalRead(BOOT_PIN) == LOW;
   if (boot) {
     if (!boot_down_ms_) {
@@ -709,8 +731,8 @@ bool Touch349Board::keyDown()
     int x = 0, y = 0;
     bool down = readTouch(x, y);
     if (!display_on_) {
-      if (down && !touching_) {
-        setDisplayOn(true);  // a touch wakes the dark screen, and does nothing else
+      if (down && !touching_ && wake_.touchAllowed(digitalRead(PWR_PIN) == LOW, millis())) {
+        deliberateWake();  // a touch wakes the dark screen, and does nothing else
       }
       touching_ = down;
       touch_x0_ = touch_x_ = -1000;  // the release must not turn into a gesture

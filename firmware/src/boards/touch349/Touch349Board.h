@@ -1,4 +1,5 @@
 #pragma once
+#include "WakeGuard.h"
 
 // Waveshare ESP32-S3-Touch-LCD-3.49: 3.49" 172x640 IPS bar, AXS15231B over QSPI with capacitive touch on the same chip,
 // PWM backlight, PCF85063 RTC, battery ADC on GPIO4, TCA9554 expander (EXIO6 = battery power latch), BOOT button on GPIO0.
@@ -142,6 +143,8 @@ class Touch349Board : public Board {
 
   uint32_t pwr_down_ms_ = 0;
   uint32_t boot_down_ms_ = 0;
+  WakeGuard wake_;
+  void deliberateWake();
   bool pwr_held_ = false;   // long press already acted, ignore the release
   bool boot_held_ = false;
   bool pwr_armed_ = false;  // PWR still down from switching the board on: wait for its release first

@@ -12,6 +12,8 @@ enum class RadioState { Off, Connecting, Playing, Failed };
 
 // amp(true/false) switches the speaker amplifier (TCA9554 EXIO7 on this board).
 void Radio_Begin(I2cMasterBus *bus, void (*amp)(bool on));
+bool Radio_Shutdown();
+void Radio_SetShutdown(bool off);
 bool Radio_Ready();
 
 void Radio_Play(int station);  // index into settings::station()

@@ -25,7 +25,8 @@ static I2cMasterBus *bus = nullptr;
 static i2c_master_dev_handle_t codec = nullptr;
 static void (*amp)(bool) = nullptr;
 static Audio *audio = nullptr;
-static volatile bool ready = false;
+static std::atomic<bool> ready{false}, shutdownAudio{false};
+bool Radio_Shutdown() { return shutdownAudio.load(); }
 
 static portMUX_TYPE commandLock = portMUX_INITIALIZER_UNLOCKED;
 static std::atomic<bool> cmd_pending{false}, localSound{false};
@@ -296,9 +297,9 @@ static volatile uint32_t last_sound_ms = 0;
 static bool beepActive()
 {
   portENTER_CRITICAL(&beep_mux);
-  bool on = beep_left > 0 || beep_pos < beep_on_frames;
+  bool on = beep_hz > 0 && (beep_left > 0 || beep_pos < beep_on_frames);
   portEXIT_CRITICAL(&beep_mux);
-  return on && beep_hz > 0;
+  return on;
 }
 
 // Adds the beep to (or writes it into) 48 kHz stereo frames. Works on a copy of the beep state so interrupts stay on
@@ -348,9 +349,22 @@ static void beepMix(int16_t *stereo, int frames, bool replace)
   portEXIT_CRITICAL(&beep_mux);
 }
 
+void Radio_SetShutdown(bool off)
+{
+  portENTER_CRITICAL(&beep_mux);
+  shutdownAudio = off;
+  if (off) {
+    beep_hz = beep_left = beep_on_frames = beep_pos = 0;
+    ++beep_gen;
+  }
+  portEXIT_CRITICAL(&beep_mux);
+  if (off) Radio_Stop();
+}
+
 void Radio_Beep(int hz, int ms, int count, int gap_ms)
 {
   portENTER_CRITICAL(&beep_mux);
+  if (shutdownAudio) { portEXIT_CRITICAL(&beep_mux); return; }
   beep_hz = hz;
   beep_on_frames = ms * 48;
   beep_gap_frames = gap_ms * 48;
@@ -486,7 +500,7 @@ static void radioTask(void *)
       last_sound_ms = millis();
       continue;
     }
-    bool sounding = local || streaming || millis() - last_sound_ms < AMP_OFF_AFTER_MS;
+    bool sounding = !shutdownAudio && (local || streaming || millis() - last_sound_ms < AMP_OFF_AFTER_MS);
     if (sounding != amp_on) {
       amp(sounding);
       amp_on = sounding;
@@ -535,7 +549,7 @@ bool Radio_Ready() { return ready; }
 
 void Radio_Play(int idx)
 {
-  if (idx < 0 || idx >= settings::stationCount()) {
+  if (shutdownAudio || idx < 0 || idx >= settings::stationCount()) {
     return;
   }
   portENTER_CRITICAL(&commandLock);
@@ -549,6 +563,7 @@ void Radio_Play(int idx)
 
 void Radio_PlayUrl(const char *url)
 {
+  if (shutdownAudio) return;
   portENTER_CRITICAL(&commandLock);
   strlcpy(want_url, url, sizeof(want_url));
   want_station = -1;
