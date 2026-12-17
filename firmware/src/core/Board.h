@@ -80,7 +80,7 @@ class Board {
   virtual bool applySettings(const String &body, String &err) { return false; }
 
   virtual DateTime now() = 0;
-  virtual void setTime(const DateTime &t) = 0;
+  virtual bool saveClock(time_t utc) = 0;
   virtual Sensors readSensors() = 0;
   virtual bool keyDown() = 0;
 };

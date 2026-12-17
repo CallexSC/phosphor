@@ -6,6 +6,7 @@
 void Net_Begin();
 void Net_Loop();
 bool Net_Connected();
+bool Clock_Usable();
 bool Net_ClockSynced();  // SNTP has actually set UTC during this boot
 // Captive portal status and SSID for the local Wi-Fi settings page.
 bool Net_SetupActive();

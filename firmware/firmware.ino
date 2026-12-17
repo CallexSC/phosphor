@@ -28,9 +28,6 @@ Board &board()
 #define VOLUME_HOLD_MS 1000
 #define DOUBLE_TAP_MS 400
 
-// Seconds between compile and the sketch running on the board (USB upload).
-#define UPLOAD_DELAY_S 25
-
 DeviceState state;
 
 static int last_second = -1;
@@ -38,48 +35,6 @@ static uint32_t last_sensor_ms = 0;
 static uint32_t last_frame_ms = 0;
 
 static const int VOLUME_STEPS[] = { 25, 45, 65, 85, 100 };
-
-static const char *BUILD_MONTHS[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-
-// Seconds since 2000-01-01, only used to compare the board clock with compile time.
-static uint32_t toSeconds(const DateTime &t)
-{
-  static const int days_before[] = { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
-  uint32_t days = (t.year - 2000) * 365 + (t.year - 2000 + 3) / 4 + days_before[t.month - 1] + (t.day - 1);
-  if (t.month > 2 && (t.year % 4) == 0) {
-    days++;
-  }
-  return ((days * 24 + t.hour) * 60 + t.minute) * 60 + t.second;
-}
-
-// Sets the board clock from the compile timestamp when it is behind it. NTP corrects it once online.
-static void syncClockFromBuild()
-{
-  char mon[4] = { 0 };
-  DateTime build = {};
-  sscanf(__DATE__, "%3s %d %d", mon, &build.day, &build.year);
-  sscanf(__TIME__, "%d:%d:%d", &build.hour, &build.minute, &build.second);
-  build.month = 1;
-  for (int i = 0; i < 12; i++) {
-    if (strcmp(mon, BUILD_MONTHS[i]) == 0) {
-      build.month = i + 1;
-    }
-  }
-
-  DateTime now = board().now();
-  bool valid = now.year >= 2024 && now.month >= 1 && now.month <= 12 && now.day >= 1;
-  if (valid && toSeconds(now) >= toSeconds(build) + UPLOAD_DELAY_S) {
-    return;
-  }
-
-  build.second += UPLOAD_DELAY_S;
-  build.minute += build.second / 60;
-  build.second %= 60;
-  build.hour += build.minute / 60;
-  build.minute %= 60;
-  build.hour %= 24;
-  board().setTime(build);
-}
 
 static void readSensors()
 {
@@ -205,7 +160,6 @@ void setup()
   prefs.begin("rlcd", true);
   applyTheme(prefs.getBool("inverted", false));
   prefs.end();
-  syncClockFromBuild();
   readSensors();
 
   board().showNotice("Phosphor", "Starting...");

@@ -16,6 +16,8 @@
 #include <esp_lcd_panel_io.h>
 #include "ExternLib/axs15231b/esp_lcd_axs15231b.h"
 #include "../../core/net.h"
+#include "../../core/Diagnostics.h"
+#include "../../hw/RtcCalendar.h"
 #include "../../hw/adc_bsp.h"
 #include "../../hw/i2c_equipment.h"
 
@@ -581,16 +583,47 @@ bool Touch349Board::acceptFrame(const uint8_t *buf, size_t len, uint8_t *out) co
   return true;
 }
 
+// Keep RTC estimates out of the system UTC clock and Agenda trust gate.
+static bool rtcValid = false;
+bool Clock_Usable() { return Net_ClockSynced() || rtcValid; }
+
 DateTime Touch349Board::now()
 {
-  rtcTimeStruct_t t;
-  Rtc_GetTime(&t);
-  return { t.year, t.month, t.day, t.hour, t.minute, t.second };
+  settings::tick();  // resolve zone before local conversion and alarm checks
+  static int64_t base = -1, sampled = -1;
+  static int offset = 86400;
+  int64_t elapsed = esp_timer_get_time()/1000000;
+  struct tm t{};
+  time_t instant;
+  if (Net_ClockSynced()) {
+    instant = time(nullptr);
+    localtime_r(&instant, &t);
+  } else {
+    if (sampled < 0 || elapsed >= sampled+60) {
+      int stored = 86400;
+      int64_t value = Rtc_Read(stored);
+      sampled = elapsed;
+      rtcValid = value >= 0;
+      base = rtcValid ? value : 1704067200;  // safe calendar for non-clock pages
+      offset = rtcValid ? stored : 86400;
+      Diag_Event(DiagEvent::RtcRead, rtcValid, offset);
+    }
+    instant = base + elapsed - sampled;
+    if (offset == 86400) gmtime_r(&instant, &t);
+    else {
+      instant -= offset;
+      localtime_r(&instant, &t);
+    }
+  }
+  return { t.tm_year+1900, t.tm_mon+1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec };
 }
 
-void Touch349Board::setTime(const DateTime &t)
+bool Touch349Board::saveClock(time_t utc)
 {
-  Rtc_SetTime(t.year, t.month, t.day, t.hour, t.minute, t.second);
+  struct tm t{};
+  if (!localtime_r(&utc, &t)) return false;
+  int64_t civil = rtcCalendar::seconds(t.tm_year+1900,t.tm_mon+1,t.tm_mday,t.tm_hour,t.tm_min,t.tm_sec);
+  return civil >= 0 && Rtc_Write(t, int(civil-utc));
 }
 
 Sensors Touch349Board::readSensors()

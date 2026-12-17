@@ -46,16 +46,20 @@
 #define OTA_TOKEN ""  // no secrets.h: OTA and the admin endpoints stay disabled
 #endif
 
-#define TZ_ISTANBUL "<+03>-3"
+#define TZ_ISTANBUL "TRT-3"
+static String activeZone;
 #define TIME_RESYNC_MS (6UL * 3600 * 1000)
 
 
 static WebServer server(80);
 static Preferences prefs;
 static bool services_started = false;
-static uint32_t time_synced_ms = 0;
+static std::atomic<bool> clockChanged{false};
 static std::atomic<bool> utcSynced{false};
-bool Net_ClockSynced() { return utcSynced.load(); }
+bool Net_ClockSynced() {
+  time_t now = time(nullptr);
+  return utcSynced.load() && now >= 1704067200LL && now < 4102444800LL;
+}
 
 
 
@@ -470,7 +474,7 @@ static void startServices()
   MDNS.begin(state.name.c_str());
   MDNS.addService("http", "tcp", 80);
   MDNS.addServiceTxt("http", "tcp", "device", "phosphor");
-  configTzTime(prefs.getString("tz", TZ_ISTANBUL).c_str(), "pool.ntp.org", "time.google.com");
+  configTzTime(activeZone.c_str(), "pool.ntp.org", "time.google.com");
   static bool registered = false;
   if (!registered) { setupRoutes(); registered = true; }
   server.begin();
@@ -478,19 +482,21 @@ static void startServices()
   Diag_Event(DiagEvent::Services);
 }
 
-// Copies NTP time into the RTC so the clock stays right offline.
+// Loop owns I2C. Consume SNTP corrections even after the link disappears.
 static void syncTime()
 {
-  if (time_synced_ms && millis() - time_synced_ms < TIME_RESYNC_MS) {
-    return;
+  static bool attempted = false, saved = false;
+  static uint32_t last = 0;
+  if (!Net_ClockSynced()) return;
+  if (clockChanged.exchange(false)) {
+    attempted = false;
+    state.dirty = true;
   }
-  struct tm t;
-  if (!getLocalTime(&t, 0) || t.tm_year < 124) {
-    return;
-  }
-  board().setTime({ t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec });
-  time_synced_ms = millis() | 1;
-  Diag_Event(DiagEvent::TimeSync);
+  if (attempted && millis()-last < (saved ? TIME_RESYNC_MS : 60000UL)) return;
+  attempted = true;
+  last = millis();
+  saved = board().saveClock(time(nullptr));
+  Diag_Event(saved ? DiagEvent::TimeSync : DiagEvent::RtcFail);
 }
 
 static void networkTask(void *)
@@ -535,16 +541,20 @@ static void networkTask(void *)
 
 void Net_Begin()
 {
-#if defined(BOARD_TOUCH349) && !defined(PHOSPHOR_NO_AGENDA)
-  esp_sntp_set_time_sync_notification_cb([](struct timeval *) { utcSynced = true; });
-#endif
+  esp_sntp_set_time_sync_notification_cb([](struct timeval *) {
+    utcSynced = true;
+    clockChanged = true;
+  });
   prefs.begin("rlcd", false);
   state.name = prefs.getString("name", defaultName());
   state.home = Mode::Clock;
   state.mode = Mode::Clock;
   state.image = (uint8_t *)ps_calloc(1, board().frameBytes());
-  String tz = prefs.getString("tz", TZ_ISTANBUL);
-  setenv("TZ", tz.c_str(), 1);
+  activeZone = prefs.getString("tz", TZ_ISTANBUL);
+  // Newlib expects alphabetic names. Preserve the old numeric POSIX suffix.
+  if (activeZone.startsWith("<") && activeZone.indexOf('>') > 0)
+    activeZone = "LOC" + activeZone.substring(activeZone.indexOf('>')+1);
+  setenv("TZ", activeZone.c_str(), 1);
   tzset();
 
   WiFi.onEvent(diagnosticWifiEvent);
@@ -558,6 +568,7 @@ void Net_Begin()
 
 void Net_Loop()
 {
+  syncTime();
   static int last_status = -1;
   static uint32_t revision = 0;
   auto network = Net_Status();
@@ -596,7 +607,6 @@ void Net_Loop()
     return;
   }
   if (!services_started) startServices();
-  syncTime();
   server.handleClient();
 }
 
@@ -666,9 +676,12 @@ void Net_ResetWifi()
 
 void Net_SetTimezone(const char *posix_tz)
 {
-  if (prefs.getString("tz", "") != posix_tz) prefs.putString("tz", posix_tz);
+  if (activeZone == posix_tz) return;
+  activeZone = posix_tz;
+  if (prefs.getString("tz", "") != posix_tz && !prefs.putString("tz", posix_tz)) Diag_Event(DiagEvent::ZoneFail);
   setenv("TZ", posix_tz, 1);
   tzset();
-  time_synced_ms = 0;  // copy the local time into the RTC again
+  clockChanged = true;
+  state.dirty = true;
   Diag_Event(DiagEvent::Timezone);
 }

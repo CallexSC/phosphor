@@ -92,7 +92,7 @@ static int weekdayOf(const String &date)  // "2026-11-19"
   return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
 }
 
-static bool fetch()
+static bool fetch(uint32_t revision)
 {
   HTTPClient http;
   http.setTimeout(8000);
@@ -109,7 +109,7 @@ static bool fetch()
   WeatherNow w;
   float v;
   int k = body.indexOf("\"utc_offset_seconds\":");
-  if (k >= 0) settings::setUtcOffset(body.substring(k + 21).toInt());
+  if (k >= 0) settings::setUtcOffset(body.substring(k + 21).toInt(), revision);
   const char *cur = "\"current\":{";
   if (!numberAfter(body, cur, "\"temperature_2m\":", v)) return false;
   w.temp = lroundf(v);
@@ -149,7 +149,7 @@ static void weatherTask(void *)
       continue;
     }
     uint32_t ver = settings::version();
-    uint32_t wait = fetch() ? REFRESH_MS : RETRY_MS, t0 = millis();
+    uint32_t wait = fetch(ver) ? REFRESH_MS : RETRY_MS, t0 = millis();
     while (millis() - t0 < wait && settings::version() == ver) delay(1000);  // a new city fetches at once
   }
 }

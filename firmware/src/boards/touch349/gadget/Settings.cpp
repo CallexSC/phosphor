@@ -2,6 +2,7 @@
 
 #include "Settings.h"
 #include <LittleFS.h>
+#include <atomic>
 #include <Preferences.h>
 #include <esp_littlefs.h>
 #include <esp_partition.h>
@@ -31,8 +32,9 @@ struct Values {
 
 static Values cur;
 static bool fs_ok = false;
-static uint32_t ver = 1;
-static volatile int pending_off = 0x7fffffff;
+static std::atomic<uint32_t> ver{1};
+static portMUX_TYPE zoneLock = portMUX_INITIALIZER_UNLOCKED;
+static int pending_off = 0x7fffffff;
 static int applied_off = 0x7fffffff;
 
 static void defaults(Values &v)
@@ -281,13 +283,15 @@ bool apply(const String &body, String &err)
   Values v = cur;
   if (!parse(body, v, err)) return false;
   bool moved = fabsf(v.lat - cur.lat) > 0.0001f || fabsf(v.lon - cur.lon) > 0.0001f;
-  cur = v;
-  if (!save(cur)) {
+  if (!save(v)) {
     err = "could not write the settings file";
     return false;
   }
-  if (moved) applied_off = 0x7fffffff;  // new city: take the next offset the weather reports
+  cur = v;
+  portENTER_CRITICAL(&zoneLock);
   ver++;
+  if (moved) pending_off = applied_off = 0x7fffffff;
+  portEXIT_CRITICAL(&zoneLock);
   return true;
 }
 
@@ -328,19 +332,31 @@ const RadioGroup &group(int i) { return cur.groups[constrain(i, 0, cur.n_groups 
 int stationCount() { return cur.n_stations; }
 const RadioStation &station(int i) { return cur.stations[constrain(i, 0, cur.n_stations - 1)]; }
 
-void setUtcOffset(int seconds) { pending_off = seconds; }
+void setUtcOffset(int seconds, uint32_t revision)
+{
+  portENTER_CRITICAL(&zoneLock);
+  if (revision == ver && seconds >= -43200 && seconds <= 50400 && seconds%900 == 0)
+    pending_off = seconds;
+  portEXIT_CRITICAL(&zoneLock);
+}
 
 void tick()
 {
+  // Resolve the built-in Berlin location without waiting for weather.
+  // Never replace a DST rule with a transient weather offset.
+  if (fabsf(cur.lat-52.52f)<0.1f && fabsf(cur.lon-13.40f)<0.1f) {
+    if (applied_off != 0x7ffffffe) Net_SetTimezone("CET-1CEST,M3.5.0/2,M10.5.0/3");
+    applied_off = 0x7ffffffe;
+    return;
+  }
+  portENTER_CRITICAL(&zoneLock);
   int off = pending_off;
+  portEXIT_CRITICAL(&zoneLock);
   if (off == 0x7fffffff || off == applied_off) return;
   applied_off = off;
-  // POSIX TZ counts the other way: UTC+3 is "<+03>-3", UTC+5:30 is "<+0530>-5:30"
-  int a = abs(off) / 60, h = a / 60, m = a % 60;
-  char tz[32];
-  const char *sign = off >= 0 ? "+" : "-", *posix_sign = off >= 0 ? "-" : "";
-  if (m) snprintf(tz, sizeof(tz), "<%s%02d%02d>%s%d:%02d", sign, h, m, posix_sign, h, m);
-  else snprintf(tz, sizeof(tz), "<%s%02d>%s%d", sign, h, posix_sign, h);
+  int minutes = abs(off)/60;
+  char tz[24];
+  snprintf(tz, sizeof(tz), "LOC%s%d:%02d", off >= 0 ? "-" : "", minutes/60, minutes%60);
   Net_SetTimezone(tz);
 }
 

@@ -59,7 +59,7 @@ class Touch349Board : public Board {
   void showNotice(const char *title, const char *line) override;
 
   DateTime now() override;
-  void setTime(const DateTime &t) override;
+  bool saveClock(time_t utc) override;
   Sensors readSensors() override;
   bool keyDown() override;
   void setBrightness(int pct, bool show_level = true) override;

@@ -4,6 +4,7 @@
 #include "i2c_equipment.h"
 #include "i2c_bsp.h"
 #include "SensorPCF85063.hpp"
+#include "RtcCalendar.h"
 
 Shtc3Port::Shtc3Port(I2cMasterBus &i2cbus)
   : i2cbus_(i2cbus) {
@@ -213,17 +214,24 @@ void Rtc_Setup(I2cMasterBus *i2cbus, uint8_t dev_addr) {
   }
 }
 
-void Rtc_SetTime(uint16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute, uint8_t second) {
-  rtc.setDateTime(year, month, day, hour, minute, second);
+int64_t Rtc_Read(int &offset)
+{
+  uint8_t data[11]{};
+  if (I2cbus_->i2c_read_buff(I2cRTCdev, 0, data, sizeof(data)) != ESP_OK) return -1;
+  offset = rtcCalendar::offset(data[3]);
+  return rtcCalendar::decode(data);
 }
 
-void Rtc_GetTime(rtcTimeStruct_t *time) {
-  RTC_DateTime datetime = rtc.getDateTime();
-  time->year = datetime.getYear();
-  time->month = datetime.getMonth();
-  time->day = datetime.getDay();
-  time->hour = datetime.getHour();
-  time->minute = datetime.getMinute();
-  time->second = datetime.getSecond();
-  time->week = datetime.getWeek();
+bool Rtc_Write(const struct tm &local, int offset)
+{
+  auto encode = [](int v) -> uint8_t { return (v/10)*16 + v%10; };
+  uint8_t data[] = {3, rtcCalendar::tag(offset), encode(local.tm_sec), encode(local.tm_min),
+    encode(local.tm_hour), encode(local.tm_mday), encode(local.tm_wday),
+    encode(local.tm_mon+1), encode(local.tm_year-100)};
+  if (!data[1] || I2cbus_->i2c_write_buff(I2cRTCdev, -1, data, sizeof(data)) != ESP_OK) return false;
+  int actualOffset = 0;
+  int64_t actual = Rtc_Read(actualOffset);
+  int64_t expected = rtcCalendar::seconds(local.tm_year+1900,local.tm_mon+1,local.tm_mday,
+                                         local.tm_hour,local.tm_min,local.tm_sec);
+  return actualOffset == offset && (actual == expected || actual == expected+1);
 }

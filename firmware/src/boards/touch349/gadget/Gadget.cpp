@@ -1069,8 +1069,8 @@ static void dimTick(const DateTime &now)
 
 void Gadget_Tick(const DateTime &now)
 {
-  settings::tick();
   if (Radio_Shutdown()) {
+    Study_Tick();  // consume expired intervals while tones are suppressed
     if (ringing) stopAlarm();
     if (phase == Phase::Done || (phase == Phase::Running && !eggLeftMs())) phase = Phase::Idle;
     return;
@@ -1080,7 +1080,7 @@ void Gadget_Tick(const DateTime &now)
   SettingsUi_Tick();
   autoPage();
   int day = now.year * 400 + now.month * 32 + now.day;
-  if (alarm_on && !ringing && now.hour == alarm_h && now.minute == alarm_m && fired_day != day) {
+  if (Clock_Usable() && alarm_on && !ringing && now.hour == alarm_h && now.minute == alarm_m && fired_day != day) {
     fired_day = day;
     startAlarm();
   }
@@ -1116,7 +1116,18 @@ bool Gadget_Draws(Mode m)
 void Gadget_Render(const DateTime &now)
 {
   switch (state.mode) {
-    case Mode::Clock: drawClock(now); break;
+    case Mode::Clock:
+      if (!Clock_Usable()) {
+        clear(BG);
+        text("TIME UNSET - SYNC NEEDED", 100, 72, 3, HOT_INK);
+      } else {
+        drawClock(now);
+        if (!Net_ClockSynced()) {
+          rect(8, 8, 82, 16, BG);
+          text("RTC ONLY", 10, 9, 1, HOT_INK);
+        }
+      }
+      break;
     case Mode::Radio: drawRadio(now); break;
     case Mode::Weather: drawWeather(); break;
     case Mode::Timer: drawTimer(); break;
