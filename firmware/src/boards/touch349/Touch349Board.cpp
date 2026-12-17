@@ -56,7 +56,7 @@
 
 // The panel wants the high byte of each RGB565 pixel first.
 #define SWAP_BYTES true
-#define BRIGHTNESS_MIN_PCT 5  // below this the panel looks switched off
+#include "Backlight.h"
 #define SWIPE_MIN_PX 50
 #define VSWIPE_MIN_PX 34
 #define LONG_PRESS_MS 700
@@ -287,7 +287,7 @@ void Touch349Board::initBacklight()
 void Touch349Board::setDuty(int pct)
 {
   // The backlight driver is active low (as in Waveshare's demo): full duty (256 of 8 bits) is dark, 0 is full light.
-  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, (100 - constrain(pct, 0, 100)) * 256 / 100);
+  ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, backlightDuty(pct));
   ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1);
 }
 
