@@ -25,7 +25,7 @@ struct Catalog {
   bool foreign[2];
   int active, slot, page, examined, folders, skipped, cursor, librarySize;
   int candidates, rank;
-  bool spaceDirty;
+  bool spaceDirty, foundIndex;
   uint32_t epoch, rolling, serial, previousChecksum, previousSkipped;
   Header header;
   Record entries[Page], pivot, item, sample;
@@ -284,7 +284,13 @@ void verified()
   if (w.spaceDirty) refreshSpace();
   w.validated = true;
   if (w.rebuilding || w.updating) return mutate();
-  if (!w.librarySize) return fallback(w.active < 0);
+  if (w.active < 0) return fallback(w.foundIndex);
+  if (!w.librarySize) {
+    w.indexed = true;
+    w.page = total = 0;
+    w.job = Catalog::Idle;
+    return report(State::Empty);
+  }
   loadPage(0);
 }
 
@@ -297,6 +303,7 @@ void verifyNext()
     if (result == FR_NO_FILE || result == FR_NO_PATH) continue;
     if (result != FR_OK) return fallback();
     w.opened = true;
+    w.foundIndex = true;
     w.foreign[w.slot] = true;
     if (f_size(&w.file) >= sizeof(Header)) {
       if (!readExact(&w.header,sizeof(Header))) return fallback();
@@ -324,6 +331,7 @@ void beginIndex(bool update, bool rebuild)
   w.rebuilding = rebuild;
   report(State::Checking);
   if (w.validated && !update && !rebuild) return verified();
+  w.foundIndex = false;
   w.active = w.slot = -1;
   w.foreign[0] = w.foreign[1] = false;
   w.validated = false;
@@ -552,7 +560,7 @@ void open(bool remount)
   work->epoch = epoch;
   work->active = -1;
   refreshSpace();
-  browse();
+  beginIndex(false,false);
 }
 
 void browseStep(int &index)

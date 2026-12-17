@@ -216,6 +216,8 @@ View snapshot()
 {
   portENTER_CRITICAL(&lock);
   View result = published;
+  // booted() or a previous operation can publish while Open is queued.
+  if (pending == Action::Open || pending == Action::Retry) result.card = media::State::Checking;
   if (storageBusy) {
     result.card = control == Storage::Eject ? media::State::Ejecting : media::State::Mounting;
     // A blocked driver does not authorize removal or a second mount.

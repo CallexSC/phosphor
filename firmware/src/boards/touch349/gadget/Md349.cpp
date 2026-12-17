@@ -197,12 +197,13 @@ void draw(const DateTime &)
   } else if (v.card == State::Checking) {
     char line[64];
     snprintf(line,sizeof(line),"%d TRACKS  %d DIR  %d SKIP",v.details.tracks,v.details.folders,v.details.skipped);
-    center(line,320,58,2,ink);
+    center("LOADING LIBRARY",320,39,2,ink);
+    center(line,320,63,2,ink);
     yes.draw("CANCEL",ink);
   } else if (v.card == State::Ready) deck(v, ink);
   else {
     lastIndex = -1;
-    center(cardText(v.card), 320, 72, 3, ink);
+    center(v.card == State::Empty && v.details.problem ? "INDEX ERROR" : cardText(v.card), 320, 72, 3, ink);
     if (canRetry(v.card)) {
       frame(retry.x, retry.y, retry.w, retry.h, edge);
       center("TAP TO RETRY", 320, 111, 2, label);
