@@ -826,6 +826,7 @@ Priorities below are provisional planning categories, not an approved Codex exec
 | H1 | P0 | Reproduce and diagnose battery-only startup failure and apparent shutdown behavior on the spare unit. |
 | H2 | P0 | Reproduce unexplained double beep and investigate audio regression; add bounded source-tagged beep diagnostics. |
 | H3 | P1 | Investigate inaccurate battery state-of-charge telemetry and rapid percentage fluctuations during charging and discharging; verify ADC calibration, voltage conversion, load-dependent voltage sag, charging compensation and percentage smoothing. Establish reliable battery telemetry before implementing automatic battery saver (U5). |
+| H3 | P1 | Additional observation: Battery indicator briefly increased from 86% to 87% during battery-only operation before returning to 86%. Investigate voltage-to-percentage conversion, measurement smoothing and display hysteresis alongside battery calibration.
 | U1 | P0 | Integrate upstream backlight PWM correction; validate off, low brightness, full brightness, fades and wake. |
 | U2 | P0 | Integrate both upstream shutdown latch protections; test touch during and after shutdown, intentional wake, USB and battery transitions. |
 | S4 | P1 | Complete protected NVS enrollment/recovery validation on the spare unit, subject to separate explicit approval for irreversible actions. |
@@ -842,6 +843,13 @@ Priorities below are provisional planning categories, not an approved Codex exec
 | C3 | P2 | Agenda QR-assisted local authorization and optional PIN; review privacy, expiration, recovery and access control. |
 | U6 | P2 | Adapt Move reminder, artwork, background timing and navigation restoration without interrupting playback or bypassing lock. |
 | V1 | Release gate | Complete outstanding physical test plan, resource measurements, security checks, artifact validation, upgrade and rollback testing. |
+| DOC-01 | NA | Prominently document the LAN settings interface, how to find the device's IP address and which additional configuration options are available.
+| UI-01 | NA | Make the configured location label visible on the weather screen, provided it fits the design.
+| DOC-01 | NA | LAN settings interface easily overlooked	Prominently document it in the manual
+| UI-01 | NA | Weather location label missing	Display configured location
+| UI-02 | NA | SET TIME and TIME ZONE poorly positioned	Group under CLOCK
+| UI-03 | NA | Custom weather location methods not discoverable on-device	Expose natively or explicitly advertise LAN configuration
+| UI-04 | NA | Alarm time format: Respect the configured 12/24-hour clock preference in the alarm interface. In 12-hour mode, display an AM/PM indicator to the right of the ALARM heading. Retain the existing hour/minute tap targets, 24-hour cycling behavior and internal alarm storage. No additional touch controls required.
 
 E3 encrypted Agenda, secure boot, full flash encryption and future SD extension architecture remain conditional or deferred as previously documented. No irreversible provisioning, automatic updates, or recipient-device deployment is authorized by this backlog.
 
