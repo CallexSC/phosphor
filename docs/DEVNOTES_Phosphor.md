@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
 **Last updated:** 2026-12-17
-**Status:** Wavy01 dispatched. Wavy02 lab round 1 at `a044769` passed host and both compile gates. Physical validation pending. See §35 and [lab report](LAB_ROUND_1.md).
+**Status:** Wavy01 dispatched. Wavy02 lab round 1 at `a044769` passed host and both compile gates. Physical validation pending. See §35 and [lab report](LAB_ROUND_1.md). Revised roadmap and next Round 2 handoff: §36; deployment remains developer-controlled.
 
 **Historical Christmas status:** Corrected Day 3 development firmware `4d42d7e` physically running on Wavy01; basic functional acceptance and logical test-data cleanup passed on December 15. E1/E2 protected build compiled but not enrolled; S1–S3 implemented and partially hardware-validated. Developer explicitly deferred irreversible enrollment for the Christmas gift; development storage limitations must be disclosed. No general production/security release approval. See sections 26–33, especially section 33 for current evidence, outstanding sanitization and packaging gates, and next-session handoff. Earlier schedules, checklists and pending-test statements are historical unless reaffirmed there.
 
@@ -931,3 +931,64 @@ Both remain below the application, static RAM and asset review thresholds. Bootl
 | `.git/lab-protected-a044769` | phosphor-full.bin | `e6fe87ba35a09064c383e260937d628ce9bb3aff240db65bb557eca7c4881a91` |
 
 Next is the ordered Wavy02 procedure, only under separate developer deployment control. Check actual latch and amplifier state, battery telemetry against a meter, the clock and DST before and after synchronization, index latency, audio attribution and runtime resource margins. Development storage remains plaintext. Protected operation requires verified prior enrollment. Neither build establishes physical privacy or release approval. Preserve both §32 archives and follow the lab report recovery gates.
+
+## 36. Revised Lab roadmap and product decisions — 17 December 2026
+
+This section supersedes the execution order in §§34.5 and 35.4, not their evidence, security limitations or outstanding physical validation requirements. Wavy02 is the laboratory unit; Wavy01 remains on its dispatched firmware unless its owner deliberately chooses an update. Accuracy first, offline first, no mandatory cloud accounts, and economical resource use are the guiding principles. The developer prefers a worthy integration candidate before flashing Wavy02; preserve the independent Christmas and Round 1 archives. No calendar deadline overrides correctness.
+
+### 36.1 Execution order
+
+| Round | Scope | Status |
+|---|---|---|
+| 1 | H1–H4, U1/U2, M1: hardware reliability and diagnostics | Implemented, host/build verified; physical validation pending. H5 withdrawn. |
+| 2 | T1–T3, W1: authoritative timekeeping, RTC migration, offline timezone selection, custom weather location and Agenda time semantics | Next implementation round; feasibility and compatibility review first. |
+| 3 | S4/S5: credential protection and connectivity | Pending; irreversible enrollment requires separate approval. |
+| 4 | A1-next, M2/M3: shared audio ownership, background playback and media compatibility | Pending. |
+| 5 | N1: top-level MD-349 and Agenda, retro organizer UI | Pending. |
+| 6 | U3/U6: alarms and notifications | Pending; depends on reliable timekeeping and audio ownership. |
+| 7 | U4/U5, L1/C3: performance, battery saver, lock and private access | Pending; battery thresholds depend on H3 evidence. |
+| 8 | V1: integrated physical, security, upgrade and rollback acceptance | Release gate, not the first opportunity for physical testing. |
+
+The startup-screen feature (B4, below) is an additional deferred backlog item; schedule independently when the asset and startup lifecycle contracts are understood. After Round 2, review the candidate and decide explicitly whether to deploy it to Wavy02. Do not accumulate further behavioral rounds without reassessing the outstanding physical tests. Preserve isolated commits and matching artifacts for fault isolation. Only the developer flashes or pushes.
+
+### 36.2 T1 — Authoritative timekeeping and RTC integrity
+
+Accuracy takes precedence over convenience for appointments and alarms. Investigate storing UTC directly in the hardware RTC, with one timekeeping owner and one authoritative UTC system clock. Convert to civil time only at the presentation and scheduling boundary. Verify actual RTC/library behavior before adopting this representation. Round 1's local calendar plus offset metadata is a distinct existing format, not a validated migration mechanism.
+
+- Audit all RTC readers/writers, oscillator-stop and calendar validity checks, I2C failure paths, synchronization callbacks, boot sequencing and concurrent consumers.
+- Specify a versioned representation and recovery contract for Christmas, Round 1 and new firmware. Investigate RTC RAM marker and compact durable metadata, including stale marker after rollback, corrupt but plausible metadata, interrupted calendar/marker writes and repeated migration. Do not infer UTC or local time when evidence is ambiguous. Require explicit manual correction or successful synchronization in that case.
+- Prefer UTC if reliable migration and rollback can be achieved. Document any necessary operator steps and limitations; do not silently reinterpret valid-looking legacy time. Verify readback and ensure failed writes cannot mark a clock as trusted.
+- Distinguish invalid/unset, manually set, RTC-retained and NTP-synchronized time. Keep source/quality and persistence status explicit; do not imply that retained time is freshly synchronized. Provide offline manual date/time setting, validated local-to-UTC conversion, and optional NTP without an account. Network failure must not invalidate an otherwise valid clock.
+- Preserve monotonic timers independently of wall-clock changes. Define handling of forward/backward corrections, duplicate notifications, DST gaps/overlaps and timezone changes. No alarm or Agenda calculation should silently rely on invalid time.
+- Test leap years, month/year rollover, supported fractional offsets, DST boundaries, shutdown spanning DST, repeated boots, missing network, failed I2C, failed writes, corrupt metadata, migrations and rollback. Measure actual RTC drift and retention on Wavy02; software cannot guarantee oscillator accuracy.
+
+### 36.3 T2/W1 — Independent timezone and weather configuration
+
+The developer reports that a substantial offline location/timezone selection list already exists. Inspect and reuse it; do not add a wholesale timezone database or duplicate city catalog. Verify whether entries contain actual transition rules or merely locations/fixed offsets. Correct rule coverage where needed for accurate offline time. Preferred timezone choices are Europe/Berlin and Europe/Brussels; preferred weather locations include the developer's municipality (Limbach-Oberfrohna) and the recipient's chosen Belgian municipality, exact latter location not yet specified. Keep personal configuration out of distributed defaults and public logs. Add only missing preferred entries and a small justified selection of others, with exact additions subject to review.
+
+- Separate timezone selection, weather coordinates/display label and device identity. A weather response, IP lookup or weather location change must never silently change the clock's timezone. Changing timezone preserves the absolute instant.
+- Use the existing offline list and compact verified civil-time rules, including Berlin and Brussels DST, without a weather request. Document rule validity horizon and update mechanism. Do not silently substitute a fixed offset for an unsupported DST rule.
+- Retain built-in weather locations and optional explicit IP lookup. The developer reports IP lookup selects Halle rather than the intended municipality; do not treat IP geolocation as precise.
+- Provide custom weather location via bounded city search using an account-free geocoding service if feasible with the existing provider; also allow manual coordinates and a display label without connectivity. Validate coordinate ranges, text length, ambiguous results and persistence. Search and weather retrieval may require Internet; saved location and timezone configuration must not.
+- Migrate existing preferences without overwriting user choices. Reject stale asynchronous responses after location changes. Keep network time, geocoding and weather failures independent. Review request privacy, TLS, timeouts, rate limits and resource usage. Do not add a mandatory service registration.
+
+### 36.4 T3 — Agenda semantics and economical storage
+
+Retain the existing bounded 16-row, recoverable two-generation Agenda store (see §§22–23) unless measured evidence justifies a change. Ordinary local appointments are the current use case. Do not implement overseas/timezone-specific appointments, recurrence or a general calendar database in Round 2.
+
+- Audit current civil-date/time semantics and existing synchronization gate; allow trustworthy offline use where the revised clock validity contract permits. Preserve private editing and snapshot protections.
+- Define local appointments as local civil date/time under the device's selected timezone, with explicit behavior on timezone changes. Reject nonexistent DST times and require an explicit choice for ambiguous times where conversion to an instant is necessary. Preserve existing records without silent reinterpretation; document limitations.
+- Keep a compact versioned format with bounded records, validated lengths and recoverable writes. Reuse existing storage; do not duplicate records into NVS or require microSD for essential appointments. Consider future timezone-specific events as a separately versioned extension only when needed. Any schema change needs migration and rollback evidence.
+- Measure actual serialized size, filesystem overhead, free space and peak RAM; protect essential settings and records from optional assets. Avoid unbounded history and unnecessary flash writes. Encryption remains a separate security decision; do not claim plaintext records are protected at rest.
+
+### 36.5 B4 — Replaceable startup screens (deferred)
+
+Support a small collection of optional, interchangeable startup screens, including humorous fictional designs (e.g. SKYNET MOBILE). These are cosmetic assets only: no network scanning, takeover or other behavior implied by their text. The developer wants to preserve flash space for future embedded applications and experimentation.
+
+Investigate the existing asset pack and rendering pipeline first. Prefer a compact built-in fallback and bounded replaceable data assets rather than embedding multiple full-screen images in executable code. At 640 × 172, a raw one-bit image is 13,760 bytes before headers; actual encoding and supported pixel format must be verified. Consider optional microSD assets through the existing filesystem owner, with no SD dependency for successful boot. Select a bounded format, maximum count/size, validation and fallback behavior; make replacement possible without rebuilding application code where compatible with asset integrity and deployment contracts. Never execute asset contents, delay offline startup for network access, or compromise recovery/diagnostic access. Defer implementation until separately scheduled.
+
+### 36.6 Round 2 handoff and acceptance
+
+Read AGENTS.md, CODEX.md, §§22–23, 34–36, LAB_ROUND_1.md and the current physical plan. Verify Git state and archive integrity. Investigate the existing code and feasible migration before implementation; document design choices and unresolved cases. Keep T1, T2/W1 and T3 separately reviewable. Preserve single owners, privacy gates, bounded diagnostics, matching development/protected builds and existing partition layout. Report application, assets, persistent data and RAM deltas independently; free asset space is not executable space. No new dependency or repartitioning without justification and review.
+
+Run existing host suites and targeted clock/location/Agenda regression tests, both build configurations, crash/storage ELF checks and artifact checks. Update physical validation to include both Round 1 and Round 2, especially RTC retention, legacy/rollback transitions, offline manual time, DST, custom location and appointment correctness. Archive matching source and artifacts with checksums. No flashing, OTA, push or irreversible enrollment is authorized. Physical acceptance and release approval remain pending.
