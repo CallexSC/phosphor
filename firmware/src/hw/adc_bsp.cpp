@@ -4,6 +4,7 @@
 #include <esp_log.h>
 
 #include "adc_bsp.h"
+#include "../core/Diagnostics.h"
 
 static adc_cali_handle_t cali_handle;
 static adc_oneshot_unit_handle_t adc1_handle;
@@ -13,6 +14,7 @@ void Adc_PortInit(float divider) {
   battery_divider = divider;
   adc_cali_curve_fitting_config_t cali_config = {};
   cali_config.unit_id = ADC_UNIT_1;
+  cali_config.chan = ADC_CHANNEL_3;
   cali_config.atten = ADC_ATTEN_DB_12;
   cali_config.bitwidth = ADC_BITWIDTH_12;
   ESP_ERROR_CHECK(adc_cali_create_scheme_curve_fitting(&cali_config, &cali_handle));
@@ -27,17 +29,16 @@ void Adc_PortInit(float divider) {
 }
 
 float Adc_GetBatteryVoltage(int *data) {
-  int value;
+  int value = 0;
   int tage = 0;
   float vol = 0;
   esp_err_t err;
   err = adc_oneshot_read(adc1_handle, ADC_CHANNEL_3, &value);
-  if (err == ESP_OK) {
-    adc_cali_raw_to_voltage(cali_handle, value, &tage);
+  if (err == ESP_OK && adc_cali_raw_to_voltage(cali_handle, value, &tage) == ESP_OK) {
     vol = 0.001 * tage * battery_divider;
   }
   if (data) {
-    *data = value;
+    *data = vol > 0 ? value : -1;
   }
   return vol;
 }
@@ -76,12 +77,16 @@ static uint32_t charge_ref_ms = 0;
 void Adc_Update(void) {
   // Average a few raw reads: one sample jumps by tens of mV while the radio draws current.
   float sum = 0;
-  int ok = 0;
+  int ok = 0, rawSum = 0;
   for (int i = 0; i < 8; i++) {
-    float v = Adc_GetBatteryVoltage(NULL);
-    if (v > 0) { sum += v; ok++; }
+    int raw;
+    float v = Adc_GetBatteryVoltage(&raw);
+    if (v > 0) { rawSum += raw; sum += v; ok++; }
   }
-  if (!ok) return;
+  if (!ok) {
+    Diag_Event(DiagEvent::BatteryState, charging, 0);
+    return;
+  }
   float v = sum / ok;
   smooth_v = smooth_v <= 0 ? v : smooth_v + SMOOTH_ALPHA * (v - smooth_v);
 
@@ -100,10 +105,12 @@ void Adc_Update(void) {
     charge_ref_ms = now;
   }
   if (smooth_v >= CHARGE_FULL_V) charging = true;
+  Diag_Event(DiagEvent::BatteryRaw, (rawSum + ok/2)/ok, lroundf(v*1000));
+  Diag_Event(DiagEvent::BatteryFilter, lroundf(smooth_v*1000), Adc_GetBatteryLevel());
+  Diag_Event(DiagEvent::BatteryState, charging, ok);
 }
 
 float Adc_GetSmoothedVoltage(void) {
-  if (smooth_v <= 0) Adc_Update();
   return smooth_v;
 }
 

@@ -44,6 +44,9 @@
  X(ToneMix,4,"AUD","tone mix src=%ld gen=%ld") \
  X(ToneWrite,4,"AUD","tone write src=%ld bytes=%ld") \
  X(ToneCancel,4,"AUD","tone cancel src=%ld gen=%ld") \
+ X(BatteryRaw,4,"BAT","raw=%ld mv=%ld") \
+ X(BatteryFilter,4,"BAT","filtered_mv=%ld pct=%ld") \
+ X(BatteryState,4,"BAT","inferred_charge=%ld samples=%ld") \
  X(Memory,4,"MEM","")
 #define DIAG_ENUM(n,l,s,f) n,
 enum class DiagEvent : uint8_t { DIAG_EVENTS(DIAG_ENUM) Count };

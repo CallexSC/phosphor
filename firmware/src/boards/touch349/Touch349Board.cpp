@@ -598,7 +598,7 @@ Sensors Touch349Board::readSensors()
   Sensors s;  // no temperature/humidity sensor on this board
   Adc_Update();
   s.battery_v = Adc_GetSmoothedVoltage();
-  s.battery_pct = Adc_GetBatteryLevel();
+  s.battery_pct = s.battery_v > 0 ? Adc_GetBatteryLevel() : -1;
   s.charging = Adc_IsCharging();
   return s;
 }
