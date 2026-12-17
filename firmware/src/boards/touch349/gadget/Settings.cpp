@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "Settings.h"
+#include "Location.h"
 #include <LittleFS.h>
 #include <atomic>
 #include <Preferences.h>
@@ -33,6 +34,24 @@ struct Values {
 static Values cur;
 static bool fs_ok = false;
 static std::atomic<uint32_t> ver{1};
+static portMUX_TYPE weatherLock = portMUX_INITIALIZER_UNLOCKED;
+static WeatherConfig weather{41.01f,28.98f,false,1};
+
+WeatherConfig weatherConfig()
+{
+  portENTER_CRITICAL(&weatherLock);
+  auto copy = weather;
+  portEXIT_CRITICAL(&weatherLock);
+  return copy;
+}
+
+static void publish()
+{
+  portENTER_CRITICAL(&weatherLock);
+  weather = {cur.lat,cur.lon,cur.fahr,++ver};
+  portEXIT_CRITICAL(&weatherLock);
+}
+
 static void defaults(Values &v)
 {
   v = Values();
@@ -89,9 +108,16 @@ static bool parse(const String &body, Values &v, String &err)
     if (eq <= 0) continue;
     String k = line.substring(0, eq), val = line.substring(eq + 1);
     k.trim();
-    if (k == "city") v.city = clean(val, 48);
-    else if (k == "lat") v.lat = val.toFloat();
-    else if (k == "lon") v.lon = val.toFloat();
+    if (k == "city") {
+      if (val.length() > 48 || !clean(val,48).length()) { err = "Invalid city"; return false; }
+      for (char ch : val) if ((unsigned char)ch < 32) { err = "Invalid city"; return false; }
+      v.city = clean(val,48);
+    } else if (k == "lat" || k == "lon") {
+      if (!location::number(val.c_str(), k == "lat" ? 90 : 180, k == "lat" ? v.lat : v.lon)) {
+        err = "Invalid coordinates";
+        return false;
+      }
+    }
     else if (k == "lang") v.tr = val.startsWith("tr");
     else if (k == "h24") v.h24 = val.toInt() != 0;
     else if (k == "unit") v.fahr = val.startsWith("f");
@@ -263,6 +289,7 @@ void begin()
     return;
   }
   cur = v;
+  publish();
   // An existing validated destination also covers a reset after rename
   // but before the marker commit. Never overwrite it with an older source.
   if (importing && !migrateSettings(selected)) {
@@ -283,7 +310,7 @@ bool apply(const String &body, String &err)
     return false;
   }
   cur = v;
-  ver++;
+  publish();
   return true;
 }
 

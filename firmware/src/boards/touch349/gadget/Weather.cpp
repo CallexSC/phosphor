@@ -1,25 +1,27 @@
 #ifdef BOARD_TOUCH349
 
 #include "Weather.h"
+#include "BoundedBody.h"
 #include <HTTPClient.h>
 #include <WiFi.h>
 
 #include "Settings.h"
 
 // For the city chosen on the settings page; timezone=auto only sets forecast day boundaries.
-static String weatherUrl()
+static String weatherUrl(settings::WeatherConfig cfg)
 {
-  return "http://api.open-meteo.com/v1/forecast?latitude=" + String(settings::lat(), 4) +
-         "&longitude=" + String(settings::lon(), 4) +
+  return "http://api.open-meteo.com/v1/forecast?latitude=" + String(cfg.lat, 4) +
+         "&longitude=" + String(cfg.lon, 4) +
          "&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,is_day"
          "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4" +
-         (settings::fahrenheit() ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
+         (cfg.fahr ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "");
 }
 #define REFRESH_MS (20 * 60 * 1000UL)
 #define RETRY_MS (60 * 1000UL)
 
 static SemaphoreHandle_t mx = nullptr;
 static WeatherNow current;
+static uint32_t published;
 
 static Sky skyFromCode(int code)
 {
@@ -88,22 +90,25 @@ static int weekdayOf(const String &date)  // "2026-11-19"
 {
   int y = date.substring(0, 4).toInt(), m = date.substring(5, 7).toInt(), d = date.substring(8, 10).toInt();
   static const int t[] = { 0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4 };
+  if (m < 1 || m > 12 || d < 1 || d > 31) return -1;
   if (m < 3) y--;
   return (y + y / 4 - y / 100 + y / 400 + t[m - 1] + d) % 7;
 }
 
-static bool fetch(uint32_t revision)
+static bool fetch(settings::WeatherConfig cfg)
 {
   HTTPClient http;
   http.setTimeout(8000);
-  if (!http.begin(weatherUrl())) return false;
+  http.setConnectTimeout(5000);
+  if (!http.begin(weatherUrl(cfg))) return false;
   int code = http.GET();
   if (code != 200) {
     Serial.printf("weather: HTTP %d\n", code);
     http.end();
     return false;
   }
-  String body = http.getString();
+  String body;
+  if (!BoundedBody(body,8192).receive(http)) return false;
   http.end();
 
   WeatherNow w;
@@ -125,6 +130,7 @@ static bool fetch(uint32_t revision)
   int n_rain = arrayAfter(body, daily, "\"precipitation_probability_max\":", rains, 4);
   for (int i = 1; i < n && i <= 3; i++) {  // tomorrow and the two days after
     w.next[i - 1].weekday = weekdayOf(dates[i]);
+    if (weekdayOf(dates[i]) < 0) return false;
     w.next[i - 1].t_max = lroundf(maxes[i].toFloat());
     if (i < n_min) w.next[i - 1].t_min = lroundf(mins[i].toFloat());
     if (i < n_rain && rains[i] != "null") w.next[i - 1].rain = lroundf(rains[i].toFloat());
@@ -133,6 +139,11 @@ static bool fetch(uint32_t revision)
   w.valid = true;
   w.fetched_ms = millis();
   xSemaphoreTake(mx, portMAX_DELAY);
+  if (cfg.revision != settings::version()) {
+    xSemaphoreGive(mx);
+    return false;
+  }
+  published = cfg.revision;
   current = w;
   xSemaphoreGive(mx);
   Serial.printf("weather: %d C, %s\n", w.temp, Weather_SkyName(w.sky));
@@ -146,23 +157,23 @@ static void weatherTask(void *)
       delay(5000);
       continue;
     }
-    uint32_t ver = settings::version();
-    uint32_t wait = fetch(ver) ? REFRESH_MS : RETRY_MS, t0 = millis();
-    while (millis() - t0 < wait && settings::version() == ver) delay(1000);  // a new city fetches at once
+    auto cfg = settings::weatherConfig();
+    uint32_t wait = fetch(cfg) ? REFRESH_MS : RETRY_MS, t0 = millis();
+    while (millis() - t0 < wait && settings::version() == cfg.revision) delay(1000);  // a new city fetches at once
   }
 }
 
 void Weather_Begin()
 {
   mx = xSemaphoreCreateMutex();
-  xTaskCreatePinnedToCore(weatherTask, "weather", 6144, nullptr, 1, nullptr, 0);
+  if (mx) xTaskCreatePinnedToCore(weatherTask, "weather", 6144, nullptr, 1, nullptr, 0);
 }
 
 WeatherNow Weather_Get()
 {
   if (!mx) return WeatherNow();
   xSemaphoreTake(mx, portMAX_DELAY);
-  WeatherNow w = current;
+  WeatherNow w = published == settings::version() ? current : WeatherNow();
   xSemaphoreGive(mx);
   return w;
 }

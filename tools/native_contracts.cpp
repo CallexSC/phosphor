@@ -193,6 +193,7 @@ using Values = String;
 Values cur;
 struct { void println(const char *) {} } Serial;
 void defaults(Values &v) { v.clear(); }
+void publish() {}
 bool mountSettings() { return mountOk; }
 String rescueOldSettings() { return "legacy"; }
 bool parse(const String &body, Values &v, String &) { v = body; return !v.empty(); }

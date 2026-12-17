@@ -35,6 +35,8 @@ int volume_pct=60;
 void Radio_Stop() { assert(!depth); ++stops; }
 uint32_t millis() { return 100; }
 uint8_t Adc_GetBatteryLevel();
+#include <cmath>
+#include <cstdlib>
 // PRODUCTION
 int main()
 {
@@ -90,6 +92,11 @@ int main()
   Radio_Beep(ToneSource::Volume,880,60,1,120);
   assert(beepMix(samples,480,false)==4 && last==DiagEvent::ToneMix);
 
+  float coordinate;
+  assert(location::number("-90",90,coordinate) && coordinate==-90);
+  assert(location::number("180",180,coordinate) && coordinate==180);
+  for (auto bad : {"", "nan", "90.1", "5a", "1.1.1", "1e9"})
+    assert(!location::number(bad,90,coordinate));
   using namespace rtcCalendar;
   uint8_t r[]={0,0,0,0,0x59,0x59,0x23,0x29,4,0x02,0x24};
   assert(decode(r)==1709251199);

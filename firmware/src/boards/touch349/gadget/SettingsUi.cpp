@@ -4,7 +4,9 @@
 #include "../../../hw/CivilTime.h"
 #include "WifiUi.h"
 #include "LocalPlayer.h"
-#include <HTTPClient.h>
+#include "BoundedBody.h"
+#include "Location.h"
+#include <atomic>
 #include <Preferences.h>
 #include <WiFi.h>
 #include <ricmoo_qrcode.h>
@@ -125,12 +127,13 @@ static uint32_t wifi_confirm_until = 0;  // "hold again to forget Wi-Fi" is wait
 static uint32_t city_save_at = 0;  // when to save it (stepping stopped), 0 = nothing pending
 
 enum class Look : uint8_t { Idle, Running, Found, Failed };
-static volatile Look look = Look::Idle;
+static Look look = Look::Idle;
 static uint32_t look_done_ms = 0;
-static bool look_saved = false;
+static std::atomic<Look> result{Look::Idle};
+static uint32_t lookupVersion, cityVersion;
 static String look_city;
 static float look_lat = 0, look_lon = 0;
-static constexpr uint32_t NOTE_MS = 4000;  // "found" / "not found" stays this long
+static constexpr uint32_t NOTE_MS = 15000;  // "found" / "not found" stays this long
 
 static void openPrefs()
 {
@@ -202,33 +205,46 @@ static bool jsonNumber(const String &b, const char *key, float &out)
   String k = String("\"") + key + "\":";
   int i = b.indexOf(k);
   if (i < 0) return false;
-  out = b.substring(i + k.length()).toFloat();
-  return true;
+  i += k.length();
+  int j = i;
+  while (j < int(b.length()) && b[j] != ',' && b[j] != '}') ++j;
+  return j < int(b.length()) && location::number(b.substring(i,j).c_str(), !strcmp(key,"lat") ? 90 : 180, out);
+}
+
+static bool lookup()
+{
+  bool ok = false;
+  HTTPClient http;
+  http.setConnectTimeout(4000);
+  http.setTimeout(6000);
+  if (http.begin("http://ip-api.com/json/?fields=status,city,lat,lon")) {
+    if (http.GET() == 200) {
+      String b;
+      ok = BoundedBody(b,1024).receive(http) && b.indexOf("\"success\"") >= 0 && jsonText(b, "city", look_city) && jsonNumber(b, "lat", look_lat) &&
+           jsonNumber(b, "lon", look_lon) && look_city.length() <= 48;
+      for (char ch : look_city) if ((unsigned char)ch < 32) ok = false;
+    }
+    http.end();
+  }
+  return ok;
 }
 
 static void lookupTask(void *)
 {
-  bool ok = false;
-  HTTPClient http;
-  http.setTimeout(6000);
-  if (http.begin("http://ip-api.com/json/?fields=status,city,lat,lon")) {
-    if (http.GET() == 200) {
-      String b = http.getString();
-      ok = b.indexOf("\"success\"") >= 0 && jsonText(b, "city", look_city) && jsonNumber(b, "lat", look_lat) &&
-           jsonNumber(b, "lon", look_lon);
-    }
-    http.end();
-  }
-  look_saved = false;
-  look_done_ms = millis();
-  look = ok ? Look::Found : Look::Failed;
-  state.dirty = true;
+  result.store(lookup() ? Look::Found : Look::Failed);
   vTaskDelete(nullptr);
 }
 
 static void startLookup()
 {
-  if (look == Look::Running) return;
+  if (result.load() != Look::Idle) return;
+  if (look == Look::Found && lookupVersion == settings::version() && millis()-look_done_ms < 15000) {
+    String err;
+    look = settings::apply(String("city=")+look_city+"\nlat="+String(look_lat,4)+"\nlon="+String(look_lon,4)+"\n",err)
+      ? Look::Idle : Look::Failed;
+    look_done_ms = millis();
+    return;
+  }
   if (WiFi.status() != WL_CONNECTED) {
     look = Look::Failed;
     look_done_ms = millis();
@@ -236,8 +252,10 @@ static void startLookup()
   }
   city_save_at = 0;
   city_idx = -1;
+  lookupVersion = settings::version();
   look = Look::Running;
-  if (xTaskCreatePinnedToCore(lookupTask, "iplookup", 6144, nullptr, 1, nullptr, 0) != pdPASS) look = Look::Failed;
+  result = Look::Running;
+  if (xTaskCreatePinnedToCore(lookupTask, "iplookup", 6144, nullptr, 1, nullptr, 0) != pdPASS) result = Look::Failed;
 }
 
 static int nearestCity()
@@ -266,13 +284,22 @@ void SettingsUi_Tick()
   if (city_save_at && (int32_t)(millis() - city_save_at) >= 0) {
     city_save_at = 0;
     const City &c = CITIES[city_idx];
-    apply(cityLine(c.name, c.lat, c.lon));
+    String err;
+    if (cityVersion == settings::version() && !settings::apply(cityLine(c.name,c.lat,c.lon),err)) {
+      look = Look::Failed;
+      look_done_ms = millis();
+    }
     city_idx = -1;
   }
-  if (look == Look::Found && !look_saved) {
-    look_saved = true;
-    apply(cityLine(look_city.c_str(), look_lat, look_lon));
+  Look completed = result.load();
+  if (completed == Look::Found || completed == Look::Failed) {
+    if (look == Look::Running) look = lookupVersion == settings::version() ? completed : Look::Idle;
+    result = Look::Idle;
+    look_done_ms = millis();
+    state.dirty = true;
   }
+  if (look == Look::Found && (lookupVersion != settings::version() || millis()-look_done_ms >= 15000))
+    look = Look::Idle;
 }
 
 static bool wifiConfirming() { return wifi_confirm_until && (int32_t)(wifi_confirm_until - millis()) > 0; }
@@ -309,6 +336,7 @@ static void change(int dir)
     case CITY:
       if (city_idx < 0) city_idx = nearestCity();
       city_idx = (city_idx + dir + CITY_COUNT) % CITY_COUNT;
+      cityVersion = settings::version();
       city_save_at = millis() + 1500;  // save (and fetch the weather) once the stepping stops
       look = Look::Idle;
       break;
@@ -504,8 +532,8 @@ static void drawValue()
     case CITY:
       value = city_idx >= 0 ? CITIES[city_idx].name : settings::city().c_str();
       if (look == Look::Running) note = L("LOOKING UP...", "ARANIYOR...");
-      else if (look == Look::Found && millis() - look_done_ms < NOTE_MS) note = L("FOUND BY YOUR IP", "IP İLE BULUNDU");
-      else if (look == Look::Failed && millis() - look_done_ms < NOTE_MS) note = L("NOT FOUND, TRY THE LIST", "BULUNAMADI, LİSTEDEN SEÇ");
+      else if (look == Look::Found) { value = look_city; note = "IP ESTIMATE - TAP TO SAVE"; }
+      else if (look == Look::Failed && millis() - look_done_ms < NOTE_MS) note = "FAILED - CHECK OR RETRY";
       else note = L("TAP THE NAME: FIND ME BY IP", "İSME DOKUN: IP İLE BUL");
       break;
     case CYCLE: {

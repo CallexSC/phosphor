@@ -75,12 +75,19 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
 
   <section>
     <h2 id="t-loc">Location</h2>
-    <p class="current"><span id="t-now">Weather and time for</span> <b id="city-now"></b></p>
+    <p class="current"><span id="t-now">Weather for</span> <b id="city-now"></b></p>
     <div class="row">
-      <input id="city-q" type="text" placeholder="Search a city" autocomplete="off">
+      <input id="city-q" maxlength="64" type="text" placeholder="Search a city" autocomplete="off">
       <button class="shrink" id="city-go">Search</button>
     </div>
     <ul class="results" id="city-res"></ul>
+    <p>Search sends your query to Open-Meteo. Set the clock zone separately on the device.
+    Use a trusted LAN. Settings and forecasts use unencrypted HTTP.</p>
+    <label>Weather label <input id="label" maxlength="48"></label>
+    <div class="row">
+      <label>Latitude <input id="lat" type="number" step="any" min="-90" max="90"></label>
+      <label>Longitude <input id="lon" type="number" step="any" min="-180" max="180"></label>
+    </div>
   </section>
 
   <section>
@@ -152,7 +159,7 @@ const $ = s => document.querySelector(s);
 let S = { city: '', lat: 0, lon: 0, lang: 'en', h24: '1', unit: 'c', night: '0', hide: '', focus: 25, short: 5, long: 15, groups: [], stations: [] };
 
 const TR = {
-  't-title': 'Ayarlar', 't-sub': 'Kaydet’e basınca cihazda hemen geçerli olur.', 't-loc': 'Konum', 't-now': 'Hava ve saat:',
+  't-title': 'Ayarlar', 't-sub': 'Kaydet’e basınca cihazda hemen geçerli olur.', 't-loc': 'Konum', 't-now': 'Hava durumu:',
   't-disp': 'Ekran', 't-lang': 'Dil', 't-clock': 'Saat', 't-unit': 'Sıcaklık', 't-night': 'Gece kısma (ekran %15)', 't-pages': 'Sayfalar', 't-pages-hint': 'Cihazda kaydırarak gezdiğin sayfalar. İstemediklerinin işaretini kaldır; saat ve bu ayar sayfası hep kalır.', 't-pomo': 'Odak sayacı (dakika)', 't-focus': 'Odak',
   't-short': 'Kısa mola', 't-long': 'Uzun mola', 't-radio': 'Radyo',
   't-radio-hint': 'Her grup radyo ekranında bir buton (en çok 7). Aynı butona tekrar dokununca gruptaki sonraki istasyona geçer.',
@@ -292,21 +299,68 @@ async function test(url) {
   try { await fetch('/cmd', { method: 'POST', body: b }); } catch (e) {}
 }
 
+let searchId = 0, pending;
+function cancelSearch() {
+  ++searchId;
+  if (pending) pending.abort();
+  $('#city-res').textContent = '';
+}
+function syncFields() {
+  $('#label').value = S.city;
+  $('#lat').value = S.lat;
+  $('#lon').value = S.lon;
+}
+function validPlace(name, lat, lon) {
+  return typeof name === 'string' && name.trim().length && !/[\x00-\x1f|]/.test(name) &&
+    new TextEncoder().encode(name).length <= 48 &&
+    Number.isFinite(lat) && Math.abs(lat)<=90 && Number.isFinite(lon) && Math.abs(lon)<=180;
+}
+async function places(response) {
+  if (!response.ok || !response.body) throw Error('Search failed');
+  const reader = response.body.getReader(), data = new Uint8Array(16384);
+  let size = 0;
+  for (;;) {
+    const {value,done} = await reader.read();
+    if (done) break;
+    if (size+value.length > data.length) { reader.cancel(); throw Error('Response too large'); }
+    data.set(value,size);
+    size += value.length;
+  }
+  const rows = JSON.parse(new TextDecoder().decode(data.subarray(0,size))).results;
+  return Array.isArray(rows) ? rows.slice(0,6).filter(c => c &&
+    validPlace(c.name,c.latitude,c.longitude) && [c.admin1,c.admin2,c.country].every(
+      s => s == null || (typeof s === 'string' && s.length<=96))) : [];
+}
+for (const id of ['#label','#lat','#lon','#city-q']) $(id).oninput = () => {
+  cancelSearch();
+  if (id !== '#city-q') dirty();
+};
 $('#city-go').onclick = async () => {
-  const q = $('#city-q').value.trim(); if (!q) return;
-  const ul = $('#city-res'); ul.innerHTML = `<li>${w('loading')}</li>`;
+  cancelSearch();
+  const q = $('#city-q').value.trim(); if (!q || q.length>64) return;
+  const id = searchId, controller = pending = new AbortController();
+  const timer = setTimeout(() => controller.abort(),8000);
+  const ul = $('#city-res'); ul.textContent = w('loading');
   try {
-    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&language=${S.lang}&name=${encodeURIComponent(q)}`);
-    const j = await r.json();
-    ul.innerHTML = '';
-    (j.results || []).forEach(c => {
+    const url = 'https://geocoding-api.open-meteo.com/v1/search?count=6&language=' +
+      encodeURIComponent(S.lang) + '&name=' + encodeURIComponent(q);
+    const rows = await places(await fetch(url,{signal:controller.signal,referrerPolicy:'no-referrer'}));
+    if (id !== searchId) return;
+    ul.textContent = rows.length ? '' : w('found0');
+    for (const c of rows) {
       const li = document.createElement('li');
-      li.innerHTML = `${esc(c.name)}<small>${esc([c.admin1, c.country].filter(Boolean).join(', '))}</small>`;
-      li.onclick = () => { S.city = c.admin1 && c.admin1 !== c.name ? `${c.name}, ${c.admin1}` : c.name; S.lat = c.latitude.toFixed(4); S.lon = c.longitude.toFixed(4); ul.innerHTML = ''; $('#city-q').value = ''; render(); dirty(); };
+      li.textContent = [c.name,c.admin2,c.admin1,c.country,c.latitude.toFixed(3),c.longitude.toFixed(3)]
+        .filter(Boolean).join(', ');
+      li.onclick = () => {
+        if (id !== searchId) return;
+        cancelSearch();
+        S.city = c.name; S.lat = c.latitude.toFixed(4); S.lon = c.longitude.toFixed(4);
+        $('#city-q').value = ''; syncFields(); render(); dirty();
+      };
       ul.appendChild(li);
-    });
-    if (!ul.children.length) ul.innerHTML = `<li>${w('found0')}</li>`;
-  } catch (e) { ul.innerHTML = `<li>${esc(e.message)}</li>`; }
+    }
+  } catch (e) { if (id === searchId) ul.textContent = 'Search failed. Retry or enter coordinates.'; }
+  finally { clearTimeout(timer); }
 };
 $('#city-q').onkeydown = e => { if (e.key === 'Enter') $('#city-go').click(); };
 
@@ -363,6 +417,11 @@ $('#import-file').onchange = async e => {
 };
 
 $('#save').onclick = async () => {
+  cancelSearch();
+  const label = $('#label').value.trim(), lat = $('#lat').valueAsNumber, lon = $('#lon').valueAsNumber;
+  if (!validPlace(label,lat,lon)) return status('Check label (48 bytes) and coordinates','err');
+  S.city = label; S.lat = lat.toFixed(4); S.lon = lon.toFixed(4);
+  $('#city-now').textContent = label;
   try {
     const r = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'X-Phosphor': '1' }, body: serialize() });
     const t = await r.text();
@@ -373,6 +432,7 @@ $('#save').onclick = async () => {
 fetch('/api/settings').then(r => r.text()).then(t => {
   const s = parse(t);
   Object.assign(S, s);
+  syncFields();
   $('#focus').value = S.focus; $('#short').value = S.short; $('#long').value = S.long;
   render(); status('');
 });

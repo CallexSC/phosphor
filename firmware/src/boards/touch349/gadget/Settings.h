@@ -52,6 +52,8 @@ String city();
 // Pages hidden from the ring, by page key ("radio", "snow", ...), as the comma list of the file.
 bool pageHidden(const char *key);
 String hiddenPages();
+struct WeatherConfig { float lat, lon; bool fahr; uint32_t revision; };
+WeatherConfig weatherConfig();
 float lat();
 float lon();
 int focusMin();
