@@ -1,5 +1,17 @@
 # Phosphor Christmas firmware physical validation
 
+## Wavy02 • Lab Round 2 • 17 December 2026
+
+All steps are pending, require separate authorization and use disposable data. Keep Wavy01 untouched. Run the Round 1 sequence below on one integrated candidate, substituting the following clock expectations for its historical step 7. Preserve its power, audio, battery, media and stress checks. Do not mix storage modes or restore a full image over live data.
+
+1. Review the [Round 2 archive and rollback contract](LAB_ROUND_2.md), mode, matching bootloader, partition map and hashes. Verify recovery access first. Use development only under the existing disposable-data policy. No enrollment. Satisfy the entry gates below before credential tests.
+2. On approved fixtures boot offline from Christmas, tagged Round 1, missing witness, corrupted tag, invalid BCD, stopped oscillator and mismatched weekday. Expect TIME UNSET, no daily alarm and all Agenda rows available. Compare registers before and after read. Use a fault fixture for I2C failure and interrupted writes, never induce damage to a live unit.
+3. Pick Berlin then Brussels without a network. Compare the same UTC instant, both 01:00 UTC transitions, leap day, rejected invalid dates, year ends and midnight. Exercise both hour formats, cancel, each occurrence of a repeated hour and gap rejection. Check RTC UNSAVED, recovery after one minute and restart. Verify UTC fields, shifted weekday and marker after a successful correction.
+4. Time shutdown against a trusted reference for minutes and overnight, including across a DST boundary. Check ordinary offline reboot, repeated timezone changes, local-only Wi-Fi, blocked SNTP, independent weather failure and reconnect. Verify forward and backward steps, minute alarms, volume, elapsed countdown and Study continuity. Check India, US, New Zealand and Australia against independent local references.
+5. Keep device name unchanged. Test separate CITY and TIME ZONE previews, cancellation, confirmation, failed saves, restart and migration. Exercise signed manual coordinates on a disconnected LAN, search ambiguity, optional IP estimate, stale responses, invalid input and lost network. Inspect display clipping, public settings exposure, logs and private screen exclusions.
+6. Load synthetic version 1 Agenda rows around midnight and year end. Check both generations, ties, edits, failed writes, deletion recovery consent, invalid UTC, local conflicts after zone changes and re-filtering after each time correction. Record LittleFS used/free before and after each generation, staging peak and session allocation.
+7. Complete Round 1 stress and recovery below. Only on separately authorized rollback fixtures invalidate retention first, verify the downgrade and re-upgrade repeatedly, including old calendar rewrites. Re-establish UTC, civil rules and data compatibility after every switch. Block deployment on any unexplained offset, stale trust, privacy regression, corruption, reset, inadequate runtime margin or failed recovery.
+
 ## Wavy02 • Lab Round 1 • 17 December 2026
 
 Use this sequence for the lab. Earlier section 24, arrival and multi-unit instructions are historical. Leave the dispatched Wavy01 alone. All steps below await developer execution. No step grants permission to flash, provision, erase, force crashes or interrupt writes.

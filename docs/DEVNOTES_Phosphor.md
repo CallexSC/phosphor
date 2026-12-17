@@ -992,3 +992,36 @@ Investigate the existing asset pack and rendering pipeline first. Prefer a compa
 Read AGENTS.md, CODEX.md, §§22–23, 34–36, LAB_ROUND_1.md and the current physical plan. Verify Git state and archive integrity. Investigate the existing code and feasible migration before implementation; document design choices and unresolved cases. Keep T1, T2/W1 and T3 separately reviewable. Preserve single owners, privacy gates, bounded diagnostics, matching development/protected builds and existing partition layout. Report application, assets, persistent data and RAM deltas independently; free asset space is not executable space. No new dependency or repartitioning without justification and review.
 
 Run existing host suites and targeted clock/location/Agenda regression tests, both build configurations, crash/storage ELF checks and artifact checks. Update physical validation to include both Round 1 and Round 2, especially RTC retention, legacy/rollback transitions, offline manual time, DST, custom location and appointment correctness. Archive matching source and artifacts with checksums. No flashing, OTA, push or irreversible enrollment is authorized. Physical acceptance and release approval remain pending.
+
+## 37. Wavy02 Lab Round 2 — 17 December 2026
+
+### 37.1 Decisions and implementation
+
+[Implementation, settings guide and rollback contract](LAB_ROUND_2.md) • [Agenda](AGENDA.md) • [controlled test sequence](PHYSICAL_TEST_PLAN.md). Section 36 remains historical. The Belgian preset is Diest 3293 (Kaggevinne). No person is tied to a default. Work began at a3f71b8, with §36 then committed separately as 8474fea. Round 2 integrated source is 714a0d4.
+
+- T1. SensorLib init writes RAM during its probe. Older calendar writers cannot prove offset provenance. Touch349Board, i2c_equipment, RtcCalendar, CivilTime and net now use checked UTC v2 with RAM 0x5A, shifted weekday and four-byte NVS witness. Never convert uncertain legacy fields. Require explicit correction or validated SNTP. SettingsUi and Gadget distinguish unset, manual, RTC and network time from failed retention. Use FORGET RTC before rollback. No physical verification yet.
+- T2/W1. Cities, Settings, SettingsUi, SettingsPage, Location, BoundedBody and Weather separate identity, zone and weather. Existing name, tz and settings.txt remain. The 76 presets include 72 clock choices. Unsupported rule sets remain weather-only. Fixed offsets are labeled. Manual coordinates and browser geocoding reuse the existing trusted-LAN interface. Lookup requires an explicit tap and confirmation. No background IP discovery or weather writes to TZ. Device HTTP remains unencrypted.
+- T3. Agenda, AgendaData and AgendaPage preserve the 16-row, 912-byte v1 LittleFS generation and recovery checks. Local wall minutes follow the selected zone. Reject skipped or repeated new minutes. Flag changed-zone conflicts without losing rows. A verified retained clock can filter offline. Keep the two plaintext generations, 1,824 bytes plus up to 912 temporary before filesystem overhead. No NVS copies.
+- Host checks passed including both MSVC modes, clock and RTC fault injection, Python rule and privacy contracts, JavaScript Agenda and location cases, compiler log checks and whitespace. See the report for the independent timezone comparison and scope. No new tasks, framebuffer or partition changes. ELF Session is 11,020 bytes in PSRAM when open. Network body caps are 8 KiB forecast and 1 KiB IP plus parsing and transport. Browser search cap is 16 KiB. Runtime peaks, LittleFS overhead and NVS usage require device measurements.
+
+### 37.2 B4 deferred
+
+Keep PHOSPHOR as an homage to the original project, KIDD AUDIO MD-349 as a retro childhood MP3 player, Captain Kidd and MiniDisc reference, SKYNET MOBILE as fictional humor and WAVY as the preferred everyday identity. THE LAB and NO CARRIER remain undecided. Artwork and wording are separate work. Cosmetic only, with no scanning, network takeover or other implied functionality. No startup code or assets added.
+
+### 37.3 Integration evidence
+
+Windows PowerShell ran `./build.ps1 -SkipLibraryInstall -ProtectedKey 0` then `./build.ps1 -SkipLibraryInstall` at 714a0d4, version v2.0.3-53-g714a0d4. No compiler warnings, errors or retries. The development storage warning is intentional. Deltas compare with Round 1 then Christmas in the same mode. Both remain below soft thresholds. Compiler remainder is separate from runtime heap.
+
+| Measurement | Development | Protected |
+|---|---:|---:|
+| Compile / total seconds | 514.85 / 517.08 | 543.64 / 546.14 |
+| Sketch B | 2,214,770 (+4,336 / +7,804) | 2,218,102 (+4,308 / +7,796) |
+| App B | 2,214,912 (+4,336 / +7,792) | 2,218,256 (+4,320 / +7,808) |
+| OTA used | 46.94% | 47.01% |
+| OTA free B | 2,503,680 (−4,336 / −7,792) | 2,500,336 (−4,320 / −7,808) |
+| Static RAM B | 124,448 (+80 / +200) | 124,448 (+80 / +200) |
+| Compiler remainder B | 203,232 (−80 / −200) | 203,232 (−80 / −200) |
+| Assets B | 932,532 (0 / 0) | 932,532 (0 / 0) |
+| Merged B | 16,777,216 (0 / 0) | 16,777,216 (0 / 0) |
+
+Both passed crash privacy, storage ELF and package checks. Each local .git/round2-{development,protected}-714a0d4 archive has 17 verified manifest entries. The [report](LAB_ROUND_2.md#builds-and-archives) records checksums. Existing Christmas and Round 1 archives verified again. Active build is development. No deployment, provisioning, push or release. Next decision is a controlled Wavy02 trial after developer review. Round 1 and Round 2 physical validation and security gates remain open.
