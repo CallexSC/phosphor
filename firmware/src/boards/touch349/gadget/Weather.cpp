@@ -60,8 +60,10 @@ static bool numberAfter(const String &body, const char *section, const char *key
   if (s < 0) return false;
   int k = body.indexOf(key, s + strlen(section));
   if (k < 0) return false;
-  out = body.substring(k + strlen(key)).toFloat();
-  return true;
+  const char *start = body.c_str()+k+strlen(key);
+  char *end;
+  out = strtof(start, &end);
+  return start != end && (*end == ',' || *end == '}') && isfinite(out) && fabsf(out)<10000;
 }
 
 // Values of a JSON array "key":[a,b,c] inside a section.
@@ -146,7 +148,6 @@ static bool fetch(settings::WeatherConfig cfg)
   published = cfg.revision;
   current = w;
   xSemaphoreGive(mx);
-  Serial.printf("weather: %d C, %s\n", w.temp, Weather_SkyName(w.sky));
   return true;
 }
 

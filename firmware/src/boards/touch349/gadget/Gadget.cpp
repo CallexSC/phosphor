@@ -1123,7 +1123,7 @@ void Gadget_Render(const DateTime &now)
       } else {
         drawClock(now);
         if (strcmp(Clock_Status(), "NTP")) {
-          rect(8, 8, 82, 16, BG);
+          rect(8, 8, 94, 16, BG);
           text(Clock_Status(), 10, 9, 1, HOT_INK);
         }
       }

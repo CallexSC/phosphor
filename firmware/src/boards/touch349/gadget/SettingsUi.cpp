@@ -124,7 +124,6 @@ static int xmas = -1;       // holidays: 0 = by the date, 1 = always, 2 = never;
 
 static int city_idx = -1;          // city picked from the list, -1 = the saved one
 static uint32_t wifi_confirm_until = 0;  // "hold again to forget Wi-Fi" is waiting for the second hold until then
-static uint32_t city_save_at = 0;  // when to save it (stepping stopped), 0 = nothing pending
 
 enum class Look : uint8_t { Idle, Running, Found, Failed };
 static Look look = Look::Idle;
@@ -181,7 +180,7 @@ bool SettingsUi_Holidays()
 static void apply(const String &lines)
 {
   String err;
-  if (!settings::apply(lines, err)) Serial.printf("settings: %s\n", err.c_str());
+  if (!settings::apply(lines, err)) Serial.println("settings: save failed");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -250,7 +249,6 @@ static void startLookup()
     look_done_ms = millis();
     return;
   }
-  city_save_at = 0;
   city_idx = -1;
   lookupVersion = settings::version();
   look = Look::Running;
@@ -281,16 +279,8 @@ static String cityLine(const char *name, float lat, float lon)
 void SettingsUi_Tick()
 {
   wifiui::tick(state.mode == Mode::Settings && sel == WIFI && board().displayOn());
-  if (city_save_at && (int32_t)(millis() - city_save_at) >= 0) {
-    city_save_at = 0;
-    const City &c = CITIES[city_idx];
-    String err;
-    if (cityVersion == settings::version() && !settings::apply(cityLine(c.name,c.lat,c.lon),err)) {
-      look = Look::Failed;
-      look_done_ms = millis();
-    }
+  if (city_idx >= 0 && (cityVersion != settings::version() || state.mode != Mode::Settings || sel != CITY))
     city_idx = -1;
-  }
   Look completed = result.load();
   if (completed == Look::Found || completed == Look::Failed) {
     if (look == Look::Running) look = lookupVersion == settings::version() ? completed : Look::Idle;
@@ -337,7 +327,6 @@ static void change(int dir)
       if (city_idx < 0) city_idx = nearestCity();
       city_idx = (city_idx + dir + CITY_COUNT) % CITY_COUNT;
       cityVersion = settings::version();
-      city_save_at = millis() + 1500;  // save (and fetch the weather) once the stepping stops
       look = Look::Idle;
       break;
     case CYCLE: {
@@ -490,7 +479,7 @@ static void tap(int x, int y)
   }
   bool ok = Clock_Manual(choices.utc[choices.count==2 && x>=PX0+270]);
   reset();
-  notice = ok ? Clock_Status() : "SET FAILED";
+  notice = ok ? nullptr : "SET FAILED";
 }
 }
 
@@ -531,7 +520,8 @@ static void drawValue()
     }
     case CITY:
       value = city_idx >= 0 ? CITIES[city_idx].name : settings::city().c_str();
-      if (look == Look::Running) note = L("LOOKING UP...", "ARANIYOR...");
+      if (city_idx >= 0) note = "TAP NAME TO SAVE";
+      else if (look == Look::Running) note = L("LOOKING UP...", "ARANIYOR...");
       else if (look == Look::Found) { value = look_city; note = "IP ESTIMATE - TAP TO SAVE"; }
       else if (look == Look::Failed && millis() - look_done_ms < NOTE_MS) note = "FAILED - CHECK OR RETRY";
       else note = L("TAP THE NAME: FIND ME BY IP", "İSME DOKUN: IP İLE BUL");
@@ -737,7 +727,16 @@ void SettingsUi_Tap(int x, int y)
       zoneIndex = -1;
     }
   }
-  else if (sel == CITY) startLookup();
+  else if (sel == CITY) {
+    if (city_idx < 0) return startLookup();
+    const City &city = CITIES[city_idx];
+    String err;
+    if (cityVersion != settings::version() || !settings::apply(cityLine(city.name,city.lat,city.lon),err)) {
+      look = Look::Failed;
+      look_done_ms = millis();
+    }
+    city_idx = -1;
+  }
   else if (sel == PAGES) Gadget_PageSetShown(page_sel, !Gadget_PageShown(page_sel));
   else change(1);
 }

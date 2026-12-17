@@ -56,6 +56,11 @@ with tempfile.TemporaryDirectory() as work:
     lab = "\n".join([tone, radio[radio.index("static portMUX_TYPE beep_mux"):radio.index("// Called by the audio library")],
                      body(gadget.parent / "Backlight.h"), body(gadget.parent / "WakeGuard.h"),
                      body(src / "hw/RtcCalendar.h"), body(gadget / "Location.h"), adc[adc.index("float Adc_GetBatteryVoltage"):]])
+    net = body(core / "net.cpp")
+    clock = net[net.index("enum class Source"):net.index("// Arduino event callback")]
+    clock += net[net.index("static constexpr uint32_t witness"):net.index("static void networkTask")]
+    clock += "void boot() {" + net[net.index("  int64_t boot ="):net.index("  Diag_Event(DiagEvent::RtcRead")] + "}"
+    lab += (root / "tools/clock_contracts.cpp").read_text().replace("// CLOCK", clock)
     fixture = (root / "tools/lab_contracts.cpp").read_text(encoding="utf-8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", lab), encoding="utf-8")
     subprocess.run(args, cwd=work, check=True)

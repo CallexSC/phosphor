@@ -40,6 +40,7 @@ uint8_t Adc_GetBatteryLevel();
 // PRODUCTION
 int main()
 {
+  clockTest::run();
   assert(backlightDuty(-1)==256 && backlightDuty(0)==256);
   assert(backlightDuty(5)==150 && backlightDuty(100)==0);
   for(int n=1;n<=101;n++)

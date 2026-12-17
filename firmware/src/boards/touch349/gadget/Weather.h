@@ -1,6 +1,6 @@
 #pragma once
 
-// Istanbul weather from Open-Meteo (no key), fetched in a background task every 20 minutes.
+// Selected weather location from Open-Meteo (no key), fetched in a background task every 20 minutes.
 
 #include <Arduino.h>
 

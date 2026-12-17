@@ -303,6 +303,7 @@ String text() { return serialize(cur); }
 
 bool apply(const String &body, String &err)
 {
+  if (body.length() > 32768) { err = "Settings too large"; return false; }
   Values v = cur;
   if (!parse(body, v, err)) return false;
   if (!save(v)) {

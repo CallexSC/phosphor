@@ -61,7 +61,7 @@ static Source source = Source::Unset;
 static bool retained = false, retry = false, maintenance = false;
 static uint32_t lastAttempt;
 static portMUX_TYPE clockLock = portMUX_INITIALIZER_UNLOCKED;
-static struct timeval sample{};
+static struct timeval pendingTime{};
 static int64_t sampleAt;
 
 bool Clock_Usable() { return source != Source::Unset && rtcCalendar::supported(time(nullptr)); }
@@ -78,7 +78,7 @@ extern "C" void sntp_sync_time(struct timeval *tv)
 {
   if (!tv || !rtcCalendar::supported(tv->tv_sec) || tv->tv_usec < 0 || tv->tv_usec >= 1000000) return;
   portENTER_CRITICAL(&clockLock);
-  sample = *tv;
+  pendingTime = *tv;
   sampleAt = esp_timer_get_time();
   portEXIT_CRITICAL(&clockLock);
 }
@@ -542,9 +542,9 @@ bool Clock_Manual(time_t utc) { return !maintenance && correct({utc, 0}, Source:
 static void syncTime()
 {
   portENTER_CRITICAL(&clockLock);
-  auto tv = sample;
+  auto tv = pendingTime;
   auto at = sampleAt;
-  sample = {};
+  pendingTime = {};
   portEXIT_CRITICAL(&clockLock);
   if (maintenance) return;
   if (tv.tv_sec) {
