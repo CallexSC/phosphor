@@ -9,7 +9,7 @@
 namespace startup {
 namespace {
 using namespace vfd;
-bool visible, testing;
+bool visible, testing, firstFramePending;
 uint8_t options;
 uint32_t started;
 char cpu[56], memory[56], storage[56];
@@ -100,27 +100,36 @@ void begin(uint8_t raw, bool preview)
   options = raw;
   testing = preview;
   if (style(raw) == System) measure();
-  started = millis();
+  firstFramePending = true;
   visible = state.dirty = true;
 }
 
 bool cancel()
 {
   if (!visible) return false;
-  visible = false;
+  visible = firstFramePending = false;
   state.dirty = true;
   return true;
 }
 
 void tick(bool interrupted)
 {
-  if (visible && (interrupted || state.mode != (testing ? Mode::Settings : Mode::Clock) ||
-                  expired(millis(), started))) cancel();
+  if (!visible) return;
+  const Mode expected = testing ? Mode::Settings : Mode::Clock;
+  if (interrupted || state.mode != expected ||
+      (!firstFramePending && expired(millis(), started))) cancel();
 }
 
 void draw()
 {
-  uint32_t ms = millis()-started;
+  if (!visible) return;
+  // Sample once so the first frame always gets elapsed time zero, even at wrap.
+  const uint32_t now = millis();
+  if (firstFramePending) {
+    started = now;
+    firstFramePending = false;
+  }
+  const uint32_t ms = now - started;
   clear();
   if (style(options) == System) return systemScreen(ms);
   switch (phase(options, ms)) {

@@ -26,9 +26,20 @@ constexpr int W=640, LIT=1, DIM=2, GHOST=3, BG=0;
 using Ink=int;
 constexpr Ink LIT_INK=1, DIM_INK=2, HOT_INK=3;
 std::string screen;
-void clear() { screen.clear(); }
+int ghostBars, litBars, frames;
+void clear() {
+  screen.clear();
+  ghostBars = litBars = 0;
+  ++frames;
+}
 int textWidth(const char*s,int p) { return int(strlen(s))*6*p; }
-void rect(int x,int y,int w,int h,int) { assert(x>=0 && y>=0 && x+w<=640 && y+h<=172); }
+void rect(int x,int y,int w,int h,int ink) {
+  assert(x>=0 && y>=0 && x+w<=640 && y+h<=172);
+  if(w==7 && y+h/2==86) {
+    ghostBars += ink==GHOST;
+    litBars += ink==LIT;
+  }
+}
 void text(const char*s,int x,int y,int p,Ink ink) {
   rect(x,y,textWidth(s,p),7*p,ink);
   screen+=s;
@@ -43,8 +54,74 @@ struct {
 } prefs;
 // PRODUCTION
 bool saw(const char *s) { return vfd::screen.find(s)!=std::string::npos; }
+// Inspect production drawing calls, including the unlit sweep at elapsed zero.
+void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait) {
+  using namespace startup;
+  state.mode = preview ? Mode::Settings : Mode::Clock;
+  now = request;
+  begin(raw, preview);
+  now += wait;
+  tick(false);
+  assert(active());
+  draw();
+  const uint32_t first = now;
+  if (raw == Kidd) {
+    assert(vfd::ghostBars == 60 && !vfd::litBars && vfd::screen.empty());
+    now = first+1; tick(false); draw();
+    assert(vfd::litBars == 1 && vfd::ghostBars == 59);
+    now = first+220; tick(false); draw();
+    assert(saw("K I D D") && !saw("MD-349"));
+    now = first+800; tick(false); draw();
+    assert(saw("DIGITAL AUDIO SYSTEM"));
+    now = first+1500; tick(false); draw();
+    assert(saw("WELCOME ABOARD"));
+  } else if (raw == System) {
+    assert(saw("PHOSPHOR SYSTEM") && saw("123 MHz") && !saw("INTERNAL HEAP") && !saw(FW_VERSION));
+    now = first+120; tick(false); draw();
+    assert(saw("INTERNAL HEAP") && !saw("PSRAM HEAP"));
+  } else if (raw == (Kidd|Static)) {
+    assert(saw("DIGITAL AUDIO SYSTEM"));
+  } else {
+    assert(saw("INTERNAL HEAP") && saw(FW_VERSION));
+  }
+  now = first+2199; tick(false); assert(active()); draw();
+  now = first+2200; tick(false); assert(!active());
+}
+
+void checkCancellation() {
+  using namespace startup;
+  for (bool rendered : {false,true}) {
+    for (bool preview : {false,true}) {
+      state.mode = preview ? Mode::Settings : Mode::Clock;
+      begin(Kidd,preview);
+      if (rendered) draw();
+      int frames = vfd::frames;
+      assert(cancel() && !cancel()); // touch, display-off or shutdown
+      draw(); assert(vfd::frames == frames);
+      begin(System,preview);
+      if (rendered) draw();
+      tick(true); // alarm, timer, setup or priority prompt
+      assert(!active());
+      begin(Kidd,preview);
+      if (rendered) draw();
+      state.mode = preview ? Mode::Clock : Mode::Settings;
+      tick(false); assert(!active());
+      checkFirstFrame(Kidd,preview,now,10000);
+    }
+  }
+}
+
 int main() {
   using namespace startup;
+  for (unsigned wait : {0u,850u,2300u,10000u}) {
+    for (bool preview : {false,true}) {
+      for (int raw : {int(Kidd),int(System),Kidd|Static,System|Static})
+        checkFirstFrame(raw,preview,17,wait);
+    }
+  }
+  checkFirstFrame(Kidd,false,UINT32_MAX-849,850); // first draw exactly at zero
+  checkFirstFrame(Kidd,true,UINT32_MAX-900,850); // wraps during the sweep
+  checkCancellation();
   for (int i=0;i<256;++i) {
     prefs.saved=i;
     assert(SettingsUi_Startup()==(i<16 ? i : 0));
