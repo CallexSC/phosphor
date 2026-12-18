@@ -1034,7 +1034,7 @@ Both passed crash privacy, storage ELF and package checks. Each local .git/round
 
 ## 38. Golden Master RC — consolidated active backlog, 18 December 2026
 
-This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `30da9ba` (§40); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
+This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `caea854` (§41); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
 
 ### 38.1 P0 — RC feature scope and targeted fixes
 
@@ -1182,3 +1182,34 @@ All below soft review thresholds. Active build matches development. Archives .gi
 ### 40.3 Next decision
 
 Developer-controlled Wavy02 acceptance under §39.3 and §38.6. Also verify Classic on untouched preferences, all four styles across reboot, both toggles, longest name, About consistency, every theme, first-touch skip without activating the underlying page, alarms during preview, PWR/BOOT recovery, offline startup without SD and preview while streaming. Compare actual displayed values against device diagnostics. Return to Classic for isolation or use the independent §39 candidate subject to recovery gates. Release remains blocked on physical audio, privacy, power, recovery and runtime headroom evidence. Keep GM3 partial, GM7 open and all deferred items including lock controls, PIN, further startup themes, replaceable assets, companion ideas, additional codecs and enrollment outside Round 3.
+
+## 41. Lab Round 3 — R3-F01 startup timing correction, 18 December 2026
+
+**Corrected source** `caea854`, Git version `v2.0.3-61-gcaea854`. Started at bdecd1f. Only Startup.cpp and tools/startup_contracts.cpp changed in the source commit. Release labels remain unset.
+
+Before the fix, the unchanged host renderer reached Deck on its first draw after 850 ms and expired before drawing at 2,300 and 10,000 ms. Immediate rendering started in Scan. These are synthetic host delays. No Wavy02 boot time was measured.
+
+Startup now sets an explicit first-frame-pending flag in begin(). The first active draw samples millis() once for both the start and current time. Unsigned subtraction yields zero on that frame and handles rollover. Only elapsed-time expiry waits for a draw. Cancel, priority interruption and unexpected page changes remain effective while pending. A cancelled draw returns immediately. Existing touch, display-off, shutdown, alarm, timer and network setup paths were reviewed. No added task, buffer, delay, persistent setting, dependency or dynamic allocation.
+
+**Host checks passed.** The native fixture compiles the production startup code and inspects its drawing calls. Delays of 0, 850, 2,300 and 10,000 ms covered animated and static KIDD and System in boot and preview modes. Checked the zero-time sweep, phase boundaries, System staging, active at 2,199 ms and expired at 2,200 ms from first draw, cancellation and interruption before and after rendering, repeated requests, wraparound and first draw at zero. Existing preference, greeting, Classic, None and failure checks passed. Also passed all eight regression tests, MSVC native suites, check_lab, Agenda and location JavaScript, compiler log checks and Git whitespace checks.
+
+Windows PowerShell ran `./build.ps1 -SkipLibraryInstall -ProtectedKey 0` then `./build.ps1 -SkipLibraryInstall`. No retries, compiler errors or compiler warnings. Expected development NVS warning. Crash privacy, storage ELF, partition, OTA and package checks passed. Byte deltas compare with §40.
+
+| Metric | Development | Protected |
+|---|---:|---:|
+| Compile / total seconds | 509.90 / 512.09 | 511.45 / 513.81 |
+| Sketch B | 2,220,310 (+36) | 2,223,582 (+36) |
+| App B | 2,220,464 (+48) | 2,223,728 (+32) |
+| OTA remaining B | 2,498,128 (−48) | 2,494,864 (−32) |
+| Static RAM / compiler remainder B | 124,640 / 203,040 (unchanged) | 124,640 / 203,040 (unchanged) |
+| 76 assets / merged B | 932,532 / 16,777,216 (unchanged) | 932,532 / 16,777,216 (unchanged) |
+
+Separate local archives `.git/round3-f01-{development,protected}-caea854` each contain 17 verified files plus SHA256SUMS. Source ZIP revisions verified. All 232 entries in the 14 earlier manifests also verified. Active build matches development. Bootloader, partition bytes and asset payload beyond the version header match §40.
+
+| SHA-256 | Development | Protected |
+|---|---|---|
+| App | b206bc5f2e2c9bbedf0cdd99fdbe1b03da38ef01745b2e791ef47ab6de92eb46 | 9ac2125bc09f353678a668a4a2b9a4c18997c40333ce0c46fcac178a7d9e80e4 |
+| Full | d2a9ce48ff51724de48af73d2300a498f3a85587d3dfa8ce4af7392d31804cf0 | 83abc8e0e4b71a9d638bb175e4760be5ba0410f8ca55a84a7ab6d96f5138b097 |
+| Assets | c2a6453b82e81840556342d4fee9e84a52151deb6de00d923509187794e193fc | same |
+
+**Rollback** to §40 source `30da9ba` with its matching `.git/round3-{development,protected}-30da9ba` archive under existing recovery gates. That candidate retains R3-F01. Classic remains available for isolation. Wavy02 acceptance is pending. Time actual cold starts from the first rendered frame, compare previews and cold boots, check skip and priority events during startup, and retain §§39–40 physical checks. No deployment, push or provisioning.
