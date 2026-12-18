@@ -1034,7 +1034,7 @@ Both passed crash privacy, storage ELF and package checks. Each local .git/round
 
 ## 38. Golden Master RC — consolidated active backlog, 18 December 2026
 
-This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `714a0d4` (§37); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
+This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `30da9ba` (§40); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
 
 ### 38.1 P0 — RC feature scope and targeted fixes
 
@@ -1045,7 +1045,7 @@ This section supersedes the execution order in §§33–36. Christmas Eve is the
 | GM3 / T2/W1, UI-01–03, DOC-01 | On-device settings page alongside existing LAN settings | Round 2 underlying location/time functions implemented, not physically accepted. Group manual date/time and timezone under CLOCK; expose independent weather preset/custom coordinates and label, device identity, and clearly advertise LAN-only options and IP address. Display configured weather label where it fits. Preserve LAN interface, preferences and offline operation; avoid duplicating implemented logic. |
 | GM4 / M1 | MD-349 cold-start library | Round 1 fix implemented, host/build verified. Validate repeated cold boots, loading state, valid empty index, missing card and large library; fix only remaining defects. |
 | GM5 / A1-next | MD-349 background playback | Implemented and host/build checked in §39. Wavy02 pending. Playback survives ordinary display navigation; safe stop/eject, EOF, card removal, fault recovery and explicit radio takeover. |
-| GM6 / A1-next | Radio background playback | Implemented and host/build checked in §39. Wavy02 pending. Playback survives ordinary display navigation; defined pause/resume/stop and network recovery; no simultaneous radio and local playback. |
+| GM6 / A1-next | Radio background playback | Implemented and host/build checked in §39. Wavy02 pending. Playback survives ordinary display navigation. Live stop/reconnect and network recovery, no simultaneous radio and local playback. |
 | GM7 / U1 | Scheduled night dimming regression | Developer reports 15% setting did not take effect during 23:00–07:00 window. Confirm installed build, clock validity, schedule and brightness policy; targeted fix if reproduced. |
 
 ### 38.2 P1 — desirable if feasible within RC window
@@ -1081,7 +1081,7 @@ This section supersedes the execution order in §§33–36. Christmas Eve is the
 | U4/U5 | Centralized performance policy and battery saver; depends on measured audio/indexing headroom and H3. |
 | U6 | Move reminder and artwork, timing and navigation restoration. |
 | L1 extension / C3 | Optional six-digit PIN, Agenda QR authorization, recovery and threat model; UI lock is not encryption. |
-| B4 | Replaceable cosmetic startup screens (§36.5, §37.2). |
+| B4 | Built-in styles host/build verified in §40, Wavy02 pending. Replaceable assets and further themes deferred. |
 | E3 / future | Encrypted Agenda, secure boot, full flash encryption, SD extension architecture and additional codecs; separately scoped. |
 
 ### 38.5 Battery lab evidence — 18 December
@@ -1142,3 +1142,43 @@ Local .git/round3-{development,protected}-d83dd6f archives each verified 17 entr
 4. Compare silent, MD and radio runs on each scene over repeated 30 s diagnostic intervals and a long soak. Record internal free/min/largest, DMA free/largest, PSRAM free/min, stack minima (loop 1 and radio task 5), allocation failures, queue loss, reset reasons and recovery after exit. The separate vendored decoder stack, frame intervals and underruns lack dedicated continuous counters. Check with bounded lab instrumentation where needed, timed video and audible gap counts. Investigate sustained losses or stalls before acceptance. No physical result inferred from compiler RAM.
 
 R3.8–11 remain separate at this checkpoint. GM3 is partial, GM4 awaits confirmation, GM7 needs reproduction. Retain the remaining §38 priorities and deferred scope.
+
+## 40. Lab Round 3 — final integration and startup, 18 December 2026
+
+### 40.1 Result and controls
+
+R3.1–7 are independently recoverable at d83dd6f with documentation checkpoint 642a981. R3.8–11 are implemented at 30da9ba, version v2.0.3-59-g30da9ba. All eleven have host and compile evidence only. No new Wavy02 trial, recipient update, release assignment, push or provisioning.
+
+- **R3.8** Maintain PHOSPHOR_RELEASE and PHOSPHOR_BUILD_INDEX as quoted labels in firmware/src/core/Release.h only when assigning a release. Both remain UNSET. Preserve leading zeros if assigned. Compiling never advances either. About and System show the same labels, configuration and existing Git-derived FW_VERSION. No build override used. Keep the revision and packaging flow unchanged.
+- **R3.9** System stages a snapshot from detected CPU model, cores and current MHz, internal 8-bit heap total and free, allocatable PSRAM heap and detected physical flash. KiB units. Optional memory fields show N/A when unavailable. No claim about total installed SRAM or a successful self-test.
+- **R3.10** KIDD uses a segment sweep, original stepped skull and crossed bones, MD-349 deck and optional device-name greeting. Startup.cpp and Startup.h use the VFD canvas, palette and existing frame scheduler. The animation lasts 2.2 seconds by elapsed time, requesting 50 ms frames. No sound, new task, asset, framebuffer or network/SD wait. Three 56-byte static text buffers plus small flags and timer. Confirm runtime costs during preview with audio.
+- **R3.11** In Settings → Startup tap STYLE to cycle Classic (default), Phosphor System, KIDD MD-349 and None. Tap Animation or Greeting to toggle for the two new styles. Preview shows the saved choice. Tap to skip. Static mode shows the final panel. Identity comes from the existing local hostname, bounded to 31 characters. No additional LAN controls. SettingsUi stores a single byte under ui/startup, with two style bits and animation/greeting opt-outs. Invalid bytes fall back to Classic. Failed writes leave the previous choice active. NVS overhead requires physical measurement.
+- firmware.ino keeps the original Classic notice. New styles start after Net_Begin loads identity and run alongside normal initialization. Gadget, Touch349Board and Touch349Ui handle skip, notices, page changes, power and alarm/timer priority. The first-visit hint waits for presentation exit. No change to existing audio initialization.
+
+### 40.2 Verification and resource comparison
+
+Re-ran §39 host suites and added startup_contracts.cpp to check_native.py. Passed preference validation across all 256 bytes, simulated persistence and failure, timeout across millis wrap, skip/preview, fallback, missing optional information, text bounds, truncation and greeting suppression. Additional temporary MSVC render used production VFD code and synthetic data for Agenda and KIDD. This checks host geometry only.
+
+Same commands and verification as §39.2. Protected first, development last. No retries, compiler errors or compiler warnings. Expected development storage warning. Both passed crash map, storage ELF and package gates. Deltas in bytes compare with primary §39 then Round 2 §37.
+
+| Metric | Development | Protected |
+|---|---:|---:|
+| Compile / total seconds | 522.48 / 524.66 | 519.77 / 521.94 |
+| Sketch | 2,220,274 (+3,676 / +5,504) | 2,223,546 (+3,572 / +5,444) |
+| App | 2,220,416 (+3,664 / +5,504) | 2,223,696 (+3,568 / +5,440) |
+| OTA used / free B | 47.06% / 2,498,176 | 47.13% / 2,494,896 |
+| Static RAM | 124,640 (+176 / +192) | 124,640 (+176 / +192) |
+| Compiler remainder | 203,040 | 203,040 |
+| Assets / merged | 76, 932,532 / 16,777,216 | 76, 932,532 / 16,777,216 |
+
+All below soft review thresholds. Active build matches development. Archives .git/round3-{development,protected}-30da9ba have 17 files each plus SHA256SUMS. Final recheck verified 168 entries across ten archives and all four Round 3 source ZIPs against the respective Git revisions. Bootloaders, partitions and assets after the 28-byte header match Round 2.
+
+| SHA-256 | Development | Protected |
+|---|---|---|
+| App | eacffa9cbb1996d80111e65bbc270ac0f29b17d1f66419d3dd6050f374e9a847 | 6a35d946f84592d77ddd796d6adbb605c605d69c1e8176f309b54ad4f92d994a |
+| Full | 1410eae7702edf60b231835580092c932c10d225d7f8465381e1fead2de6f9d7 | e449480807827a676eedafd060ad51222790e35be12fa507da6254fe8448d4d8 |
+| Assets | 190ee69b8203e004d01421f29508d5bef2c2d2eb6ec667f0a1dc5a2ad8c5cd28 | same |
+
+### 40.3 Next decision
+
+Developer-controlled Wavy02 acceptance under §39.3 and §38.6. Also verify Classic on untouched preferences, all four styles across reboot, both toggles, longest name, About consistency, every theme, first-touch skip without activating the underlying page, alarms during preview, PWR/BOOT recovery, offline startup without SD and preview while streaming. Compare actual displayed values against device diagnostics. Return to Classic for isolation or use the independent §39 candidate subject to recovery gates. Release remains blocked on physical audio, privacy, power, recovery and runtime headroom evidence. Keep GM3 partial, GM7 open and all deferred items including lock controls, PIN, further startup themes, replaceable assets, companion ideas, additional codecs and enrollment outside Round 3.
