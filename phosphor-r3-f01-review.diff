@@ -1,0 +1,205 @@
+diff --git a/docs/DEVNOTES_Phosphor.md b/docs/DEVNOTES_Phosphor.md
+index a9276ac..f583696 100644
+--- a/docs/DEVNOTES_Phosphor.md
++++ b/docs/DEVNOTES_Phosphor.md
+@@ -1034,7 +1034,7 @@ Both passed crash privacy, storage ELF and package checks. Each local .git/round
+ 
+ ## 38. Golden Master RC — consolidated active backlog, 18 December 2026
+ 
+-This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `30da9ba` (§40); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
++This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `caea854` (§41); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
+ 
+ ### 38.1 P0 — RC feature scope and targeted fixes
+ 
+@@ -1182,3 +1182,34 @@ All below soft review thresholds. Active build matches development. Archives .gi
+ ### 40.3 Next decision
+ 
+ Developer-controlled Wavy02 acceptance under §39.3 and §38.6. Also verify Classic on untouched preferences, all four styles across reboot, both toggles, longest name, About consistency, every theme, first-touch skip without activating the underlying page, alarms during preview, PWR/BOOT recovery, offline startup without SD and preview while streaming. Compare actual displayed values against device diagnostics. Return to Classic for isolation or use the independent §39 candidate subject to recovery gates. Release remains blocked on physical audio, privacy, power, recovery and runtime headroom evidence. Keep GM3 partial, GM7 open and all deferred items including lock controls, PIN, further startup themes, replaceable assets, companion ideas, additional codecs and enrollment outside Round 3.
++
++## 41. Lab Round 3 — R3-F01 startup timing correction, 18 December 2026
++
++**Corrected source** `caea854`, Git version `v2.0.3-61-gcaea854`. Started at bdecd1f. Only Startup.cpp and tools/startup_contracts.cpp changed in the source commit. Release labels remain unset.
++
++Before the fix, the unchanged host renderer reached Deck on its first draw after 850 ms and expired before drawing at 2,300 and 10,000 ms. Immediate rendering started in Scan. These are synthetic host delays. No Wavy02 boot time was measured.
++
++Startup now sets an explicit first-frame-pending flag in begin(). The first active draw samples millis() once for both the start and current time. Unsigned subtraction yields zero on that frame and handles rollover. Only elapsed-time expiry waits for a draw. Cancel, priority interruption and unexpected page changes remain effective while pending. A cancelled draw returns immediately. Existing touch, display-off, shutdown, alarm, timer and network setup paths were reviewed. No added task, buffer, delay, persistent setting, dependency or dynamic allocation.
++
++**Host checks passed.** The native fixture compiles the production startup code and inspects its drawing calls. Delays of 0, 850, 2,300 and 10,000 ms covered animated and static KIDD and System in boot and preview modes. Checked the zero-time sweep, phase boundaries, System staging, active at 2,199 ms and expired at 2,200 ms from first draw, cancellation and interruption before and after rendering, repeated requests, wraparound and first draw at zero. Existing preference, greeting, Classic, None and failure checks passed. Also passed all eight regression tests, MSVC native suites, check_lab, Agenda and location JavaScript, compiler log checks and Git whitespace checks.
++
++Windows PowerShell ran `./build.ps1 -SkipLibraryInstall -ProtectedKey 0` then `./build.ps1 -SkipLibraryInstall`. No retries, compiler errors or compiler warnings. Expected development NVS warning. Crash privacy, storage ELF, partition, OTA and package checks passed. Byte deltas compare with §40.
++
++| Metric | Development | Protected |
++|---|---:|---:|
++| Compile / total seconds | 509.90 / 512.09 | 511.45 / 513.81 |
++| Sketch B | 2,220,310 (+36) | 2,223,582 (+36) |
++| App B | 2,220,464 (+48) | 2,223,728 (+32) |
++| OTA remaining B | 2,498,128 (−48) | 2,494,864 (−32) |
++| Static RAM / compiler remainder B | 124,640 / 203,040 (unchanged) | 124,640 / 203,040 (unchanged) |
++| 76 assets / merged B | 932,532 / 16,777,216 (unchanged) | 932,532 / 16,777,216 (unchanged) |
++
++Separate local archives `.git/round3-f01-{development,protected}-caea854` each contain 17 verified files plus SHA256SUMS. Source ZIP revisions verified. All 232 entries in the 14 earlier manifests also verified. Active build matches development. Bootloader, partition bytes and asset payload beyond the version header match §40.
++
++| SHA-256 | Development | Protected |
++|---|---|---|
++| App | b206bc5f2e2c9bbedf0cdd99fdbe1b03da38ef01745b2e791ef47ab6de92eb46 | 9ac2125bc09f353678a668a4a2b9a4c18997c40333ce0c46fcac178a7d9e80e4 |
++| Full | d2a9ce48ff51724de48af73d2300a498f3a85587d3dfa8ce4af7392d31804cf0 | 83abc8e0e4b71a9d638bb175e4760be5ba0410f8ca55a84a7ab6d96f5138b097 |
++| Assets | c2a6453b82e81840556342d4fee9e84a52151deb6de00d923509187794e193fc | same |
++
++**Rollback** to §40 source `30da9ba` with its matching `.git/round3-{development,protected}-30da9ba` archive under existing recovery gates. That candidate retains R3-F01. Classic remains available for isolation. Wavy02 acceptance is pending. Time actual cold starts from the first rendered frame, compare previews and cold boots, check skip and priority events during startup, and retain §§39–40 physical checks. No deployment, push or provisioning.
+diff --git a/firmware/src/boards/touch349/gadget/Startup.cpp b/firmware/src/boards/touch349/gadget/Startup.cpp
+index 677e329..6501aa5 100644
+--- a/firmware/src/boards/touch349/gadget/Startup.cpp
++++ b/firmware/src/boards/touch349/gadget/Startup.cpp
+@@ -9,7 +9,7 @@
+ namespace startup {
+ namespace {
+ using namespace vfd;
+-bool visible, testing;
++bool visible, testing, firstFramePending;
+ uint8_t options;
+ uint32_t started;
+ char cpu[56], memory[56], storage[56];
+@@ -100,27 +100,36 @@ void begin(uint8_t raw, bool preview)
+   options = raw;
+   testing = preview;
+   if (style(raw) == System) measure();
+-  started = millis();
++  firstFramePending = true;
+   visible = state.dirty = true;
+ }
+ 
+ bool cancel()
+ {
+   if (!visible) return false;
+-  visible = false;
++  visible = firstFramePending = false;
+   state.dirty = true;
+   return true;
+ }
+ 
+ void tick(bool interrupted)
+ {
+-  if (visible && (interrupted || state.mode != (testing ? Mode::Settings : Mode::Clock) ||
+-                  expired(millis(), started))) cancel();
++  if (!visible) return;
++  const Mode expected = testing ? Mode::Settings : Mode::Clock;
++  if (interrupted || state.mode != expected ||
++      (!firstFramePending && expired(millis(), started))) cancel();
+ }
+ 
+ void draw()
+ {
+-  uint32_t ms = millis()-started;
++  if (!visible) return;
++  // Sample once so the first frame always gets elapsed time zero, even at wrap.
++  const uint32_t now = millis();
++  if (firstFramePending) {
++    started = now;
++    firstFramePending = false;
++  }
++  const uint32_t ms = now - started;
+   clear();
+   if (style(options) == System) return systemScreen(ms);
+   switch (phase(options, ms)) {
+diff --git a/tools/startup_contracts.cpp b/tools/startup_contracts.cpp
+index 4bc0590..3922f66 100644
+--- a/tools/startup_contracts.cpp
++++ b/tools/startup_contracts.cpp
+@@ -26,9 +26,20 @@ constexpr int W=640, LIT=1, DIM=2, GHOST=3, BG=0;
+ using Ink=int;
+ constexpr Ink LIT_INK=1, DIM_INK=2, HOT_INK=3;
+ std::string screen;
+-void clear() { screen.clear(); }
++int ghostBars, litBars, frames;
++void clear() {
++  screen.clear();
++  ghostBars = litBars = 0;
++  ++frames;
++}
+ int textWidth(const char*s,int p) { return int(strlen(s))*6*p; }
+-void rect(int x,int y,int w,int h,int) { assert(x>=0 && y>=0 && x+w<=640 && y+h<=172); }
++void rect(int x,int y,int w,int h,int ink) {
++  assert(x>=0 && y>=0 && x+w<=640 && y+h<=172);
++  if(w==7 && y+h/2==86) {
++    ghostBars += ink==GHOST;
++    litBars += ink==LIT;
++  }
++}
+ void text(const char*s,int x,int y,int p,Ink ink) {
+   rect(x,y,textWidth(s,p),7*p,ink);
+   screen+=s;
+@@ -43,8 +54,74 @@ struct {
+ } prefs;
+ // PRODUCTION
+ bool saw(const char *s) { return vfd::screen.find(s)!=std::string::npos; }
++// Inspect production drawing calls, including the unlit sweep at elapsed zero.
++void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait) {
++  using namespace startup;
++  state.mode = preview ? Mode::Settings : Mode::Clock;
++  now = request;
++  begin(raw, preview);
++  now += wait;
++  tick(false);
++  assert(active());
++  draw();
++  const uint32_t first = now;
++  if (raw == Kidd) {
++    assert(vfd::ghostBars == 60 && !vfd::litBars && vfd::screen.empty());
++    now = first+1; tick(false); draw();
++    assert(vfd::litBars == 1 && vfd::ghostBars == 59);
++    now = first+220; tick(false); draw();
++    assert(saw("K I D D") && !saw("MD-349"));
++    now = first+800; tick(false); draw();
++    assert(saw("DIGITAL AUDIO SYSTEM"));
++    now = first+1500; tick(false); draw();
++    assert(saw("WELCOME ABOARD"));
++  } else if (raw == System) {
++    assert(saw("PHOSPHOR SYSTEM") && saw("123 MHz") && !saw("INTERNAL HEAP") && !saw(FW_VERSION));
++    now = first+120; tick(false); draw();
++    assert(saw("INTERNAL HEAP") && !saw("PSRAM HEAP"));
++  } else if (raw == (Kidd|Static)) {
++    assert(saw("DIGITAL AUDIO SYSTEM"));
++  } else {
++    assert(saw("INTERNAL HEAP") && saw(FW_VERSION));
++  }
++  now = first+2199; tick(false); assert(active()); draw();
++  now = first+2200; tick(false); assert(!active());
++}
++
++void checkCancellation() {
++  using namespace startup;
++  for (bool rendered : {false,true}) {
++    for (bool preview : {false,true}) {
++      state.mode = preview ? Mode::Settings : Mode::Clock;
++      begin(Kidd,preview);
++      if (rendered) draw();
++      int frames = vfd::frames;
++      assert(cancel() && !cancel()); // touch, display-off or shutdown
++      draw(); assert(vfd::frames == frames);
++      begin(System,preview);
++      if (rendered) draw();
++      tick(true); // alarm, timer, setup or priority prompt
++      assert(!active());
++      begin(Kidd,preview);
++      if (rendered) draw();
++      state.mode = preview ? Mode::Clock : Mode::Settings;
++      tick(false); assert(!active());
++      checkFirstFrame(Kidd,preview,now,10000);
++    }
++  }
++}
++
+ int main() {
+   using namespace startup;
++  for (unsigned wait : {0u,850u,2300u,10000u}) {
++    for (bool preview : {false,true}) {
++      for (int raw : {int(Kidd),int(System),Kidd|Static,System|Static})
++        checkFirstFrame(raw,preview,17,wait);
++    }
++  }
++  checkFirstFrame(Kidd,false,UINT32_MAX-849,850); // first draw exactly at zero
++  checkFirstFrame(Kidd,true,UINT32_MAX-900,850); // wraps during the sweep
++  checkCancellation();
+   for (int i=0;i<256;++i) {
+     prefs.saved=i;
+     assert(SettingsUi_Startup()==(i<16 ? i : 0));

@@ -1,0 +1,1703 @@
+diff --git a/docs/DEVNOTES_Phosphor.md b/docs/DEVNOTES_Phosphor.md
+index 2596dc94010fceff47be4a72e4fee70f42d51cac..a9276ac6814f30666bc6929bcda0d763d1c2e71c 100644
+--- a/docs/DEVNOTES_Phosphor.md
++++ b/docs/DEVNOTES_Phosphor.md
+@@ -1034,18 +1034,18 @@ Both passed crash privacy, storage ELF and package checks. Each local .git/round
+ 
+ ## 38. Golden Master RC — consolidated active backlog, 18 December 2026
+ 
+-This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `714a0d4` (§37); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
++This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `30da9ba` (§40); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
+ 
+ ### 38.1 P0 — RC feature scope and targeted fixes
+ 
+ | ID | Scope | Status / acceptance |
+ |---|---|---|
+-| GM1 / N1 | MD-349 top-level display | Pending. Normal display navigation, existing retro player appearance and controls; reconcile mode IDs and API mappings. |
+-| GM2 / N1 | Agenda top-level display | Pending. Retro organizer design in §34.4; preserve offline time, bounded storage and private editor/snapshot protections. |
++| GM1 / N1 | MD-349 top-level display | Implemented and host/build checked in §39. Wavy02 pending. Normal display navigation, existing retro player appearance and controls; reconcile mode IDs and API mappings. |
++| GM2 / N1 | Agenda top-level display | Implemented and host/build checked in §39. Wavy02 pending. Retro organizer design in §34.4; preserve offline time, bounded storage and private editor/snapshot protections. |
+ | GM3 / T2/W1, UI-01–03, DOC-01 | On-device settings page alongside existing LAN settings | Round 2 underlying location/time functions implemented, not physically accepted. Group manual date/time and timezone under CLOCK; expose independent weather preset/custom coordinates and label, device identity, and clearly advertise LAN-only options and IP address. Display configured weather label where it fits. Preserve LAN interface, preferences and offline operation; avoid duplicating implemented logic. |
+ | GM4 / M1 | MD-349 cold-start library | Round 1 fix implemented, host/build verified. Validate repeated cold boots, loading state, valid empty index, missing card and large library; fix only remaining defects. |
+-| GM5 / A1-next | MD-349 background playback | Pending. Playback survives ordinary display navigation; safe stop/eject, EOF, card removal, fault recovery and explicit radio takeover. |
+-| GM6 / A1-next | Radio background playback | Pending. Playback survives ordinary display navigation; defined pause/resume/stop and network recovery; no simultaneous radio and local playback. |
++| GM5 / A1-next | MD-349 background playback | Implemented and host/build checked in §39. Wavy02 pending. Playback survives ordinary display navigation; safe stop/eject, EOF, card removal, fault recovery and explicit radio takeover. |
++| GM6 / A1-next | Radio background playback | Implemented and host/build checked in §39. Wavy02 pending. Playback survives ordinary display navigation. Live stop/reconnect and network recovery, no simultaneous radio and local playback. |
+ | GM7 / U1 | Scheduled night dimming regression | Developer reports 15% setting did not take effect during 23:00–07:00 window. Confirm installed build, clock validity, schedule and brightness policy; targeted fix if reproduced. |
+ 
+ ### 38.2 P1 — desirable if feasible within RC window
+@@ -1055,7 +1055,7 @@ This section supersedes the execution order in §§33–36. Christmas Eve is the
+ | GM8 / L1 | Deliberate display lock | Button-activated touch lock and swipe to unlock; preserve audio, alarms and intentional power/recovery controls. Define remote input and snapshot behavior. No PIN required for this RC. |
+ | GM9 / L1 | Lock screen media information and controls | Current track or station; radio pause/resume/stop; MD-349 pause/resume/stop/previous/next using the same button arrangement as the player for corresponding controls. Only intended media controls and unlock gesture active. Handle stale metadata, stopped playback and faults. Implement after GM5/6. |
+ | H3 | Battery telemetry refinement | Compare firmware raw/calculated/filtered voltage with meter; inspect existing lightning-bolt inference, stabilize percentage and correct mapping only with evidence. Preserve existing visual indicators. No hardware modifications or invented charge-complete status. Safe low-voltage behavior is a release gate regardless of calibration scope. |
+-| UI-04 | Alarm 12/24-hour presentation | Respect configured format; AM/PM beside ALARM in 12-hour mode; retain existing tap targets, 24-hour cycling and internal storage. |
++| UI-04 | Alarm 12/24-hour presentation | Implemented and host/build checked in §39. Wavy02 pending. Respect configured format; AM/PM beside ALARM in 12-hour mode; retain existing tap targets, 24-hour cycling and internal storage. |
+ 
+ ### 38.3 Completed implementation / targeted physical confirmation
+ 
+@@ -1081,7 +1081,7 @@ This section supersedes the execution order in §§33–36. Christmas Eve is the
+ | U4/U5 | Centralized performance policy and battery saver; depends on measured audio/indexing headroom and H3. |
+ | U6 | Move reminder and artwork, timing and navigation restoration. |
+ | L1 extension / C3 | Optional six-digit PIN, Agenda QR authorization, recovery and threat model; UI lock is not encryption. |
+-| B4 | Replaceable cosmetic startup screens (§36.5, §37.2). |
++| B4 | Built-in styles host/build verified in §40, Wavy02 pending. Replaceable assets and further themes deferred. |
+ | E3 / future | Encrypted Agenda, secure boot, full flash encryption, SD extension architecture and additional codecs; separately scoped. |
+ 
+ ### 38.5 Battery lab evidence — 18 December
+@@ -1097,3 +1097,88 @@ Developer measurements on Wavy02: displayed 0% for at least two hours while oper
+ 5. Release decision: no known release-blocking safety, data-loss, privacy or stability defect. Development NVS and Agenda remain plaintext; trusted-LAN HTTP limitations and prior gift restrictions remain explicit (§33.4). Protected build compilation is not enrollment or approval. No real sensitive credentials in tests, automatic updates, irreversible provisioning or recipient deployment. Developer approves any limited personal RC and owner chooses whether to install. Update manual/release notes for actual features and LAN settings discoverability.
+ 
+ Priority assignments and sequence are proposed planning decisions, not evidence of implementation. No repository source, separate voltage notes or live device inspected during this reconciliation.
++
++## 39. Lab Round 3 — display and audio checkpoint, 18 December 2026
++
++### 39.1 Scope and evidence
++
++Started clean at d74585d on christmas-2026. The notes cleanup removed the A3 handoff and test plan. Read both from 8764125^ (2048e8d), which also retains the Round 2 rollback instructions. Source d83dd6f, Git version v2.0.3-57-gd83dd6f. No firmware deployment, credential enrollment, remote changes or new physical evidence.
++
++- R3.1–2. Gadget, Apps, SettingsPage, state and net append mode IDs 20/21 and insert RADIO → MD-349 → AGENDA → WEATHER in the swipe ring. Both use the existing hide list, frame scheduler and app callbacks. Tools no longer duplicates them. Horizontal swipes navigate. MD taps retain their existing targets and vertical swipes adjust volume. Agenda uses vertical steps or PREV/NEXT. Synthetic swipes skip both pages, direct remote page selection is denied and menu commands cannot open them. Both pending mode and attached Agenda view protect screenshots and input. Leaving closes and clears the private session. Display-off returns Agenda to Clock.
++- R3.3. Agenda shows the local date, inverse selection and up to two following appointments. Long printable titles use smaller type. Selection survives navigation and is clamped against the current book. Unverified time, changed-zone conflicts, local recovery consent and local EDIT / TRUSTED LAN pairing remain separate. No schema, DST, RTC or editor protocol changes.
++- R3.4–6. Md349 exit drops confirmations. LocalPlayer retains the catalog, order, pause and file position. Re-entry is idempotent. Radio task services storage and player commands even during a stream. Only playing or paused files claim the decoder for local stops. Explicit file play cancels stream intent and stops an owned stream first. A generation check rejects a queued file start superseded by a station request. Radio play closes local audio and cancels EOF advance before connecting. Library navigation still stops a local file when changing directory. Stop and eject remain distinct. Radio uses live stop/reconnect, with no timeshift. Existing retry ceiling and stall timing remain. Alarm radio has priority over MD and does not auto-resume a displaced track. Timer and game tones use the existing mixer. Apps no longer stop/restart streams. Wave horn, breathing prompts, volume feedback and update checks account for local sound.
++- Touch349Board power-off and the ESP restart handler mute, cancel tones and request owner cleanup with a 500 ms wait. The owner closes playback before releasing the catalog. No guarantee of completion before physical cutoff or while blocked in network/SD drivers. Ordinary display blanking preserves playback. Use safe eject before removing media.
++- R3.7. DisplayTime, Gadget and ClockFaces format alarm and organizer times from the global setting. Hour taps still cycle 0–23. Scheduling, stored hours, minute steps and API stay canonical.
++- No extra task, decoder, framebuffer, queue or persisted audio state. The existing roughly 22 KiB PSRAM catalog can now coexist with the 11,020-byte Agenda session and scene allocations. It remains until eject, shutdown or media cleanup. Scenes request 50 ms frames. Radio runs on core 0 with an 8 KiB stack. Catalog work checks its 6 ms budget between steps, up to 16 per slice. Slow synchronous I/O can exceed it. No measured audio, watchdog, heap or DMA margins yet.
++
++### 39.2 Host and build checks
++
++Eight check_regressions tests, check_lab, MSVC check_native (both storage modes, audio ownership, stale requests, 50 paused revisits, EOF/order, FAT faults, 10,000 rows, all 24 hours, RTC, ADC and tones), both JavaScript checks, PowerShell compiler log tests and Git whitespace checks passed. Temporary MSVC fixtures also exercised 100 round trips with production navigation and lifecycle functions, synthetic swipe exclusion, visibility and privacy, organizer text bounds with simulated glyph metrics, clock states, scroll limits and consent. Peripherals and drawing were stubbed. Neither fixture establishes touch or acoustic quality.
++
++Pinned Windows PowerShell 5.1 build.ps1 -SkipLibraryInstall with -ProtectedKey 0 first, then development without that switch. No retries or compiler warnings. Expected development NVS warning. Crash privacy map, storage ELF and artifact checks passed including both slots, partition digest, full image and separate assets. Deltas vs §37.3 in bytes.
++
++| Metric | Development | Protected |
++|---|---:|---:|
++| Compile / total seconds | 515.36 / 517.56 | 548.36 / 551.07 |
++| Sketch | 2,216,598 (+1,828) | 2,219,974 (+1,872) |
++| App | 2,216,752 (+1,840) | 2,220,128 (+1,872) |
++| OTA remaining | 2,501,840 | 2,498,464 |
++| Static RAM / compiler remainder | 124,464 (+16) / 203,216 | 124,464 (+16) / 203,216 |
++| Assets / merged | 76, 932,532 / 16,777,216 | 76, 932,532 / 16,777,216 |
++
++Local .git/round3-{development,protected}-d83dd6f archives each verified 17 entries including source.zip. All 100 previous Christmas and Round 1/2 manifest entries verified before building. Active output is development.
++
++| SHA-256 | Development | Protected |
++|---|---|---|
++| App | 1c2e06ef9c807e659900e21bf5ddf0fa6b14dff29c0b75ac3a9c767200183186 | 7abb2538257ec52053882d27453c40076995ee2177f1b43df3fba7d33665de2b |
++| Full | 5c3a67d737f6ba4c17013ff9c24c02c23f6cf8571e24263bf9a20962b437d554 | f110e6bb6e64ea8de195c96569b1133ac1fc0355c1bb81d4bc597d47273ccca1 |
++| Assets | 58edd96e694124994e13ee1b62fb246ad83099a70c0ea41844f026db2974742a | same |
++
++### 39.3 Wavy02 acceptance still open
++
++1. Confirm installed build and baseline first. Follow §37 recovery gates including FORGET RTC before older firmware. Keep matched source, app and assets. Use disposable data on an isolated LAN. Development profiles and Agenda are plaintext. Protected operation requires verified prior enrollment. Physical crash privacy and release approval remain blocked pending evidence.
++2. Cold boot offline with missing SD, valid, empty and damaged libraries. Check hide/show, all themes, touch boundaries, long titles, invalid time, DST and recovery. Confirm only local editing starts a session. Check snapshot and remote input denial during entry, editing, exit and display-off. Test midnight, noon and 19:30, edit then switch formats and confirm the same firing minute.
++3. For each source cycle Clock, Agenda, Settings, games and each ambient scene manually and automatically. Check position, pause, station, volume, repeat, shuffle, EOF, invalid files, rapid takeovers, stop isolation, eject, removal, remount and network loss. Include slow catalog loads during streaming, scans, reconnects, alarms, timer, display blanking, PWR shutdown and USB wake.
++4. Compare silent, MD and radio runs on each scene over repeated 30 s diagnostic intervals and a long soak. Record internal free/min/largest, DMA free/largest, PSRAM free/min, stack minima (loop 1 and radio task 5), allocation failures, queue loss, reset reasons and recovery after exit. The separate vendored decoder stack, frame intervals and underruns lack dedicated continuous counters. Check with bounded lab instrumentation where needed, timed video and audible gap counts. Investigate sustained losses or stalls before acceptance. No physical result inferred from compiler RAM.
++
++R3.8–11 remain separate at this checkpoint. GM3 is partial, GM4 awaits confirmation, GM7 needs reproduction. Retain the remaining §38 priorities and deferred scope.
++
++## 40. Lab Round 3 — final integration and startup, 18 December 2026
++
++### 40.1 Result and controls
++
++R3.1–7 are independently recoverable at d83dd6f with documentation checkpoint 642a981. R3.8–11 are implemented at 30da9ba, version v2.0.3-59-g30da9ba. All eleven have host and compile evidence only. No new Wavy02 trial, recipient update, release assignment, push or provisioning.
++
++- **R3.8** Maintain PHOSPHOR_RELEASE and PHOSPHOR_BUILD_INDEX as quoted labels in firmware/src/core/Release.h only when assigning a release. Both remain UNSET. Preserve leading zeros if assigned. Compiling never advances either. About and System show the same labels, configuration and existing Git-derived FW_VERSION. No build override used. Keep the revision and packaging flow unchanged.
++- **R3.9** System stages a snapshot from detected CPU model, cores and current MHz, internal 8-bit heap total and free, allocatable PSRAM heap and detected physical flash. KiB units. Optional memory fields show N/A when unavailable. No claim about total installed SRAM or a successful self-test.
++- **R3.10** KIDD uses a segment sweep, original stepped skull and crossed bones, MD-349 deck and optional device-name greeting. Startup.cpp and Startup.h use the VFD canvas, palette and existing frame scheduler. The animation lasts 2.2 seconds by elapsed time, requesting 50 ms frames. No sound, new task, asset, framebuffer or network/SD wait. Three 56-byte static text buffers plus small flags and timer. Confirm runtime costs during preview with audio.
++- **R3.11** In Settings → Startup tap STYLE to cycle Classic (default), Phosphor System, KIDD MD-349 and None. Tap Animation or Greeting to toggle for the two new styles. Preview shows the saved choice. Tap to skip. Static mode shows the final panel. Identity comes from the existing local hostname, bounded to 31 characters. No additional LAN controls. SettingsUi stores a single byte under ui/startup, with two style bits and animation/greeting opt-outs. Invalid bytes fall back to Classic. Failed writes leave the previous choice active. NVS overhead requires physical measurement.
++- firmware.ino keeps the original Classic notice. New styles start after Net_Begin loads identity and run alongside normal initialization. Gadget, Touch349Board and Touch349Ui handle skip, notices, page changes, power and alarm/timer priority. The first-visit hint waits for presentation exit. No change to existing audio initialization.
++
++### 40.2 Verification and resource comparison
++
++Re-ran §39 host suites and added startup_contracts.cpp to check_native.py. Passed preference validation across all 256 bytes, simulated persistence and failure, timeout across millis wrap, skip/preview, fallback, missing optional information, text bounds, truncation and greeting suppression. Additional temporary MSVC render used production VFD code and synthetic data for Agenda and KIDD. This checks host geometry only.
++
++Same commands and verification as §39.2. Protected first, development last. No retries, compiler errors or compiler warnings. Expected development storage warning. Both passed crash map, storage ELF and package gates. Deltas in bytes compare with primary §39 then Round 2 §37.
++
++| Metric | Development | Protected |
++|---|---:|---:|
++| Compile / total seconds | 522.48 / 524.66 | 519.77 / 521.94 |
++| Sketch | 2,220,274 (+3,676 / +5,504) | 2,223,546 (+3,572 / +5,444) |
++| App | 2,220,416 (+3,664 / +5,504) | 2,223,696 (+3,568 / +5,440) |
++| OTA used / free B | 47.06% / 2,498,176 | 47.13% / 2,494,896 |
++| Static RAM | 124,640 (+176 / +192) | 124,640 (+176 / +192) |
++| Compiler remainder | 203,040 | 203,040 |
++| Assets / merged | 76, 932,532 / 16,777,216 | 76, 932,532 / 16,777,216 |
++
++All below soft review thresholds. Active build matches development. Archives .git/round3-{development,protected}-30da9ba have 17 files each plus SHA256SUMS. Final recheck verified 168 entries across ten archives and all four Round 3 source ZIPs against the respective Git revisions. Bootloaders, partitions and assets after the 28-byte header match Round 2.
++
++| SHA-256 | Development | Protected |
++|---|---|---|
++| App | eacffa9cbb1996d80111e65bbc270ac0f29b17d1f66419d3dd6050f374e9a847 | 6a35d946f84592d77ddd796d6adbb605c605d69c1e8176f309b54ad4f92d994a |
++| Full | 1410eae7702edf60b231835580092c932c10d225d7f8465381e1fead2de6f9d7 | e449480807827a676eedafd060ad51222790e35be12fa507da6254fe8448d4d8 |
++| Assets | 190ee69b8203e004d01421f29508d5bef2c2d2eb6ec667f0a1dc5a2ad8c5cd28 | same |
++
++### 40.3 Next decision
++
++Developer-controlled Wavy02 acceptance under §39.3 and §38.6. Also verify Classic on untouched preferences, all four styles across reboot, both toggles, longest name, About consistency, every theme, first-touch skip without activating the underlying page, alarms during preview, PWR/BOOT recovery, offline startup without SD and preview while streaming. Compare actual displayed values against device diagnostics. Return to Classic for isolation or use the independent §39 candidate subject to recovery gates. Release remains blocked on physical audio, privacy, power, recovery and runtime headroom evidence. Keep GM3 partial, GM7 open and all deferred items including lock controls, PIN, further startup themes, replaceable assets, companion ideas, additional codecs and enrollment outside Round 3.
+diff --git a/firmware/firmware.ino b/firmware/firmware.ino
+index 511e22ce7ab10d1eb7bba93c7251b087f7da8141..3cf1962e8f3b6127f2ca643ade0eeee47d6fb51b 100644
+--- a/firmware/firmware.ino
++++ b/firmware/firmware.ino
+@@ -16,6 +16,8 @@
+ #error "Phosphor only supports the Waveshare ESP32-S3-Touch-LCD-3.49: build with -DBOARD_TOUCH349 (see build.sh)"
+ #endif
+ #include "src/boards/touch349/Touch349Board.h"
++#include "src/boards/touch349/gadget/SettingsUi.h"
++#include "src/boards/touch349/gadget/Startup.h"
+ 
+ Board &board()
+ {
+@@ -162,8 +164,10 @@ void setup()
+   prefs.end();
+   readSensors();
+ 
+-  board().showNotice("Phosphor", "Starting...");
++  uint8_t presentation = SettingsUi_Startup();
++  if (startup::style(presentation) == startup::Classic) board().showNotice("Phosphor", "Starting...");
+   Net_Begin();
++  startup::begin(presentation, false);  // Net_Begin loaded the local identity
+   // Audio starts in its own task: if a codec ever hangs, the screen, HTTP API and OTA keep working.
+   if (xTaskCreatePinnedToCore(audioInitTask, "audio_init", 6144, nullptr, 3, nullptr, 0) != pdPASS)
+     Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::AudioInit);
+diff --git a/firmware/src/boards/touch349/Touch349Board.cpp b/firmware/src/boards/touch349/Touch349Board.cpp
+index 77e20f0f4611845b3aed74204a0c3aaf2eb06ba1..bd1f775ccf363f0784c1f2fcee98c0f4f14dfc9a 100644
+--- a/firmware/src/boards/touch349/Touch349Board.cpp
++++ b/firmware/src/boards/touch349/Touch349Board.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include "Touch349Board.h"
+ #include "gadget/Apps.h"
++#include "gadget/Startup.h"
+ #include "gadget/Radio.h"
+ #include "gadget/Settings.h"
+ #include "gadget/WifiUi.h"
+@@ -369,6 +370,7 @@ void Touch349Board::setDisplayOn(bool on)
+     state.dirty = true;
+     return;
+   }
++  startup::cancel();
+   if (Apps_Private()) Apps_Close();
+   if (shown_ && anim_) {
+     collapse(shown_);
+@@ -383,8 +385,7 @@ void Touch349Board::setDisplayOn(bool on)
+ void Touch349Board::powerOff()
+ {
+   wake_.shutdown(millis());
+-  Radio_SetShutdown(true);
+-  setAmp(false);
++  Radio_Drain();
+   if (Apps_Active()) Apps_Close();
+   setDisplayOn(false);
+   setPowerLatch(false);
+@@ -633,9 +634,13 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
+     touch_x0_ = touch_x_ = x;
+     touch_y0_ = touch_y_ = y;
+     touch_down_ms_ = now_ms;
+-    long_sent_ = false;
+-    Apps_Touch(true, x, y);
+-    down_used_ = Gadget_TouchDown(x, y);
++    // Consume the whole skipping contact, including a possible hold.
++    long_sent_ = startup::cancel();
++    down_used_ = long_sent_;
++    if (!down_used_) {
++      Apps_Touch(true, x, y);
++      down_used_ = Gadget_TouchDown(x, y);
++    }
+   } else if (down) {
+     touch_x_ = x;
+     touch_y_ = y;
+diff --git a/firmware/src/boards/touch349/Touch349Ui.cpp b/firmware/src/boards/touch349/Touch349Ui.cpp
+index 597662ab10fe1263c0a0ab0a1fadee9d7ef9b43a..cf49d7cf953fdef6e2f3e31b30a0af6043269623 100644
+--- a/firmware/src/boards/touch349/Touch349Ui.cpp
++++ b/firmware/src/boards/touch349/Touch349Ui.cpp
+@@ -8,6 +8,7 @@
+ #include "../../core/net.h"
+ 
+ #include "gadget/Settings.h"
++#include "gadget/Startup.h"
+ 
+ static constexpr int W = Touch349Board::WIDTH;
+ static constexpr int H = Touch349Board::HEIGHT;
+@@ -334,6 +335,7 @@ void Touch349Board::showSetup(const char *)
+ 
+ void Touch349Board::showNotice(const char *title, const char *line)
+ {
++  startup::cancel();
+   u8g2 = page_.u8g2();
+   u8g2->clearBuffer();
+   u8g2->setDrawColor(1);
+diff --git a/firmware/src/boards/touch349/gadget/Agenda.cpp b/firmware/src/boards/touch349/gadget/Agenda.cpp
+index bb82c89ea5f2d87752b81a3a7400f2d98bba823c..e92732cf75201fa46765b49282edf61fddd564e2 100644
+--- a/firmware/src/boards/touch349/gadget/Agenda.cpp
++++ b/firmware/src/boards/touch349/gadget/Agenda.cpp
+@@ -2,6 +2,7 @@
+ #include "Agenda.h"
+ #include "Apps.h"
+ #include "Settings.h"
++#include "DisplayTime.h"
+ #include "Vfd.h"
+ #include "AgendaData.h"
+ #include "AgendaPage.h"
+@@ -217,7 +218,6 @@ unsigned selection;
+ void enter()
+ {
+   failed = false;
+-  selection = 0;
+   void *p = ps_malloc(sizeof(Session));
+   if (p) {
+     session = new(p) Session{};
+@@ -257,7 +257,7 @@ int64_t utcNow()
+   return Clock_Usable() && now >= 1704067200LL && now < 4102444800LL ? now : -1;
+ }
+ 
+-void upcoming()
++void upcoming(const DateTime &today)
+ {
+   auto &book = session->store.current;
+   int64_t now = utcNow();
+@@ -265,35 +265,49 @@ void upcoming()
+   unsigned first = firstVisible(book, now, &conflict);
+   unsigned count = book.count - first;
+   if (selection < first || selection >= book.count) selection = first;
+-  char heading[48];
+-  snprintf(heading, sizeof(heading), "%s %u/%u", now < 0 ? "CLOCK UNVERIFIED" : conflict ? "CHECK LOCAL TIMES" : "UPCOMING",
+-           count ? selection-first+1 : 0, count);
+-  text(heading, 20, 16, 2, now < 0 || conflict ? HOT_INK : LIT_INK);
+-  if (session->store.recovered) text("RECOVERED", 444, 16, 2, HOT_INK);
++
++  char line[48];
++  text("AGENDA", 20, 10, 2, LIT_INK);
++  if (session->store.recovered) text("RECOVERED", 134, 10, 2, HOT_INK);
++  if (now < 0) text("CLOCK UNVERIFIED", 340, 10, 2, HOT_INK);
++  else {
++    snprintf(line, sizeof(line), "%04d-%02d-%02d", today.year, today.month, today.day);
++    text(line, 618-textWidth(line,2), 10, 2, LIT_INK);
++  }
++  rect(20, 30, 600, 1, DIM);
+   if (count) {
+-    auto &item = book.rows[selection];
+-    char stamp[32];
+-    snprintf(stamp, sizeof(stamp), "%.10s  %.5s  %s", item.when, item.when+11, instant(item.when)<0 ? "EDIT TIME" : "LOCAL");
+-    text(stamp, 20, 41, 2, DIM_INK);
+-    if (textWidth(item.title, 2) <= 596) {
+-      text(item.title, 20, 76, 2, LIT_INK);
+-    } else {
+-      char line[20]{};
+-      memcpy(line, item.title, 19);
+-      text(line, 20, 65, 2, LIT_INK);
+-      text(item.title+19, 20, 87, 2, LIT_INK);
+-      mbedtls_platform_zeroize(line, sizeof(line));
++    const char *heading = conflict ? "CHECK LOCAL TIMES" : now < 0 ? "SAVED" :
++                          selection == first ? "NEXT APPOINTMENT" : "UPCOMING";
++    snprintf(line, sizeof(line), "%s   %u/%u", heading, selection-first+1, count);
++    text(line, 20, 35, 1, HOT_INK);
++    for (unsigned i = selection; i < book.count && i < selection+3; ++i) {
++      auto &item = book.rows[i];
++      int y = 49 + 21*(i-selection);
++      int h = (item.when[11]-'0')*10 + item.when[12]-'0';
++      bool h24 = settings::h24();
++      snprintf(line, sizeof(line), "%.10s %02d:%.2s%s", item.when, displayTime::hour(h,h24),
++               item.when+14, displayTime::suffix(h,h24));
++      bool focus = i == selection;
++      if (focus) rect(18, y-2, 604, 19, LIT);
++      Ink ink = focus ? Ink{BG} : DIM_INK;
++      text(line, 22, y, 2, ink);
++      int x = 34 + textWidth(line, 2);
++      if (instant(item.when) < 0) x = text("! ", x, y, 2, ink);
++      // Valid titles are printable ASCII, at most 38 cells. Fit the full
++      // name without allocating a truncated copy or scrolling private text.
++      int pitch = textWidth(item.title, 2) <= 618-x ? 2 : 1;
++      text(item.title, x, y+(pitch == 1 ? 4 : 0), pitch, ink);
+     }
+-    mbedtls_platform_zeroize(stamp, sizeof(stamp));
+   } else {
+     text(book.count ? "NO UPCOMING APPOINTMENTS" : "NO APPOINTMENTS", 20, 62, 2, LIT_INK);
+   }
++  mbedtls_platform_zeroize(line, sizeof(line));
+   prev.draw("PREV", selection > first);
+   next.draw("NEXT", selection+1 < book.count);
+   edit.draw(failed ? "CHECK WI-FI / RETRY" : "EDIT / TRUSTED LAN", true);
+ }
+ 
+-void draw(const DateTime &)
++void draw(const DateTime &today)
+ {
+   clear();
+   if (session && session->ready && session->store.needsConsent) {
+@@ -303,7 +317,7 @@ void draw(const DateTime &)
+     edit.draw("HOLD TO VIEW COPY", true);
+     return;
+   }
+-  if (session && session->ready && session->listener < 0) return upcoming();
++  if (session && session->ready && session->listener < 0) return upcoming(today);
+   text("AGENDA", 24, 16, 3, LIT_INK);
+   if (!session || !session->ready) {
+     text("STORAGE UNAVAILABLE", 24, 76, 2, HOT_INK);
+@@ -320,13 +334,17 @@ bool gesture(Gesture g, int x, int y)
+     return true;
+   }
+   if (g == Gesture::Tap && session && session->ready) {
+-    auto &book = session->store.current;
+     if (session->listener >= 0) session->stop();
+     else if (edit.hit(x,y)) {
+       selection = 0;
+       failed = !session->start();
+-    } else if (prev.hit(x,y) && selection > firstVisible(book, utcNow())) --selection;
+-    else if (next.hit(x,y) && selection+1 < book.count) ++selection;
++    } else if (prev.hit(x,y)) g = Gesture::SwipeDown;
++    else if (next.hit(x,y)) g = Gesture::SwipeUp;
++  }
++  if (session && session->ready && session->listener < 0) {
++    auto &book = session->store.current;
++    if (g == Gesture::SwipeDown && selection > firstVisible(book, utcNow())) --selection;
++    if (g == Gesture::SwipeUp && selection+1 < book.count) ++selection;
+   }
+   return true;
+ }
+diff --git a/firmware/src/boards/touch349/gadget/Apps.cpp b/firmware/src/boards/touch349/gadget/Apps.cpp
+index 9b2face75be6573735fd986dc61451a0806688ce..59fd1c15c2e50f76d4ec94ca32d64ac12ee46827 100644
+--- a/firmware/src/boards/touch349/gadget/Apps.cpp
++++ b/firmware/src/boards/touch349/gadget/Apps.cpp
+@@ -3,7 +3,6 @@
+ #include "Apps.h"
+ #include "Agenda.h"
+ #include "../../../core/state.h"
+-#include "Radio.h"
+ #include "LocalPlayer.h"
+ #include "GameBlackjack.h"
+ #include "GameRunner.h"
+@@ -15,11 +14,7 @@
+ 
+ using namespace vfd;
+ 
+-static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP, &APP_MD349,
+-#ifndef PHOSPHOR_NO_AGENDA
+-  &APP_AGENDA,
+-#endif
+-};
++static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP };
+ // The Play page joins the ring once this lists a game.
+ static const App *const PLAY[] = {
+   &APP_FENER,
+@@ -115,12 +110,19 @@ void Apps_TapMenu(Mode menu, int x, int y, bool physical)
+ 
+ static const App *cur = nullptr;
+ static Mode from_menu = Mode::Tools;
+-static bool radio_paused = false;
++// Ring pages reuse the app callbacks without opening a Tools menu.
++bool Apps_Page(Mode mode)
++{
++#ifndef PHOSPHOR_NO_AGENDA
++  if (mode == Mode::Agenda) return true;
++#endif
++  return mode == Mode::Md349;
++}
+ 
+ bool Apps_Active() { return cur != nullptr; }
+ bool Apps_Private() {
+ #ifndef PHOSPHOR_NO_AGENDA
+-  return cur == &APP_AGENDA;
++  return state.mode == Mode::Agenda || cur == &APP_AGENDA;
+ #else
+   return false;
+ #endif
+@@ -149,22 +151,14 @@ bool Apps_Open(const char *key, bool physical)
+   Mode menu;
+   const App *a = find(key, menu);
+   if (!a) return false;
+-#ifndef PHOSPHOR_NO_AGENDA
+-  if (!physical && a == &APP_AGENDA) return false;
+-#endif
+-  bool resume = radio_paused;
++  // Only menu apps are addressable by key.
++  (void)physical;
+   if (cur) {  // another one is open (a /cmd): close it quietly first
+     if (cur->exit) cur->exit();
+     cur = nullptr;
+   }
+   from_menu = menu;
+   cur = a;
+-  radio_paused = resume && a->needs_speaker;
+-  if (resume && !a->needs_speaker && !Radio_On()) Radio_Play(Radio_Station());
+-  if (a->needs_speaker && Radio_On()) {
+-    radio_paused = true;
+-    Radio_Stop();
+-  }
+   if (a->enter) a->enter();
+   state.mode = Mode::App;
+   state.mode_until_ms = 0;
+@@ -172,27 +166,43 @@ bool Apps_Open(const char *key, bool physical)
+   return true;
+ }
+ 
+-// Ends the app (exit callback, radio back); the caller decides which page is shown next.
++// Ends the app (exit callback); the caller decides which page is shown next.
+ static void finish()
+ {
+   if (!cur) return;
+   if (cur->exit) cur->exit();
+   cur = nullptr;
+-  if (radio_paused) {
+-    radio_paused = false;
+-    if (!Radio_On()) Radio_Play(Radio_Station());
+-  }
++}
++
++static void syncPage()
++{
++  if (state.mode == Mode::App && cur != &APP_MD349
++#ifndef PHOSPHOR_NO_AGENDA
++      && cur != &APP_AGENDA
++#endif
++  ) return;
++  const App *page = nullptr;
++  if (state.mode == Mode::Md349) page = &APP_MD349;
++#ifndef PHOSPHOR_NO_AGENDA
++  if (state.mode == Mode::Agenda) page = &APP_AGENDA;
++#endif
++  if (cur == page) return;
++  finish();
++  cur = page;
++  if (cur && cur->enter) cur->enter();
+ }
+ 
+ void Apps_Close()
+ {
+   finish();
+-  if (state.mode == Mode::App) state.mode = from_menu;
++  if (Apps_Page(state.mode)) state.mode = Mode::Clock;
++  else if (state.mode == Mode::App) state.mode = from_menu;
+   state.dirty = true;
+ }
+ 
+ void Apps_Draw(const DateTime &now)
+ {
++  syncPage();
+   if (!cur) {  // /page app without an app: show the menu
+     state.mode = Mode::Tools;
+     Apps_DrawMenu(Mode::Tools);
+@@ -203,8 +213,10 @@ void Apps_Draw(const DateTime &now)
+ 
+ bool Apps_Gesture(Gesture g, int x, int y)
+ {
++  syncPage();
+   if (!cur) return false;
+   if (g == Gesture::SwipeLeft || g == Gesture::SwipeRight) {
++    if (Apps_Page(state.mode)) return false;
+     if (cur->swipes_locked && cur->swipes_locked()) return true;  // a game in play: a sideways slide is no exit
+     Apps_Close();
+     return true;
+@@ -216,12 +228,8 @@ bool Apps_TouchDown(int x, int y) { return cur && cur->touch_down && cur->touch_
+ 
+ void Apps_Tick()
+ {
+-  if (!cur) return;
+-  if (state.mode != Mode::App) {  // the page was changed from outside (alarm, /page): the app is over
+-    finish();
+-    return;
+-  }
+-  if (cur->tick) cur->tick();
++  syncPage();
++  if (cur && cur->tick) cur->tick();
+ }
+ 
+ void Apps_Touch(bool down, int x, int y)
+diff --git a/firmware/src/boards/touch349/gadget/Apps.h b/firmware/src/boards/touch349/gadget/Apps.h
+index 3a9bba0d32a68c4e523275f2930eae1406ac0047..a399734e4a93ee155a48db0ceb6ca1f61dc0883a 100644
+--- a/firmware/src/boards/touch349/gadget/Apps.h
++++ b/firmware/src/boards/touch349/gadget/Apps.h
+@@ -14,7 +14,7 @@ struct App {
+   const char *en, *tr;      // tile name: up to 9 letters
+   // The tile icon, drawn in a 48 x 48 box at (x, y) in one color; the menu adds the glow.
+   void (*icon)(int x, int y, uint16_t color);
+-  bool needs_speaker;       // the radio is paused while the app is open and resumes when it closes
++  bool needs_speaker;       // sound effects mix with ongoing playback
+   bool full_screen;         // draws the whole panel: no theme border or banner over it
+   void (*enter)();          // may be null
+   void (*exit)();
+@@ -38,6 +38,7 @@ void Apps_TapMenu(Mode menu, int x, int y, bool physical);
+ 
+ bool Apps_Open(const char *key, bool physical = false);
+ bool Apps_Private();
++bool Apps_Page(Mode mode);
+ void Apps_Close();                // back to the menu it was opened from
+ bool Apps_Active();
+ bool Apps_FullScreen();
+diff --git a/firmware/src/boards/touch349/gadget/ClockFaces.cpp b/firmware/src/boards/touch349/gadget/ClockFaces.cpp
+index b171046ef2c29728b3282f6b11d1326b982db984..f107814b723b1b2d7ac1c46914ca3b7cfde81d3c 100644
+--- a/firmware/src/boards/touch349/gadget/ClockFaces.cpp
++++ b/firmware/src/boards/touch349/gadget/ClockFaces.cpp
+@@ -167,8 +167,8 @@ void ClockFaces_Draw(const ClockFace &f)
+       label(L("NEW", "YENİ"), 428, 88, hot, amiga);
+     }
+     sprite(BELL, 7, 492, 94, 2, alarm);
+-    label(f.ringing ? L("WAKE UP!", "UYAN!") : "ALARM", 512, 96, alarm, amiga, 2,
+-          f.ringing && amiga ? 14 : 0);
++    label(f.ringing ? String(L("WAKE UP!", "UYAN!")) : String("ALARM") + f.alarm_period, 512, 96, alarm, amiga, 2,
++          f.ringing || *f.alarm_period ? 14 : 0);
+     label(f.alarm_time, 492, 120, f.alarm_on ? hot : dim, amiga, 3);
+     if (f.battery >= 0) {
+       int pct = constrain(f.battery, 0, 100);
+diff --git a/firmware/src/boards/touch349/gadget/ClockFaces.h b/firmware/src/boards/touch349/gadget/ClockFaces.h
+index 8281545b81a221cd99859f98177b4d25adf41542..78652505ee1bf30e79728d3cb46a8a126a10e752 100644
+--- a/firmware/src/boards/touch349/gadget/ClockFaces.h
++++ b/firmware/src/boards/touch349/gadget/ClockFaces.h
+@@ -9,6 +9,7 @@ struct ClockFace {
+   int battery;
+   bool charging;
+   String weekday, short_weekday, calendar_date, period, alarm_time;
++  const char *alarm_period;
+   bool alarm_on;
+   int second;
+   String update;  // newer release tag ("v1.2.0") or empty: a small notice
+diff --git a/firmware/src/boards/touch349/gadget/DisplayTime.h b/firmware/src/boards/touch349/gadget/DisplayTime.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce40914d55522efafc864f3b568c4dec26834353
+--- /dev/null
++++ b/firmware/src/boards/touch349/gadget/DisplayTime.h
+@@ -0,0 +1,6 @@
++#pragma once
++
++namespace displayTime {
++constexpr int hour(int h, bool h24) { return h24 ? h : h % 12 ? h % 12 : 12; }
++constexpr const char *suffix(int h, bool h24) { return h24 ? "" : h < 12 ? " AM" : " PM"; }
++}
+diff --git a/firmware/src/boards/touch349/gadget/Gadget.cpp b/firmware/src/boards/touch349/gadget/Gadget.cpp
+index 09ec656f695f15e576544a7408a6b44913e5293f..44a398d31527b5402eaee42809dd33517c40d574 100644
+--- a/firmware/src/boards/touch349/gadget/Gadget.cpp
++++ b/firmware/src/boards/touch349/gadget/Gadget.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "Gadget.h"
+ #include "ClockFaces.h"
++#include "DisplayTime.h"
+ #include "TimerFaces.h"
+ #include "Apps.h"
+ #include "RetroScene.h"
+@@ -22,6 +23,7 @@
+ #include "RadioFace.h"
+ #include "Settings.h"
+ #include "SettingsUi.h"
++#include "Startup.h"
+ #include "Seaside.h"
+ #include "Study.h"
+ #include "Theme.h"
+@@ -46,6 +48,10 @@ struct PageInfo {
+ static const PageInfo PAGES[] = {
+   { Mode::Clock, "clock", "CLOCK", "SAAT", false },
+   { Mode::Radio, "radio", "RADIO", "RADYO", true },
++  { Mode::Md349, "md349", "MD-349", "MD-349", true },
++#ifndef PHOSPHOR_NO_AGENDA
++  { Mode::Agenda, "agenda", "AGENDA", "AJANDA", true },
++#endif
+   { Mode::Weather, "weather", "WEATHER", "HAVA DURUMU", true },
+   { Mode::Timer, "timer", "TIMER", "SAYAÇ", true },
+   { Mode::Study, "study", "FOCUS", "ODAK", true },
+@@ -181,8 +187,7 @@ static String two(int v)
+ // "14:05", or "02:05" with the 12-hour clock chosen in settings
+ static String hhmm(const DateTime &now)
+ {
+-  int h = now.hour;
+-  if (!settings::h24()) h = h % 12 == 0 ? 12 : h % 12;
++  int h = displayTime::hour(now.hour, settings::h24());
+   return two(h) + ":" + two(now.minute);
+ }
+ 
+@@ -366,17 +371,20 @@ static void drawSecondDot(int second)
+ 
+ static void drawClock(const DateTime &now)
+ {
++  const bool h24 = settings::h24();
++  String at = two(displayTime::hour(alarm_h, h24)) + ":" + two(alarm_m);
++  const char *period = displayTime::suffix(alarm_h, h24);
+   if (theme::current() != theme::VFD) {
+     if (theme::current() == theme::C64 || !RetroWorld_Draw()) clear();
+     int wd = weekday(now.year, now.month, now.day);
+     String date = String(now.day) + " " + monthName(now.month);
+     ClockFace face = { hhmm(now), String(weekdayName(wd)) + " " + date,
+                        String(weekdayName(wd, true)) + " " + String(now.day) + " " + monthTitle(now.month),
+-                       ringing ? String(L("WAKE UP!", "UYAN!")) : two(alarm_h) + ":" + two(alarm_m),
++                       ringing ? String(L("WAKE UP!", "UYAN!")) : at + period,
+                        alarm_on && (!ringing || blinkOn(300)), ringing, now.second % 2 == 0, state.batt_pct, state.charging,
+                        String(weekdayName(wd, true)), String(weekdayName(wd)), date,
+                        settings::h24() ? "24H" : now.hour < 12 ? "AM" : "PM",
+-                       two(alarm_h) + ":" + two(alarm_m), alarm_on, now.second,
++                       at, period, alarm_on, now.second,
+                        UpdateCheck_Newer() };
+     ClockFaces_Draw(face);
+     return;
+@@ -409,7 +417,7 @@ static void drawClock(const DateTime &now)
+     text(L("NEW", "YENİ"), 428, 88, 2, DIM_INK);
+   }
+   text(ringing ? L("WAKE UP!", "UYAN!") : "ALARM", 512, 96, 2, alarm_lit ? HOT_INK : GHOST_INK);
+-  String at = two(alarm_h) + ":" + two(alarm_m);
++  if (!ringing && !h24) text(period, 578, 96, 2, alarm_lit ? HOT_INK : GHOST_INK);
+   seg(at.c_str(), 492, 120, 24, 40, 5, 5, alarm_on ? HOT_INK : Ink{ DIM });
+   drawBatteryBadge(now);
+ }
+@@ -963,7 +971,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
+     prefs.remove("hints");
+   }
+   Weather_Begin();
+-  UpdateCheck_Begin([]() { return Radio_On(); });  // check only; waits while the radio plays
++  UpdateCheck_Begin([]() { return Radio_Busy(); });  // defer during either source
+   Motion_Begin(bus);
+ }
+ 
+@@ -1075,7 +1083,7 @@ void Gadget_Tick(const DateTime &now)
+     if (phase == Phase::Done || (phase == Phase::Running && !eggLeftMs())) phase = Phase::Idle;
+     return;
+   }
+-  hintTick();
++  if (!startup::active()) hintTick();  // keep the full first-visit hint after boot
+   dimTick(now);
+   SettingsUi_Tick();
+   autoPage();
+@@ -1101,6 +1109,7 @@ void Gadget_Tick(const DateTime &now)
+     }
+   }
+   timerTick();
++  startup::tick(ringing || phase == Phase::Done || Net_SetupActive() || banner_prompt);
+   Apps_Tick();
+   Study_Tick();
+   Motion_Update();
+@@ -1110,11 +1119,12 @@ bool Gadget_Draws(Mode m)
+ {
+   return m == Mode::Clock || m == Mode::Radio || m == Mode::Weather || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
+          m == Mode::Fire || m == Mode::Sea || m == Mode::Study || m == Mode::Wave || m == Mode::Lava ||
+-         m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App;
++         m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App || Apps_Page(m);
+ }
+ 
+ void Gadget_Render(const DateTime &now)
+ {
++  if (startup::active()) return startup::draw();
+   switch (state.mode) {
+     case Mode::Clock:
+       if (!Clock_Usable()) {
+@@ -1151,6 +1161,8 @@ void Gadget_Render(const DateTime &now)
+       if (Apps_Count(state.mode) > 0) Apps_DrawMenu(state.mode);
+       else state.mode = Mode::Clock, state.dirty = true;  // /page play while no app is there
+       break;
++    case Mode::Md349:
++    case Mode::Agenda:
+     case Mode::App: Apps_Draw(now); break;
+     default: break;
+   }
+@@ -1160,7 +1172,7 @@ void Gadget_Render(const DateTime &now)
+     frame(140, 62, 360, 46, DIM);
+     drawVolumeBar(158, 78);
+   }
+-  bool full = state.mode == Mode::App && Apps_FullScreen();  // the lamp is one color all over
++  bool full = (state.mode == Mode::App || Apps_Page(state.mode)) && Apps_FullScreen();  // the lamp is one color all over
+   if (state.mode != Mode::Hourglass && !full) theme::decorate();
+   if (bannerOn() && !ringing && !full) ClockFaces_Banner(banner);  // the hourglass stands alone on black, no machine border
+   if (state.mode == Mode::Radio && radio_world) RadioFaces_Border();
+@@ -1169,6 +1181,7 @@ void Gadget_Render(const DateTime &now)
+ static uint32_t frameMsBase(Mode m);
+ uint32_t Gadget_FrameMs(Mode m)
+ {
++  if (startup::active()) return 50;
+   uint32_t ms = frameMsBase(m);
+   if (banner_until_ms && (!ms || ms > 100)) ms = 100;  // so the banner leaves on time
+   return ms;
+@@ -1191,12 +1204,14 @@ static uint32_t frameMsBase(Mode m)
+     case Mode::Hourglass: return 50;
+     case Mode::Timer: return phase == Phase::Running || phase == Phase::Done ? 60 : 400;
+     case Mode::Settings: return SettingsUi_Busy() ? 150 : 1000;
++    case Mode::Md349:
++    case Mode::Agenda:
+     case Mode::App: return Apps_FrameMs();
+     default: return 0;
+   }
+ }
+ 
+-static void goPage(int dir)
++static void goPage(int dir, bool physical)
+ {
+   int idx = 0;
+   for (int i = 0; i < PAGE_COUNT; i++) {
+@@ -1204,7 +1219,7 @@ static void goPage(int dir)
+   }
+   do {
+     idx = (idx + dir + PAGE_COUNT) % PAGE_COUNT;
+-  } while (!pageInRing(idx));
++  } while (!pageInRing(idx) || (!physical && Apps_Page(PAGES[idx].mode)));
+   Mode next = PAGES[idx].mode;
+   state.mode = next;
+   state.mode_until_ms = 0;
+@@ -1216,7 +1231,7 @@ static void changeVolume(int delta)
+   Radio_SetVolume(Radio_Volume() + delta);
+   prefs.putUChar("volume", Radio_Volume());
+   volume_shown_ms = millis();
+-  if (!Radio_On()) Radio_Beep(ToneSource::Volume, 880, 60);  // something to hear the new level by
++  if (!Radio_Busy()) Radio_Beep(ToneSource::Volume, 880, 60);  // something to hear the new level by
+   state.dirty = true;
+ }
+ 
+@@ -1290,7 +1305,8 @@ bool Gadget_TouchDown(int x, int y)
+ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
+ {
+   last_touch_ms = millis();
+-  if (banner_prompt && bannerOn() && g == Gesture::Tap) {  // yes to "dim the screen?"
++  if (startup::cancel()) return;
++  if (banner_prompt && bannerOn() && !Apps_FullScreen() && g == Gesture::Tap) {  // yes to "dim the screen?"
+     banner_prompt = false;
+     banner_until_ms = 0;
+     lowbatt_dim = true;
+@@ -1307,13 +1323,13 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
+     state.dirty = true;
+     return;
+   }
+-  if (state.mode == Mode::App && Apps_Gesture(g, x, y)) {  // an open app owns taps, holds and its own swipes
++  if ((state.mode == Mode::App || Apps_Page(state.mode)) && Apps_Gesture(g, x, y)) {  // an open app owns taps, holds and its own swipes
+     state.dirty = true;
+     return;
+   }
+   switch (g) {
+-    case Gesture::SwipeLeft: goPage(1); return;
+-    case Gesture::SwipeRight: goPage(-1); return;
++    case Gesture::SwipeLeft: goPage(1, physical); return;
++    case Gesture::SwipeRight: goPage(-1, physical); return;
+     case Gesture::SwipeUp:  // on the settings page: walk the list (finger up = further down it)
+       if (state.mode == Mode::Settings) {
+         SettingsUi_Step(1);
+@@ -1397,7 +1413,7 @@ String Gadget_Command(const String &name, const String &arg)
+   }
+   if (name == "touch") {  // "tap,x,y" or "hold,x,y" in screen pixels: a gesture without a finger (screenshots, tests)
+     // MD-349 taps now authorize FAT writes and storage teardown.
+-    if (!strcmp(Apps_Key(), "md349")) return "{\"error\":\"local only\"}";
++    if (state.mode == Mode::Md349 || !strcmp(Apps_Key(), "md349")) return "{\"error\":\"local only\"}";
+     int c1 = arg.indexOf(','), c2 = arg.indexOf(',', c1 + 1);
+     if (c1 < 0 || c2 < 0) return "{\"error\":\"tap|hold|left|right|up|down,x,y\"}";
+     String kind = arg.substring(0, c1);
+diff --git a/firmware/src/boards/touch349/gadget/LocalPlayer.cpp b/firmware/src/boards/touch349/gadget/LocalPlayer.cpp
+index 3a3a816377655373fa2415cb66c08430bd157572..2c1bb928eb53d9600abdb83c3f0296101164a72d 100644
+--- a/firmware/src/boards/touch349/gadget/LocalPlayer.cpp
++++ b/firmware/src/boards/touch349/gadget/LocalPlayer.cpp
+@@ -10,10 +10,11 @@ namespace {
+ portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
+ View current, published;
+ Action pending;
++uint32_t pendingIntent;
+ Storage control;
+ bool storageBusy;
+ uint32_t requestedEpoch, requestedAt;
+-bool entered;
++std::atomic<bool> entered{false};
+ bool advancePending, selecting, fromIndex;
+ std::atomic<bool> ended{false};
+ uint32_t progressAt, sampled;
+@@ -36,7 +37,8 @@ void publish()
+ void halt(Audio &audio)
+ {
+   selecting = advancePending = false;
+-  audio.stopSong();
++  // The catalog can be open while the decoder belongs to radio.
++  if (current.mode == Mode::Playing || current.mode == Mode::Paused) audio.stopSong();
+   ended = false;
+   current.mode = Mode::Browse;
+   current.elapsed = current.duration = current.bitrate = current.rate = 0;
+@@ -100,6 +102,7 @@ void start(Audio &audio)
+   if (!media::healthy(true)) return fault(audio);
+   const char *path = media::path(current.index);
+   if (!path || !media::fresh(current.index) || !supportedHeader(path) || !audio.connecttoFS(media::filesystem(), path)) {
++    audio.stopSong();  // close a partially opened local file before any unmount
+     if (!media::healthy(true)) return fault(audio);
+     current.mode = Mode::Invalid;
+   } else {
+@@ -110,9 +113,10 @@ void start(Audio &audio)
+   Diag_Memory(DiagPhase::RadioChange);
+ }
+ 
+-void command(Audio &audio, Action action)
++void command(Audio &audio, Action action, uint32_t intent)
+ {
+   if (action == Action::Open || action == Action::Retry) {
++    if (entered && action == Action::Open) return publish();
+     halt(audio);
+     entered = true;
+     current = {};
+@@ -149,7 +153,10 @@ void command(Audio &audio, Action action)
+     if (playing && !media::directory(current.index)) return start(audio);
+     halt(audio);
+   } else if (action == Action::Toggle) {
+-    if (!playing && current.mode != Mode::Paused) return start(audio);
++    if (!playing && current.mode != Mode::Paused) {
++      if (Radio_TakeLocal(intent)) start(audio);
++      return;
++    }
+     if (audio.pauseResume()) {
+       current.mode = playing ? Mode::Paused : Mode::Playing;
+       progressAt = millis();
+@@ -163,9 +170,14 @@ void command(Audio &audio, Action action)
+ void request(Action action)
+ {
+   portENTER_CRITICAL(&lock);
+-  if (action == Action::Open || action == Action::Close ||
++  if (action == Action::Open && entered) {
++    portEXIT_CRITICAL(&lock);
++    return;
++  }
++  if (action == Action::Close || action == Action::Open ||
+       (!storageBusy && (pending == Action::None || action == Action::Stop))) {
+     pending = action;
++    pendingIntent = Radio_Intent();
+     if (action == Action::Open || action == Action::Retry) published.card = media::State::Checking;
+   }
+   portEXIT_CRITICAL(&lock);
+@@ -233,9 +245,18 @@ void booted() { publish(); }
+ void eof() { ended = true; }
+ 
+ void yieldToRadio(Audio &audio)
++{
++  if (!entered) return;
++  halt(audio);
++  publish();
++}
++
++void shutdown(Audio &audio)
+ {
+   portENTER_CRITICAL(&lock);
+-  if (Radio_On()) pending = Action::None;
++  pending = Action::None;
++  storageBusy = false;
++  control = Storage::Idle;
+   portEXIT_CRITICAL(&lock);
+   if (!entered) return;
+   halt(audio);
+@@ -255,11 +276,12 @@ bool pump(Audio &audio)
+     return false;
+   }
+   Action action = pending;
++  uint32_t intent = pendingIntent;
+   pending = Action::None;
+   portEXIT_CRITICAL(&lock);
+-  if (action != Action::None && action < Action::Up) advancePending = selecting = false;
+-  if (action == Action::Close) yieldToRadio(audio);
+-  else if (action != Action::None) command(audio, action);
++  if (action > Action::Open && action < Action::Up) advancePending = selecting = false;
++  if (action == Action::Close) shutdown(audio);
++  else if (action != Action::None) command(audio, action, intent);
+   if (!entered) return false;
+   if (media::state() == media::State::Checking) {
+     media::browseStep(current.index);
+diff --git a/firmware/src/boards/touch349/gadget/LocalPlayer.h b/firmware/src/boards/touch349/gadget/LocalPlayer.h
+index 3a779722069db73a0cf24f8c09ed3e77f0850eee..138d7d915152481caeea51ed621b5e8bed11d1cf 100644
+--- a/firmware/src/boards/touch349/gadget/LocalPlayer.h
++++ b/firmware/src/boards/touch349/gadget/LocalPlayer.h
+@@ -33,5 +33,6 @@ void request(Action action);
+ // Radio task owns the engine, file and directory. No handles reach the UI.
+ bool pump(Audio &audio);
+ void yieldToRadio(Audio &audio);
++void shutdown(Audio &audio);
+ void eof();
+ }
+diff --git a/firmware/src/boards/touch349/gadget/Md349.cpp b/firmware/src/boards/touch349/gadget/Md349.cpp
+index e89daaf1211d5f96923bd1eceac237c47fd1af73..5333223b585ceaf4a078f866dab7f11584298971 100644
+--- a/firmware/src/boards/touch349/gadget/Md349.cpp
++++ b/firmware/src/boards/touch349/gadget/Md349.cpp
+@@ -24,7 +24,7 @@ int lastIndex;
+ uint32_t shownAt;
+ 
+ void enter() { libraryPage = storagePage = false; player::resetStorageUI(); confirming = false; lastIndex = -1; player::request(Action::Open); }
+-void leave() { confirming = false; player::request(Action::Close); }
++void leave() { confirming = false; player::resetStorageUI(); }
+ 
+ const char *cardText(media::State s)
+ {
+@@ -322,5 +322,5 @@ void tapStorage(int x, int y)
+ }
+ }
+ 
+-const App APP_MD349 = {"md349", "MD-349", "MD-349", icon, true, true, enter, leave, draw, gesture, nullptr, interval};
++const App APP_MD349 = {"md349", "MD-349", "MD-349", icon, false, true, enter, leave, draw, gesture, nullptr, interval};
+ #endif
+diff --git a/firmware/src/boards/touch349/gadget/Radio.cpp b/firmware/src/boards/touch349/gadget/Radio.cpp
+index 5bdecd8419a2e810d8e90b480acc3b392d6cf6be..0aef135ce5b242e14b76e0400e40d4ed1d2c8e15 100644
+--- a/firmware/src/boards/touch349/gadget/Radio.cpp
++++ b/firmware/src/boards/touch349/gadget/Radio.cpp
+@@ -7,6 +7,7 @@
+ #include "../../../core/Diagnostics.h"
+ #include <Audio.h>
+ #include <atomic>
++#include <esp_system.h>
+ #include <math.h>
+ 
+ // Waveshare ESP32-S3-Touch-LCD-3.49 audio: ES8311 DAC on the main I2C bus, I2S pins as in the vendor demo.
+@@ -30,7 +31,8 @@ bool Radio_Shutdown() { return shutdownAudio.load(); }
+ 
+ static portMUX_TYPE commandLock = portMUX_INITIALIZER_UNLOCKED;
+ static std::atomic<bool> cmd_pending{false}, localSound{false};
+-static std::atomic<bool> want_on{false};
++static std::atomic<bool> want_on{false}, draining{false};
++static std::atomic<uint32_t> playIntent{0};
+ static volatile int want_station = 3;
+ static volatile int station = 3;
+ static char want_url[256] = "", url_cur[256] = "";  // set by the UI thread, copied by the radio task
+@@ -436,6 +438,36 @@ static bool ownsStream(RadioState state)
+   return state == RadioState::Connecting || state == RadioState::Playing;
+ }
+ 
++uint32_t Radio_Intent() { return playIntent.load(); }
++
++// Serialize a file start with later station requests, including a request
++// received while a slow SD operation was in progress.
++bool Radio_TakeLocal(uint32_t intent)
++{
++  portENTER_CRITICAL(&commandLock);
++  bool take = !shutdownAudio && intent == playIntent.load();
++  if (take) {
++    want_on = false;
++    cmd_pending = false;
++    ramp_ms = 0;
++  }
++  portEXIT_CRITICAL(&commandLock);
++  if (!take) return false;
++  if (ownsStream(rstate)) audio->stopSong();
++  rstate = RadioState::Off;
++  return true;
++}
++
++void Radio_Drain()
++{
++  Radio_SetShutdown(true);
++  if (amp) amp(false);
++  if (!ready) return;
++  draining = true;
++  uint32_t began = millis();
++  while (draining && millis() - began < 500) delay(5);
++}
++
+ static void radioTask(void *)
+ {
+   // Panel detection is complete before Gadget_Begin starts this task.
+@@ -454,6 +486,19 @@ static void radioTask(void *)
+       Diag_Event(DiagEvent::RadioState, (int32_t)last_state);
+       Diag_Memory(DiagPhase::RadioChange);
+     }
++    if (draining) {
++      player::shutdown(*audio);
++      if (ownsStream(rstate)) audio->stopSong();
++      rstate = RadioState::Off;
++      localSound = false;
++      amp(false);
++      amp_on = false;
++      draining = false;
++    }
++    if (shutdownAudio) {
++      delay(15);
++      continue;
++    }
+     if (cmd_pending) {
+       portENTER_CRITICAL(&commandLock);
+       bool play = want_on.load();
+@@ -473,14 +518,12 @@ static void radioTask(void *)
+       }
+     }
+     player::serviceStorage(*audio);
++    // Catalog commands and card probes remain live during a stream.
++    bool local = player::pump(*audio);
+     bool streaming = ownsStream(rstate);
+-    bool local = false;
+-    if (!streaming) {
+-      local = player::pump(*audio);
+-      if (local) {
+-        applyVolume();
+-        last_sound_ms = millis();
+-      }
++    if (local) {
++      applyVolume();
++      last_sound_ms = millis();
+     }
+     localSound = local;
+     if (streaming) {
+@@ -559,6 +602,7 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
+     Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::Radio);
+     return;
+   }
++  esp_register_shutdown_handler(Radio_Drain);
+   ready = true;
+   Diag_Event(DiagEvent::RadioReady);
+ }
+@@ -574,6 +618,7 @@ void Radio_Play(int idx)
+   strlcpy(want_url, settings::station(idx).url.c_str(), sizeof(want_url));
+   want_station = idx;
+   station = idx;
++  ++playIntent;
+   want_on = true;
+   cmd_pending = true;
+   portEXIT_CRITICAL(&commandLock);
+@@ -585,6 +630,7 @@ void Radio_PlayUrl(const char *url)
+   portENTER_CRITICAL(&commandLock);
+   strlcpy(want_url, url, sizeof(want_url));
+   want_station = -1;
++  ++playIntent;
+   want_on = true;
+   cmd_pending = true;
+   portEXIT_CRITICAL(&commandLock);
+@@ -609,6 +655,7 @@ void Radio_Toggle()
+ }
+ 
+ RadioState Radio_State() { return cmd_pending ? (want_on ? RadioState::Connecting : RadioState::Off) : (RadioState)rstate; }
++bool Radio_Busy() { return want_on || localSound; }
+ bool Radio_On() { return want_on; }
+ int Radio_Station() { return station; }
+ 
+diff --git a/firmware/src/boards/touch349/gadget/Radio.h b/firmware/src/boards/touch349/gadget/Radio.h
+index 668813e729c5799df61838d51c8b3152aa489d35..886823f1b0a0dccb06a4866eaf031caa6495a7bf 100644
+--- a/firmware/src/boards/touch349/gadget/Radio.h
++++ b/firmware/src/boards/touch349/gadget/Radio.h
+@@ -15,12 +15,16 @@ void Radio_Begin(I2cMasterBus *bus, void (*amp)(bool on));
+ bool Radio_Shutdown();
+ void Radio_SetShutdown(bool off);
+ bool Radio_Ready();
++void Radio_Drain();
++uint32_t Radio_Intent();
++bool Radio_TakeLocal(uint32_t intent);  // radio task only
+ 
+ void Radio_Play(int station);  // index into settings::station()
+ void Radio_PlayUrl(const char *url);  // try a stream URL (settings page "test"), the station index stays
+ void Radio_Stop();
+ void Radio_Toggle();
+ RadioState Radio_State();
++bool Radio_Busy();             // radio requested or local playback active
+ bool Radio_On();               // playing or trying to
+ int Radio_Station();           // the station playing or last played
+ String Radio_Title();          // "ARTIST - SONG" from the stream, empty if none yet
+diff --git a/firmware/src/boards/touch349/gadget/SettingsPage.cpp b/firmware/src/boards/touch349/gadget/SettingsPage.cpp
+index ed65bd295859c7adb3c1f61e96b941ea63868eed..aff89871e1cbae6de7876cd078e5ef9dc8ea3679 100644
+--- a/firmware/src/boards/touch349/gadget/SettingsPage.cpp
++++ b/firmware/src/boards/touch349/gadget/SettingsPage.cpp
+@@ -250,7 +250,7 @@ function render() {
+   $('#add-group').disabled = S.groups.length >= 7;
+   fillGroupSelect();
+ }
+-const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
++const PAGES = [['clock', 'Clock', 'Saat', 1], ['radio', 'Radio', 'Radyo'], ['md349', 'MD-349', 'MD-349'], ['agenda', 'Agenda', 'Ajanda'], ['weather', 'Weather', 'Hava durumu'], ['timer', 'Timer', 'Sayaç'],
+   ['study', 'Focus', 'Odak'], ['hourglass', 'Hourglass', 'Kum saati'], ['aquarium', 'Fish tank', 'Akvaryum'], ['snow', 'Snow', 'Kar'],
+   ['fire', 'Fireplace', 'Şömine'], ['sea', 'Lighthouse', 'Fener'], ['wave', 'Ship', 'Gemi'], ['lava', 'Lava lamp', 'Lav lambası'],
+   ['tools', 'Tools', 'Araçlar'], ['play', 'Play', 'Oyun'], ['settings', 'Settings', 'Ayarlar', 1]];
+diff --git a/firmware/src/boards/touch349/gadget/SettingsUi.cpp b/firmware/src/boards/touch349/gadget/SettingsUi.cpp
+index f38697b51b11abc9cfbab44c8ae48dba6ef2cd80..379bc5a59e3f32e690d393871427139206fe82b9 100644
+--- a/firmware/src/boards/touch349/gadget/SettingsUi.cpp
++++ b/firmware/src/boards/touch349/gadget/SettingsUi.cpp
+@@ -1,6 +1,8 @@
+ #ifdef BOARD_TOUCH349
+ 
+ #include "SettingsUi.h"
++#include "Startup.h"
++#include "../../../core/Release.h"
+ #include "../../../hw/CivilTime.h"
+ #include "WifiUi.h"
+ #include "LocalPlayer.h"
+@@ -28,7 +30,7 @@ using namespace vfd;
+ // Items and texts
+ // ---------------------------------------------------------------------------------------------------------------------
+ 
+-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, ITEM_COUNT };
++enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, ITEM_COUNT };
+ 
+ struct ItemText {
+   const char *en, *tr;            // in the list
+@@ -52,6 +54,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
+   { "SD CARD", "SD KART", nullptr, nullptr },
+   { "SET TIME", "SAAT AYARI", nullptr, nullptr },
+   { "TIME ZONE", "SAAT DILIMI", "LOCAL CLOCK", "YEREL SAAT" },
++  { "STARTUP", "AÇILIŞ", nullptr, nullptr },
+ };
+ 
+ // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
+@@ -141,6 +144,28 @@ static void openPrefs()
+   prefs_open = true;
+ }
+ 
++static uint8_t startupOptions;
++static bool startupError;
++
++uint8_t SettingsUi_Startup()
++{
++  openPrefs();
++  startupOptions = startup::checked(prefs.getUChar("startup", 0));
++  return startupOptions;
++}
++
++static void startupTap(int y)
++{
++  uint8_t value = startupOptions;
++  if (y < 44) value = (value & 12) | ((value+1) & 3);
++  else if (!startup::custom(value)) return;
++  else if (y < 86) value ^= startup::Static;
++  else if (y < 128) value ^= startup::Anonymous;
++  else return startup::begin(value, true);
++  startupError = prefs.putUChar("startup", value) != 1;
++  if (!startupError) startupOptions = value;
++}
++
+ int SettingsUi_CycleMin()
+ {
+   if (cycle_min < 0) {
+@@ -635,6 +660,20 @@ void SettingsUi_Draw()
+     manual::draw();
+   } else if (sel == SD_CARD) {
+     player::drawStorage();
++  } else if (sel == STARTUP) {
++    const char *names[] = {"CLASSIC", "PHOSPHOR SYSTEM", "KIDD MD-349", L("NONE", "YOK")};
++    text(L("STYLE >", "TÜR >"), PX0, 15, 2, DIM_INK);
++    text(names[startup::style(startupOptions)], PX0+120, 15, 2, LIT_INK);
++    if (startup::custom(startupOptions)) {
++      text(L("ANIMATION", "ANİMASYON"), PX0, 56, 2, DIM_INK);
++      text(L("GREETING", "KARŞILAMA"), PX0, 98, 2, DIM_INK);
++      const char *off = L("OFF", "KAPALI"), *on = L("ON", "AÇIK");
++      text(startupOptions & startup::Static ? off : on, PX0+240, 56, 2, LIT_INK);
++      text(startupOptions & startup::Anonymous ? off : on, PX0+240, 98, 2, LIT_INK);
++      frame(PX0, 128, 180, 34, HOT);
++      text(L("PREVIEW", "ÖNİZLE"), PX0+24, 138, 2, HOT_INK);
++    } else text(L("TAP STYLE TO CHANGE", "TÜRE DOKUN"), PX0, 68, 2, DIM_INK);
++    if (startupError) text("SAVE FAILED", PX0+210, 138, 2, HOT_INK);
+   } else if (sel == ABOUT) {
+     String host = state.name + ".local/settings";
+     String news = String(L("NEW: ", "YENİ: ")) + UpdateCheck_Newer();
+@@ -645,7 +684,8 @@ void SettingsUi_Draw()
+       p[2] = UpdateCheck_Site();
+       p[3] = host.c_str();
+     }
+-    drawLines(L("ABOUT", "HAKKINDA"), p, 4, true);
++    drawLines(PHOSPHOR_LABEL, p, 4, true);
++    text(PHOSPHOR_CONFIG, PX0, 32, 1, DIM_INK);
+   } else {
+     drawValue();
+   }
+@@ -714,6 +754,7 @@ void SettingsUi_Tap(int x, int y)
+   }
+   if (sel == SET_TIME) return manual::tap(x,y);
+   if (sel == SD_CARD) return player::tapStorage(x,y);
++  if (sel == STARTUP) return startupTap(y);
+   if (sel == ABOUT) return;
+   if (sel == HELP) {
+     change(x < (PX0 + PX1) / 2 ? -1 : 1);
+diff --git a/firmware/src/boards/touch349/gadget/SettingsUi.h b/firmware/src/boards/touch349/gadget/SettingsUi.h
+index a04835eb7ec6d2743c2e3f22a74c61e989cc0e9a..fa8a1fae0f49db11936f51f9aaa3942afac4f088 100644
+--- a/firmware/src/boards/touch349/gadget/SettingsUi.h
++++ b/firmware/src/boards/touch349/gadget/SettingsUi.h
+@@ -7,6 +7,7 @@
+ 
+ #include <Arduino.h>
+ 
++uint8_t SettingsUi_Startup();
+ void SettingsUi_Draw();
+ void SettingsUi_Tap(int x, int y);
+ void SettingsUi_Step(int dir);  // +1 = next item, -1 = previous
+diff --git a/firmware/src/boards/touch349/gadget/Startup.cpp b/firmware/src/boards/touch349/gadget/Startup.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..677e3291657cd84b2eda17054dbf18ffdbcde306
+--- /dev/null
++++ b/firmware/src/boards/touch349/gadget/Startup.cpp
+@@ -0,0 +1,146 @@
++#ifdef BOARD_TOUCH349
++#include "Startup.h"
++#include "Vfd.h"
++#include "../../../core/Release.h"
++#include "../../../core/state.h"
++#include <esp_flash.h>
++#include <esp_heap_caps.h>
++
++namespace startup {
++namespace {
++using namespace vfd;
++bool visible, testing;
++uint8_t options;
++uint32_t started;
++char cpu[56], memory[56], storage[56];
++
++void measure()
++{
++  uint32_t flash = 0;
++  if (esp_flash_get_physical_size(nullptr, &flash) != ESP_OK) flash = 0;
++  auto internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
++  unsigned total = heap_caps_get_total_size(internal)/1024;
++  unsigned freeKiB = heap_caps_get_free_size(internal)/1024;
++  unsigned ps = ESP.getPsramSize()/1024;
++  snprintf(cpu, sizeof(cpu), "%s   %u CORES   %u MHz", ESP.getChipModel(),
++           unsigned(ESP.getChipCores()), unsigned(ESP.getCpuFreqMHz()));
++  snprintf(memory, sizeof(memory), "INTERNAL HEAP   %u KiB TOTAL   %u KiB FREE", total, freeKiB);
++  char a[16] = "N/A", b[16] = "N/A";
++  if (ps) snprintf(a, sizeof(a), "%u KiB", ps);
++  if (flash) snprintf(b, sizeof(b), "%u KiB", unsigned(flash/1024));
++  snprintf(storage, sizeof(storage), "PSRAM HEAP      %s    FLASH   %s", a, b);
++}
++
++void center(const char *s, int y, int pitch, Ink ink)
++{
++  while (pitch > 1 && textWidth(s,pitch) > 604) --pitch;
++  text(s, (W-textWidth(s,pitch))/2, y, pitch, ink);
++}
++
++void welcome(int y, int pitch)
++{
++  if ((options & Anonymous) || !state.name.length()) return;
++  char line[48];
++  snprintf(line, sizeof(line), "WELCOME, %.31s%s", state.name.c_str(), state.name.length()>31 ? "..." : "");
++  center(line, y, pitch, LIT_INK);
++}
++
++void systemScreen(uint32_t ms)
++{
++  text("PHOSPHOR SYSTEM", 18, 10, 3, LIT_INK);
++  text(PHOSPHOR_CONFIG, 474, 14, 2, HOT_INK);
++  rect(18, 36, 604, 1, DIM);
++  const char *rows[] = {cpu, memory, storage, PHOSPHOR_LABEL, "GIT " FW_VERSION};
++  for (int i=0; i<5; ++i)
++    if ((options & Static) || ms >= 120u*i)
++      text(rows[i], 20, 43+20*i, 2, i<3 ? LIT_INK : HOT_INK);
++  if ((options & Static) || ms >= 650) welcome(147, 2);
++}
++
++void flag()
++{
++  // Crossed bones behind a stepped skull, with a cut-out eye patch.
++  for (int d : {-1,1}) {
++    for (int i=-53; i<=53; ++i) rect(318+i, 58+d*i*2/3, 5, 6, LIT);
++    for (int x : {-54,54}) {
++      rect(311+x, 55+d*x*2/3, 18, 9, LIT);
++      rect(316+x, 51+d*x*2/3, 8, 17, LIT);
++    }
++  }
++  rect(284, 28, 72, 53, BG);
++  rect(300, 18, 40, 8, LIT);
++  rect(291, 25, 58, 12, LIT);
++  rect(286, 35, 68, 34, LIT);
++  rect(295, 68, 50, 11, LIT);
++  for (int i=0; i<5; ++i) rect(301+8*i, 78, 6, 11, LIT);
++  rect(295, 46, 18, 13, BG);
++  rect(326, 42, 20, 18, BG);
++  for (int i=0; i<60; ++i) rect(290+i, 29+i/3, 2, 4, BG);
++  rect(316, 63, 8, 7, BG);
++  center("K I D D", 112, 5, LIT_INK);
++}
++
++void deck(uint32_t ms)
++{
++  text("K I D D", 18, 12, 3, LIT_INK);
++  text("MD-349", 514, 12, 3, LIT_INK);
++  for (int i=0; i<60; ++i) rect(20+10*i, 43, 8, 4, (options & Static) || i<=int(ms/10) ? LIT : DIM);
++  center("DIGITAL AUDIO SYSTEM", 62, 3, LIT_INK);
++  center("INFORMATION IS FREE", 100, 2, LIT_INK);
++  if ((options & Static) && !(options & Anonymous) && state.name.length()) welcome(139, 2);
++  else center(FW_VERSION, 142, 2, DIM_INK);
++}
++}
++
++bool active() { return visible; }
++
++void begin(uint8_t raw, bool preview)
++{
++  if (!custom(raw)) { cancel(); return; }
++  options = raw;
++  testing = preview;
++  if (style(raw) == System) measure();
++  started = millis();
++  visible = state.dirty = true;
++}
++
++bool cancel()
++{
++  if (!visible) return false;
++  visible = false;
++  state.dirty = true;
++  return true;
++}
++
++void tick(bool interrupted)
++{
++  if (visible && (interrupted || state.mode != (testing ? Mode::Settings : Mode::Clock) ||
++                  expired(millis(), started))) cancel();
++}
++
++void draw()
++{
++  uint32_t ms = millis()-started;
++  clear();
++  if (style(options) == System) return systemScreen(ms);
++  switch (phase(options, ms)) {
++    case Phase::Scan:
++      for (int i=0; i<60; ++i) {
++        int h = 8 + (i*37)%50;
++        rect(20+10*i, 86-h, 7, 2*h, i*220u < ms*60u ? LIT : GHOST);
++      }
++      break;
++    case Phase::Flag: flag(); break;
++    case Phase::Deck: deck(ms >= 800 ? ms-800 : 0); break;
++    case Phase::Welcome: {
++      char name[36];
++      snprintf(name, sizeof(name), "%.31s%s", state.name.c_str(), state.name.length()>31 ? "..." : "");
++      center("WELCOME ABOARD", 32, 3, LIT_INK);
++      center(*name ? name : "K I D D", 83, 4, LIT_INK);
++      center(FW_VERSION, 142, 2, DIM_INK);
++      break;
++    }
++  }
++}
++}
++#endif
+diff --git a/firmware/src/boards/touch349/gadget/Startup.h b/firmware/src/boards/touch349/gadget/Startup.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..55b2720a87c792cd1d6084b2f9e12c6741add31a
+--- /dev/null
++++ b/firmware/src/boards/touch349/gadget/Startup.h
+@@ -0,0 +1,24 @@
++#pragma once
++#include <stdint.h>
++
++namespace startup {
++// Low two bits select a style. Opt-out flags leave the default byte zero.
++enum Style : uint8_t { Classic, System, Kidd, None };
++constexpr uint8_t Static = 4, Anonymous = 8;
++constexpr uint8_t checked(uint8_t raw) { return raw < 16 ? raw : 0; }
++constexpr Style style(uint8_t raw) { return Style(checked(raw) & 3); }
++constexpr bool custom(uint8_t raw) { return style(raw) == System || style(raw) == Kidd; }
++constexpr uint32_t duration = 2200;
++constexpr bool expired(uint32_t now, uint32_t start) { return now-start >= duration; }
++enum class Phase { Scan, Flag, Deck, Welcome };
++constexpr Phase phase(uint8_t raw, uint32_t ms)
++{
++  return raw & Static ? Phase::Deck : ms < 220 ? Phase::Scan : ms < 800 ? Phase::Flag :
++         ms < 1500 || (raw & Anonymous) ? Phase::Deck : Phase::Welcome;
++}
++void begin(uint8_t raw, bool preview);
++bool cancel();
++void tick(bool interrupted);
++bool active();
++void draw();
++}
+diff --git a/firmware/src/boards/touch349/gadget/ToolApps.cpp b/firmware/src/boards/touch349/gadget/ToolApps.cpp
+index fcb6a68a0005d66f3af88b4e68379d154f15139c..fb1111aa9589bb18f124baac1ef7bc0b653cbe37 100644
+--- a/firmware/src/boards/touch349/gadget/ToolApps.cpp
++++ b/firmware/src/boards/touch349/gadget/ToolApps.cpp
+@@ -457,7 +457,7 @@ static uint32_t br_elapsed = 0, br_last = 0;
+ 
+ static void breatheBeep()
+ {
+-  if (!br_beep || Radio_On()) return;
++  if (!br_beep || Radio_Busy()) return;
+   static const int HZ[4] = { 523, 440, 392, 440 };
+   Radio_Beep(ToneSource::BreathPhase, HZ[br_phase], 45);
+ }
+@@ -494,7 +494,7 @@ static bool breatheGesture(Gesture g, int, int)
+   }
+   if (g == Gesture::LongPress) {
+     br_beep = !br_beep;
+-    if (br_beep && !Radio_On()) Radio_Beep(ToneSource::BreathStart, 660, 40);
++    if (br_beep && !Radio_Busy()) Radio_Beep(ToneSource::BreathStart, 660, 40);
+     return true;
+   }
+   return false;
+diff --git a/firmware/src/boards/touch349/gadget/Wave.cpp b/firmware/src/boards/touch349/gadget/Wave.cpp
+index 2990a80c01259604d61d40335fdd749d11e91767..aacecc56751b9b4bf54335e9036ed504fc4ed3b8 100644
+--- a/firmware/src/boards/touch349/gadget/Wave.cpp
++++ b/firmware/src/boards/touch349/gadget/Wave.cpp
+@@ -883,7 +883,7 @@ static int whale_dir = 1;
+ void Wave_Hold()
+ {
+   horn_t = 0;
+-  if (Radio_Ready() && !Radio_On()) Radio_Beep(ToneSource::Horn, 98, 1100);  // a long low blast, only if nothing else is playing
++  if (Radio_Ready() && !Radio_Busy()) Radio_Beep(ToneSource::Horn, 98, 1100);  // a long low blast, only if nothing else is playing
+ }
+ 
+ // Top centre of each of the four funnels, in screen pixels from the ship's pivot (waterline, middle), per drawn liner.
+diff --git a/firmware/src/core/Release.h b/firmware/src/core/Release.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..1fec4f21d8557d3598e74a55ac96f096b74df70a
+--- /dev/null
++++ b/firmware/src/core/Release.h
+@@ -0,0 +1,13 @@
++#pragma once
++
++// Maintainer-assigned labels. Leave both unset until a release is assigned.
++// FW_VERSION remains the independently generated Git identifier.
++#define PHOSPHOR_RELEASE "UNSET"
++#define PHOSPHOR_BUILD_INDEX "UNSET"
++#ifdef PHOSPHOR_REQUIRE_PROTECTED_NVS
++#define PHOSPHOR_CONFIG "PROTECTED"
++#else
++#define PHOSPHOR_CONFIG "DEVELOPMENT"
++#endif
++#define PHOSPHOR_LABEL "REL " PHOSPHOR_RELEASE "  BUILD " PHOSPHOR_BUILD_INDEX
++static_assert(sizeof(PHOSPHOR_LABEL) <= 34, "Release labels must fit About");
+diff --git a/firmware/src/core/net.cpp b/firmware/src/core/net.cpp
+index 2d3b03637c1692068edaab5fd9f406f0ac71ca7f..bc07af65b0124d50f5933659ec405165c12a10ff 100644
+--- a/firmware/src/core/net.cpp
++++ b/firmware/src/core/net.cpp
+@@ -194,7 +194,7 @@ $('info').textContent=`${s.ip} · ${s.temp_c.toFixed(1)}° · ${Math.round(s.hum
+ static void sendStatus()
+ {
+   char json[960];
+-  static const char *MODE_NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app" };
++  static const char *MODE_NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "md349", "agenda" };
+   const char *mode = MODE_NAMES[(int)state.mode];
+   uint32_t uh0, uh1;
+   UpdateCheck_Heap(uh0, uh1);
+@@ -340,10 +340,14 @@ static void setupRoutes()
+ 
+   // Any page by name (see MODE_NAMES); the board's own pages included.
+   server.on("/page", HTTP_POST, []() {
+-    static const char *NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app" };
++    static const char *NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "md349", "agenda" };
+     String name = server.arg("name");
+     for (int i = 0; i < (int)(sizeof(NAMES) / sizeof(NAMES[0])); i++) {
+       if (name == NAMES[i]) {
++        if ((Mode)i == Mode::Agenda || (Mode)i == Mode::Md349) {
++          server.send(403, "text/plain", "local only");
++          return;
++        }
+         state.mode = (Mode)i;
+         state.mode_until_ms = 0;
+         state.dirty = true;
+diff --git a/firmware/src/core/state.h b/firmware/src/core/state.h
+index 603a9d1042e3029fc5e3951ef53bc91ead405c08..ad255f8593ba9dbf533698e07ebacf14a8106a75 100644
+--- a/firmware/src/core/state.h
++++ b/firmware/src/core/state.h
+@@ -7,7 +7,7 @@
+ #define FW_VERSION "dev"
+ #endif
+ 
+-enum class Mode { Clock, Info, Message, Image, Aquarium, AquariumNight, Radio, Weather, Timer, Snow, Fire, Sea, Study, Wave, Lava, Hourglass, Settings, Tools, Play, App };
++enum class Mode { Clock, Info, Message, Image, Aquarium, AquariumNight, Radio, Weather, Timer, Snow, Fire, Sea, Study, Wave, Lava, Hourglass, Settings, Tools, Play, App, Md349, Agenda };
+ 
+ struct DeviceState {
+   Mode mode = Mode::Clock;
+diff --git a/tools/check_native.py b/tools/check_native.py
+index ad65218e43553dd8a943b32564c340d0b705c3f8..7a3278b51982f517a08a3478e98ab6204d8025b6 100644
+--- a/tools/check_native.py
++++ b/tools/check_native.py
+@@ -17,9 +17,9 @@ def body(path):
+ 
+ radio = body(gadget / "Radio.cpp")
+ commands = radio[radio.index("if (cmd_pending) {"):radio.index("bool streaming = ownsStream")]
+-predicate = radio[radio.index("static bool ownsStream"):radio.index("static void radioTask")]
++predicate = radio[radio.index("static bool ownsStream"):radio.index("void Radio_Drain()")]
+ enum = re.search("enum class RadioState[^;]+;", body(gadget / "Radio.h"))[0]
+-production = "\n".join([enum, predicate, "void dispatch() { int retries = 0;" + commands + "}",
++production = "\n".join([body(gadget / "DisplayTime.h"), enum, predicate, "void dispatch() { int retries = 0;" + commands + "}",
+                         body(core / "Station.h"), body(core / "ProtectedStore.h"), body(core / "ProfileStore.cpp"),
+                         body(core / "Station.cpp")])
+ test = (root / "tools/native_contracts.cpp").read_text(encoding="utf-8")
+@@ -51,6 +51,14 @@ with tempfile.TemporaryDirectory() as work:
+     for flags in ([], ["/DPHOSPHOR_REQUIRE_PROTECTED_NVS"]):
+         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
+         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
++    ui = body(gadget / "SettingsUi.cpp")
++    startup = "\n".join([body(core / "Release.h"), body(gadget / "Startup.h"),
++                         body(gadget / "Startup.cpp"),
++                         ui[ui.index("static uint8_t startupOptions"):ui.index("int SettingsUi_CycleMin()")]])
++    fixture = (root / "tools/startup_contracts.cpp").read_text(encoding="utf-8")
++    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", startup), encoding="utf-8")
++    subprocess.run(args, cwd=work, check=True)
++    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+     adc = body(src / "hw/adc_bsp.cpp")
+     tone = re.search("enum class ToneSource[^;]+;", body(gadget / "Radio.h"))[0]
+     lab = "\n".join([tone, radio[radio.index("static portMUX_TYPE beep_mux"):radio.index("// Called by the audio library")],
+diff --git a/tools/check_regressions.py b/tools/check_regressions.py
+index ef3da593a5baa69aa24e98838b5df5ba3d86d81c..964753ebffe7ef33154f3d1f08d1bd33132943dc 100644
+--- a/tools/check_regressions.py
++++ b/tools/check_regressions.py
+@@ -27,9 +27,13 @@ class Contracts(unittest.TestCase):
+         self.assertIn("CLOCK UNVERIFIED", screen)
+         self.assertIn("CHECK LOCAL TIMES", screen)
+         self.assertIn("!ready || store.needsConsent", screen)
+-        self.assertLess(screen.index("session->store.needsConsent"), screen.index("return upcoming()"))
++        self.assertLess(screen.index("session->store.needsConsent"), screen.index("return upcoming(today)"))
+         self.assertIn("Gesture::LongPress && edit.hit(x,y)", screen)
+-        self.assertIn("!physical && a == &APP_AGENDA", source(gadget / "Apps.cpp"))
++        apps = source(gadget / "Apps.cpp")
++        self.assertIn("state.mode == Mode::Agenda || cur == &APP_AGENDA", apps)
++        self.assertNotIn("&APP_AGENDA", apps.split("static const App *cur")[0])
++        self.assertIn("Gesture::SwipeUp && selection+1", screen)
++        self.assertIn("Gesture::SwipeDown && selection", screen)
+         self.assertIn('if (Apps_Private() && (name == "touch" || name == "app"))',
+                       source(gadget / "Gadget.cpp"))
+         board = source(gadget.parent / "Touch349Board.cpp")
+@@ -87,6 +91,21 @@ class Contracts(unittest.TestCase):
+         self.assertIn("!strcmp(entry.password, source.password)", store)
+         self.assertNotIn("esp_efuse_write", store)
+ 
++    def test_display_ring(self):
++        ui = source(gadget / "Gadget.cpp")
++        pages = re.findall(r'\{ Mode::(\w+), "', ui.split("static constexpr int PAGE_COUNT")[0])
++        self.assertEqual(pages, "Clock Radio Md349 Agenda Weather Timer Study Hourglass Aquarium Snow Fire Sea Wave Lava Tools Play Settings".split())
++        self.assertIn("!physical && Apps_Page(PAGES[idx].mode)", ui)
++        self.assertIn("if (Apps_Page(state.mode)) return false;", source(gadget / "Apps.cpp"))
++        self.assertNotIn("Radio_Stop(", source(gadget / "Apps.cpp"))
++        self.assertNotIn("Action::Close", source(gadget / "Md349.cpp"))
++        self.assertIn("!Radio_Busy()) Radio_Beep(ToneSource::Horn", source(gadget / "Wave.cpp"))
++        for scene in ("Wave", "Lava", "Fishtank", "Fireplace", "Snowglobe", "Seaside"):
++            self.assertNotIn("Radio_Stop(", source(gadget / (scene + ".cpp")))
++        self.assertIn("(Mode)i == Mode::Agenda || (Mode)i == Mode::Md349", source(core / "net.cpp"))
++        self.assertIn("alarm_h = (alarm_h + 1) % 24", ui)
++        self.assertIn("now.hour == alarm_h && now.minute == alarm_m", ui)
++
+     def test_radio_stop(self):
+         radio = source(gadget / "Radio.cpp")
+         commands = radio.split("if (cmd_pending) {")[1].split("bool streaming")[0]
+diff --git a/tools/media_contracts.cpp b/tools/media_contracts.cpp
+index 04f9c810cd289680fad17470d836099999252c06..6bcb25784be7c3386fba2e68769b30091034b324 100644
+--- a/tools/media_contracts.cpp
++++ b/tools/media_contracts.cpp
+@@ -109,6 +109,13 @@ int f_read(FIL*f,void*p,UINT n,UINT*done){
+ }
+ bool Radio_Ready(){return true;}
+ bool radioOwns;
++uint32_t intent;
++uint32_t Radio_Intent(){return intent;}
++bool Radio_TakeLocal(uint32_t n){
++  if (n != intent) return false;
++  radioOwns=false;
++  return true;
++}
+ bool Radio_On(){return radioOwns;}
+ void strlcpy(char *dst,const char*src,size_t n){snprintf(dst,n,"%s",src);}
+ struct Audio {
+@@ -237,8 +244,17 @@ int main(){
+   CHECK(snapshot().mode==Mode::Paused && snapshot().index==1 && stops==before);
+   act(Action::Toggle);
+   playing=false;eof();tick();radioOwns=true;yieldToRadio(audio);tick();
+-  CHECK(!playing && snapshot().mode==Mode::Unavailable);
+-  radioOwns=false;act(Action::Open);act(Action::Next);act(Action::Toggle);
++  CHECK(!playing && snapshot().mode==Mode::Browse && snapshot().index==1);
++  before=stops;
++  act(Action::Open);act(Action::Stop);act(Action::Next);act(Action::Previous);
++  CHECK(radioOwns && stops==before && snapshot().index==1);
++  request(Action::Toggle);++intent;tick();CHECK(radioOwns && !playing);
++  act(Action::Toggle);CHECK(playing && !radioOwns);
++  act(Action::Toggle);
++  for(int i=0;i<50;++i)act(Action::Open);
++  CHECK(snapshot().mode==Mode::Paused && stops==before);
++  act(Action::Toggle);act(Action::Open);CHECK(playing && snapshot().index==1);
++
+   playing=false; eof(); tick();request(Action::Back);tick();tick();
+   CHECK(playing && snapshot().index==2);
+   playing=false; eof(); tick();act(Action::Stop);tick();CHECK(!playing);
+diff --git a/tools/native_contracts.cpp b/tools/native_contracts.cpp
+index 8c421f2077a568b2bdfe830976e74aea6f92e643..73d717e40610d697ef1bd85093bfd865f6e865a1 100644
+--- a/tools/native_contracts.cpp
++++ b/tools/native_contracts.cpp
+@@ -24,9 +24,12 @@ namespace player {
+ bool yielded;
+ void yieldToRadio(Audio &) { yielded = true; }
+ void serviceStorage(Audio &) {}
++bool pump(Audio &) { return false; }
+ }
+ std::atomic<bool> want_on;
+-bool cmd_pending;
++bool cmd_pending, shutdownAudio;
++std::atomic<uint32_t> playIntent;
++uint32_t ramp_ms;
+ int want_station, last_ok_ms;
+ char url_cur[2], want_url[2];
+ enum class RadioState;
+@@ -388,6 +391,16 @@ int main() {
+   cmd_pending = want_on = true;
+   dispatch();
+   CHECK(player::yielded);
++  rstate = RadioState::Playing;
++  ++playIntent;
++  int beforeTake = engine.stops;
++  CHECK(!Radio_TakeLocal(0) && engine.stops == beforeTake && want_on);
++  CHECK(Radio_TakeLocal(1) && engine.stops == beforeTake+1 && !want_on && rstate == RadioState::Off);
++  for (int h = 0; h < 24; ++h) {
++    CHECK(displayTime::hour(h, true) == h && !*displayTime::suffix(h, true));
++    CHECK(displayTime::hour(h, false) == (h+11)%12+1);
++    CHECK(!strcmp(displayTime::suffix(h, false), h < 12 ? " AM" : " PM"));
++  }
+ 
+   Credential c;
+   c.ssid[0] = 'A';
+diff --git a/tools/startup_contracts.cpp b/tools/startup_contracts.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bc05908968701dce29557a70db15a9e8ecd81bd
+--- /dev/null
++++ b/tools/startup_contracts.cpp
+@@ -0,0 +1,84 @@
++// Exercise the real startup renderer and settings handlers against bounded peripherals.
++#include <cassert>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <string>
++#define BOARD_TOUCH349
++#define FW_VERSION "host-test"
++enum class Mode { Clock, Settings };
++struct { Mode mode; bool dirty; std::string name; } state;
++uint32_t now;
++uint32_t millis() { return now; }
++bool hardware;
++constexpr int ESP_OK=0, MALLOC_CAP_INTERNAL=1, MALLOC_CAP_8BIT=2;
++int esp_flash_get_physical_size(void*,uint32_t *p) { *p=16777216; return hardware ? ESP_OK : -1; }
++unsigned heap_caps_get_total_size(int) { return 200*1024; }
++unsigned heap_caps_get_free_size(int) { return 100*1024; }
++struct {
++  unsigned getPsramSize() { return hardware ? 8388608 : 0; }
++  const char *getChipModel() { return "TEST"; }
++  unsigned getChipCores() { return 2; }
++  unsigned getCpuFreqMHz() { return 123; }
++} ESP;
++namespace vfd {
++constexpr int W=640, LIT=1, DIM=2, GHOST=3, BG=0;
++using Ink=int;
++constexpr Ink LIT_INK=1, DIM_INK=2, HOT_INK=3;
++std::string screen;
++void clear() { screen.clear(); }
++int textWidth(const char*s,int p) { return int(strlen(s))*6*p; }
++void rect(int x,int y,int w,int h,int) { assert(x>=0 && y>=0 && x+w<=640 && y+h<=172); }
++void text(const char*s,int x,int y,int p,Ink ink) {
++  rect(x,y,textWidth(s,p),7*p,ink);
++  screen+=s;
++}
++}
++void openPrefs() {}
++struct {
++  uint8_t saved;
++  bool fail;
++  uint8_t getUChar(const char*,int) { return saved; }
++  int putUChar(const char*,uint8_t v) { if(fail)return 0; saved=v; return 1; }
++} prefs;
++// PRODUCTION
++bool saw(const char *s) { return vfd::screen.find(s)!=std::string::npos; }
++int main() {
++  using namespace startup;
++  for (int i=0;i<256;++i) {
++    prefs.saved=i;
++    assert(SettingsUi_Startup()==(i<16 ? i : 0));
++  }
++  startupTap(12); assert(SettingsUi_Startup()==System);
++  startupTap(60); startupTap(100); assert(SettingsUi_Startup()==(System|Static|Anonymous));
++  prefs.fail=true; startupTap(12); assert(startupError && style(startupOptions)==System);
++  prefs.fail=false; startupTap(12); assert(style(SettingsUi_Startup())==Kidd);
++  state.mode=Mode::Settings;
++  startupTap(145); assert(active()); draw(); assert(saw("INFORMATION IS FREE"));
++  assert(cancel() && !cancel());
++  begin(Kidd,true);begin(255,true);assert(!active());
++  startupTap(12); assert(style(SettingsUi_Startup())==None);
++  startupTap(12); assert(style(SettingsUi_Startup())==Classic);
++  state.mode=Mode::Clock;
++  state.name=std::string(64,'x');
++  for(int value=0;value<16;++value) {
++    now=UINT32_MAX-400;
++    begin(value,false);
++    assert(active()==custom(value));
++    if(!active())continue;
++    auto start=now;
++    for(unsigned t=0;t<duration;t+=50) {
++      now=start+t;tick(false);assert(active());draw();
++      if(value & Anonymous)assert(!saw("xxx"));
++    }
++    if(!(value & Anonymous))assert(saw("xxx..."));
++    now=start+duration;tick(false);assert(!active());
++  }
++  state.name.clear();
++  begin(System|Static,false);draw();assert(saw("N/A") && !saw("WELCOME"));
++  hardware=true;begin(System|Static,false);draw();
++  assert(saw("16384 KiB") && saw("8192 KiB") && saw("123 MHz") && saw(FW_VERSION));
++  tick(true);assert(!active());
++  begin(Kidd,false);state.mode=Mode::Settings;tick(false);assert(!active());
++  puts("Startup timing, text bounds, optional memory, skip, preview and settings passed.");
++}

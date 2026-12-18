@@ -1,0 +1,812 @@
+diff --git a/docs/DEVNOTES_Phosphor.md b/docs/DEVNOTES_Phosphor.md
+index f583696..af3fc34 100644
+--- a/docs/DEVNOTES_Phosphor.md
++++ b/docs/DEVNOTES_Phosphor.md
+@@ -1213,3 +1213,19 @@ Separate local archives `.git/round3-f01-{development,protected}-caea854` each c
+ | Assets | c2a6453b82e81840556342d4fee9e84a52151deb6de00d923509187794e193fc | same |
+ 
+ **Rollback** to §40 source `30da9ba` with its matching `.git/round3-{development,protected}-30da9ba` archive under existing recovery gates. That candidate retains R3-F01. Classic remains available for isolation. Wavy02 acceptance is pending. Time actual cold starts from the first rendered frame, compare previews and cold boots, check skip and priority events during startup, and retain §§39–40 physical checks. No deployment, push or provisioning.
++
++## 42. Round 3 physical acceptance corrections — 18 December 2026
++
++Started at 7de92ca on christmas-2026. A3 handoff read from 2048e8d per §39. Source and host tests committed locally as 0109cf5. See [ROUND3_ACCEPTANCE.md](ROUND3_ACCEPTANCE.md) for the candidate checklist and manual Windows PowerShell commands.
++
++**Developer evidence on Wavy02, development v2.0.3-61-gcaea854 only.** Confirmed MD-349 placement after Radio, instant loading with current SD library, top-level Agenda and retro design, appointment creation/display, background playback from both sources, switching both ways, Snowy Night with both, sustained playback while rendering and automatic background track progression. Confirmed alarm 12/24-hour formatting and setup AM/PM transitions, version identification, Phosphor System, night dim, battery cold boot and retained dimming. Classic accepted unchanged. Complete KIDD observed during preview and boot but rushed. Earlier incomplete boot remains inconsistent with no confirmed cause. No speculative boot changes.
++
++**PA-R3-02.** Startup.cpp/h share the first-render clock for animated KIDD preview and boot. Sweep 0–2 s, deck 2–5 s, flag with branding and optional greeting 5–8 s. Combined the previous flag and welcome frames to fit the three phases. Preserved static and System timing, touch dismissal, priority cancellation and unsigned rollover. Greeting line uses 56 stack bytes instead of 36.
++
++**PA-R3-03.** Ordinary settings lacked both editors. Previously only the Wi-Fi setup name field and token-protected /name handler provided changes. SettingsUi and WifiUi reuse the private keyboard via Settings → Device Name → Edit, even offline. SettingsPage at /settings can submit a proposed name. The X-Phosphor header is a browser cross-origin safeguard, not authentication. Any LAN client can propose a name. Review LAN copies the proposed value into a separate draft for physical Save within the existing editor. The pending proposal lasts two minutes. Reload to see saved state. Existing /name still requires X-Token. No secrets in the page.
++
++net.cpp/h keep rlcd/name as the only persisted identity. Existing values load unchanged. Saves lowercase ASCII letters, preserve digits, collapse space/underscore/hyphen separators and strip unsupported characters and edge separators. Empty normalized edits now fail instead of silently resetting to the default. Write and read-back precede publication. A failed read-back leaves the current display unchanged even if the write reached NVS. Startup personalization uses state.name immediately. Touch349Ui and About show the active network address. DHCP and mDNS keep the boot name until the next manual restart, including after reconnects. Renaming via setup or /name no longer restarts automatically. No new task, profile, playback command or settings export field. Added one boot String, a 32-byte proposal and timestamp, transient name buffers and page text. Actual resource deltas pending.
++
++**Host verification.** One consolidated review covered timing, cancellation, offline and LAN use, storage compatibility, network ownership and playback isolation. Passed check_native.py including production startup and identity helpers with simulated preferences, both host storage configurations, all eight check_regressions.py tests, check_lab.py, check_locations.js including browser name requests, check_agenda.js, check_compiler_log.ps1 and Git whitespace checks. Manual commands syntax checked only.
++
++**Pending.** Alex will build, verify, measure and archive both configurations manually. No firmware compilation, candidate artifact verification, deployment or device tests performed in this correction round. Preserve §41 caea854 rollback. Check candidate on Wavy02 including live keyboard, LAN confirmation and playback, then protected acceptance under existing gates. Golden Master unapproved. Deferred Agenda minimum font size and long-title scrolling, plus on-device appointment creation/editing improvements.
+diff --git a/docs/ROUND3_ACCEPTANCE.md b/docs/ROUND3_ACCEPTANCE.md
+new file mode 100644
+index 0000000..a6c6cd6
+--- /dev/null
++++ b/docs/ROUND3_ACCEPTANCE.md
+@@ -0,0 +1,108 @@
++# Lab Round 3 physical acceptance and manual build handoff
++
++## Wavy02 evidence supplied by Alex, 18 December 2026
++
++Development v2.0.3-61-gcaea854 only. Alex confirmed MD-349 immediately after Radio and instant loading with the current SD library, top-level retro Agenda and appointment creation/display, background MD-349 and Radio, both switching directions, Snowy Night with both sources, sustained playback while rendering and automatic background track progression. Alarm formatting in 12/24-hour modes and AM/PM transitions during setup passed. Release version, Phosphor System, night dim, battery cold boot and dim retention passed. Classic accepted as-is. Full animated KIDD observed in preview and cold boot, too fast. Earlier incomplete boot was inconsistent and remains unexplained. Device name was visible with no editor in ordinary settings.
++
++## Candidate 0109cf5
++
++Host checks only. See DEVNOTES §42. Golden Master approval remains open. Keep §41 rollback archives and matching source caea854. No change to provisioning or deployment authorization.
++
++- PA-R3-02. Time preview and actual boot from first visible frame. Expect a two-second sweep, three-second MD-349 deck and three seconds of skull, KIDD and optional personalized greeting. Check skip without click-through and alarm/timer priority in each phase. Check greeting off, maximum name, static, System, Classic and None.
++- PA-R3-03. With Wi-Fi disabled use Settings → Device Name → Edit, change the name and Save. Check cancel, empty rejection, 31 characters, normalization, immediate preview and retention across restart. Confirm unrelated settings, timezone, weather and profiles are unchanged. During playback verify no forced restart, interruption or reconnect.
++- On a trusted LAN open /settings, send a name and within two minutes open Settings → Device Name → Review LAN. Check the actual draft before tapping Save. Reload the page to verify. Test expiration before review, rejected input, cancel, competing proposals and missing X-Phosphor header. A later proposal can replace a pending one but cannot modify an open draft. LAN HTTP is unencrypted. DHCP hostname and mDNS keep the boot name through reconnects until manual restart. Verify About and the new address then.
++- Both builds, archive checks, candidate Wavy02 tests, protected physical acceptance and remaining §§38–41 security, recovery and runtime checks are outstanding. Defer Agenda minimum readable size, scrolling long titles and better on-device creation/editing.
++
++## Manual commands for Alex
++
++Use one Windows PowerShell 5.1 session. Check untracked inputs first. Paste the block once. Protected runs first so development remains active. Each build is verified and archived before the next overwrites build/. Review the reported measurements against §41. Stop on errors. Keep logs and archives local. For a targeted retry preserve failed logs and partial directories under unused names, then call only the affected function invocation in that session. No target is supplied.
++
++```powershell
++Set-Location 'C:\Users\lexko\repos\phosphor'
++$ErrorActionPreference = 'Stop'
++$revision = git rev-parse HEAD
++$short = git rev-parse --short HEAD
++if (!$revision -or !$short -or (git branch --show-current) -ne 'christmas-2026' -or
++    (git status --porcelain --untracked-files=no) -or $env:PHOSPHOR_VERSION) {
++    throw 'Check branch, tracked changes and PHOSPHOR_VERSION'
++}
++git diff --exit-code 0109cf5 HEAD -- firmware libraries tools assets build.ps1
++if ($LASTEXITCODE) { throw 'Candidate inputs changed since 0109cf5' }
++$review = "phosphor-pa-r3-$short-review.diff"
++if (Test-Path $review) { throw "Preserve $review before repeating" }
++git diff --binary "--output=$review" 7de92ca $revision
++if ($LASTEXITCODE) { throw 'Review diff failed' }
++
++function Invoke-PhosphorCandidate([ValidateSet('development','protected')]$Mode) {
++    $dir = ".git\round3-pa-$Mode-$short"
++    $log = "$dir.log"
++    if (Test-Path $dir) { throw "Archive already exists: $dir" }
++    $flags = @('-SkipLibraryInstall')
++    if ($Mode -eq 'protected') { $flags += @('-ProtectedKey','0') }
++    if (Test-Path $log) { throw "Preserve the previous log before retrying: $log" }
++    Write-Host "Building $Mode. Log $log"
++    $ErrorActionPreference = 'Continue'
++    powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 @flags *> $log
++    $code = $LASTEXITCODE
++    $ErrorActionPreference = 'Stop'
++    if ($code -ne 0) {
++        Get-Content $log -Tail 30
++        throw "$Mode build failed. Inspect $log and build\compile.log"
++    }
++    if ((git rev-parse HEAD) -ne $revision -or (git status --porcelain --untracked-files=no)) {
++        throw 'Checkout changed during build'
++    }
++    $options = Get-Content build\build.options.json -Raw
++    if (($options.Contains('PHOSPHOR_REQUIRE_PROTECTED_NVS') -ne ($Mode -eq 'protected')) -or
++        ($Mode -eq 'protected' -and !$options.Contains('PHOSPHOR_HMAC_ID=0'))) {
++        throw 'Wrong storage flags'
++    }
++    python tools/check_artifacts.py
++    if ($LASTEXITCODE) { throw 'Package or crash privacy check failed' }
++    python tools/check_storage_elf.py
++    if ($LASTEXITCODE) { throw 'ELF check failed' }
++    Select-String -Path $log -Pattern 'Build complete|duration|Compilation.*[0-9] s|warning:|error:'
++    Select-String -Path build\compile.log -Pattern '^Sketch uses |^Global variables use |warning:|error:'
++    $app = (Get-Item build\firmware.ino.bin).Length
++    $assets = (Get-Item build\assets.bin).Length
++    $ram = Select-String -Path build\compile.log -Pattern '^Global variables use (\d+) bytes' | Select-Object -Last 1
++    if (!$ram) { throw 'Missing static RAM summary' }
++    $bytes = [int]$ram.Matches[0].Groups[1].Value
++    [pscustomobject]@{Mode=$Mode; AppBytes=$app; OtaFreeBytes=4718592-$app; StaticRamBytes=$bytes; AssetBytes=$assets} | Format-List
++    if ($app -ge 3774873 -or $bytes -ge 212992 -or $assets -ge 5033164) { throw 'Review resource thresholds before continuing' }
++
++    New-Item -ItemType Directory -Path $dir | Out-Null
++    $files = 'assets.bin','boot_app0.bin','build.options.json','compile.log','firmware.ino.bin',
++        'firmware.ino.bootloader.bin','firmware.ino.elf','firmware.ino.map','firmware.ino.merged.bin',
++        'firmware.ino.partitions.bin','flash_args','partitions.csv','phosphor-full.bin','sdkconfig'
++    foreach ($file in $files) {
++        Copy-Item -LiteralPath "build\$file" -Destination $dir
++        if ((Get-FileHash "build\$file").Hash -ne (Get-FileHash "$dir\$file").Hash) { throw $file }
++    }
++    Copy-Item build.ps1 $dir
++    "$revision $Mode $($flags -join ' ')" | Set-Content "$dir\provenance.txt" -Encoding ASCII
++    git archive --format=zip "--output=$dir\source.zip" $revision
++    if ($LASTEXITCODE) { throw 'Source archive failed' }
++    python -c "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); sys.exit(z.comment.decode()!=sys.argv[2] or z.testzip()!=None)" "$dir\source.zip" $revision
++    if ($LASTEXITCODE) { throw 'ZIP revision or integrity check failed' }
++    $entries = @(Get-ChildItem $dir -File | Sort-Object Name | ForEach-Object {
++        '{0} {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash,$_.Name
++    })
++    if ($entries.Count -ne 17) { throw 'Unexpected archive contents' }
++    $entries | Set-Content "$dir\SHA256SUMS" -Encoding ASCII
++    foreach ($line in Get-Content "$dir\SHA256SUMS") {
++        $hash,$file = $line -split ' ',2
++        if ((Get-FileHash -LiteralPath "$dir\$file" -Algorithm SHA256).Hash -ne $hash) { throw $file }
++    }
++    Write-Host "Verified $dir"
++}
++Invoke-PhosphorCandidate protected
++Invoke-PhosphorCandidate development
++```
++
++For errors or summaries in the same session use
++
++```powershell
++Select-String -Path ".git\round3-pa-*-$short.log",build\compile.log -Pattern 'error:|failed|warning:|^Sketch uses |^Global variables use |Build duration' | Select-Object -Last 30
++Get-Content ".git\round3-pa-*-$short\SHA256SUMS"
++```
+diff --git a/firmware/src/boards/touch349/Touch349Ui.cpp b/firmware/src/boards/touch349/Touch349Ui.cpp
+index cf49d7c..06baf49 100644
+--- a/firmware/src/boards/touch349/Touch349Ui.cpp
++++ b/firmware/src/boards/touch349/Touch349Ui.cpp
+@@ -144,7 +144,7 @@ static void drawInfoPage(const DateTime &now)
+     y += step;
+   };
+ 
+-  snprintf(text, sizeof(text), "%s.local", state.name.c_str());
++  snprintf(text, sizeof(text), "%s.local", Net_Hostname());
+   row(L("Name", "Ad"), text);
+   if (Net_Connected()) {
+     snprintf(text, sizeof(text), "%s  (%d dBm)", Net_Ip().c_str(), Net_Rssi());
+diff --git a/firmware/src/boards/touch349/gadget/SettingsPage.cpp b/firmware/src/boards/touch349/gadget/SettingsPage.cpp
+index aff8987..fb3a5dd 100644
+--- a/firmware/src/boards/touch349/gadget/SettingsPage.cpp
++++ b/firmware/src/boards/touch349/gadget/SettingsPage.cpp
+@@ -73,6 +73,15 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
+   <h1 id="t-title">Settings</h1>
+   <p class="sub" id="t-sub">Changes take effect on the device when you press Save.</p>
+ 
++  <section>
++    <h2>Device Name</h2>
++    <div class="row">
++      <input id="device-name" type="text" maxlength="31" aria-label="Device name" autocomplete="off">
++      <button id="send-name" class="shrink">Send to device</button>
++    </div>
++    <p class="hint">Separate from Save. Confirm on the touchscreen. Hostname and mDNS change after restart.</p>
++    <p id="name-result" role="status"></p>
++  </section>
+   <section>
+     <h2 id="t-loc">Location</h2>
+     <p class="current"><span id="t-now">Weather for</span> <b id="city-now"></b></p>
+@@ -429,6 +438,26 @@ $('#save').onclick = async () => {
+   } catch (e) { status(e.message, 'err'); }
+ };
+ 
++async function deviceName(send) {
++  const field = $('#device-name'), result = $('#name-result');
++  const button = $('#send-name');
++  button.disabled = field.disabled = true;
++  try {
++    const response = await fetch('/api/device-name', send ? {
++      method:'POST', headers:{'X-Phosphor':'1','Content-Type':'text/plain'}, body:field.value
++    } : {cache:'no-store'});
++    const name = await response.text();
++    if (!response.ok) throw new Error(name);
++    field.value = name;
++    result.textContent = send
++      ? 'Pending: within 2 minutes open Settings > Device Name > Review LAN, check the name and tap Save. Reload this page to verify.'
++      : '';
++  } catch (e) { result.textContent = e.message; }
++  finally { button.disabled = field.disabled = false; }
++}
++$('#send-name').onclick = () => deviceName(true);
++deviceName(false);
++
+ fetch('/api/settings').then(r => r.text()).then(t => {
+   const s = parse(t);
+   Object.assign(S, s);
+diff --git a/firmware/src/boards/touch349/gadget/SettingsUi.cpp b/firmware/src/boards/touch349/gadget/SettingsUi.cpp
+index 379bc5a..05dbdca 100644
+--- a/firmware/src/boards/touch349/gadget/SettingsUi.cpp
++++ b/firmware/src/boards/touch349/gadget/SettingsUi.cpp
+@@ -30,7 +30,7 @@ using namespace vfd;
+ // Items and texts
+ // ---------------------------------------------------------------------------------------------------------------------
+ 
+-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, ITEM_COUNT };
++enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, ITEM_COUNT };
+ 
+ struct ItemText {
+   const char *en, *tr;            // in the list
+@@ -55,6 +55,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
+   { "SET TIME", "SAAT AYARI", nullptr, nullptr },
+   { "TIME ZONE", "SAAT DILIMI", "LOCAL CLOCK", "YEREL SAAT" },
+   { "STARTUP", "AÇILIŞ", nullptr, nullptr },
++  { "DEVICE NAME", "CİHAZ ADI", nullptr, nullptr },
+ };
+ 
+ // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
+@@ -303,7 +304,7 @@ static String cityLine(const char *name, float lat, float lon)
+ 
+ void SettingsUi_Tick()
+ {
+-  wifiui::tick(state.mode == Mode::Settings && sel == WIFI && board().displayOn());
++  wifiui::tick(state.mode == Mode::Settings && (sel == WIFI || sel == DEVICE_NAME) && board().displayOn());
+   if (city_idx >= 0 && (cityVersion != settings::version() || state.mode != Mode::Settings || sel != CITY))
+     city_idx = -1;
+   Look completed = result.load();
+@@ -619,7 +620,7 @@ static void drawQr(const char *url)
+ 
+ void SettingsUi_Draw()
+ {
+-  if (wifiui::active() && sel == WIFI) return wifiui::draw();
++  if (wifiui::active() && (sel == WIFI || sel == DEVICE_NAME)) return wifiui::draw();
+   clear();
+   drawList();
+   clip(PX0 - 4, 0, W, H);
+@@ -674,8 +675,19 @@ void SettingsUi_Draw()
+       text(L("PREVIEW", "ÖNİZLE"), PX0+24, 138, 2, HOT_INK);
+     } else text(L("TAP STYLE TO CHANGE", "TÜRE DOKUN"), PX0, 68, 2, DIM_INK);
+     if (startupError) text("SAVE FAILED", PX0+210, 138, 2, HOT_INK);
++  } else if (sel == DEVICE_NAME) {
++    text(state.name.c_str(), PX0, 12, 2, LIT_INK);
++    text(L("HOSTNAME AFTER RESTART", "YENIDEN BASLATINCA AG ADI"), PX0, 42, 2, DIM_INK);
++    frame(PX0, 73, 180, 40, HOT);
++    text(L("EDIT", "DUZENLE"), PX0+20, 85, 2, HOT_INK);
++    const char *pending = Net_NameProposal();
++    if (*pending) {
++      frame(PX0+190, 73, 210, 40, HOT);
++      text(L("REVIEW LAN", "LAN INCELE"), PX0+206, 85, 2, HOT_INK);
++      text(pending, PX0, 134, 2, LIT_INK);
++    }
+   } else if (sel == ABOUT) {
+-    String host = state.name + ".local/settings";
++    String host = String(Net_Hostname()) + ".local/settings";
+     String news = String(L("NEW: ", "YENİ: ")) + UpdateCheck_Newer();
+     const char *p[4] = { "PHOSPHOR " FW_VERSION, L("MORE ON YOUR PHONE:", "TELEFONDAN DAHA FAZLASI:"), host.c_str(),
+                          "github.com/melihkoray/phosphor" };
+@@ -752,6 +764,13 @@ void SettingsUi_Tap(int x, int y)
+     else wifiui::open();
+     return;
+   }
++  if (sel == DEVICE_NAME) {
++    const char *pending = Net_NameProposal();
++    if (y >= 73 && y < 113 && x >= PX0 && x < PX0+180) wifiui::editName(state.name.c_str());
++    else if (y >= 73 && y < 113 && x >= PX0+190 && x < PX1 && *pending)
++      wifiui::editName(pending);
++    return;
++  }
+   if (sel == SET_TIME) return manual::tap(x,y);
+   if (sel == SD_CARD) return player::tapStorage(x,y);
+   if (sel == STARTUP) return startupTap(y);
+diff --git a/firmware/src/boards/touch349/gadget/Startup.cpp b/firmware/src/boards/touch349/gadget/Startup.cpp
+index 6501aa5..410d8a9 100644
+--- a/firmware/src/boards/touch349/gadget/Startup.cpp
++++ b/firmware/src/boards/touch349/gadget/Startup.cpp
+@@ -77,7 +77,8 @@ void flag()
+   rect(326, 42, 20, 18, BG);
+   for (int i=0; i<60; ++i) rect(290+i, 29+i/3, 2, 4, BG);
+   rect(316, 63, 8, 7, BG);
+-  center("K I D D", 112, 5, LIT_INK);
++  if (options & Anonymous) center("K I D D", 108, 5, LIT_INK);
++  else text("K I D D", 28, 44, 5, LIT_INK);
+ }
+ 
+ void deck(uint32_t ms)
+@@ -117,7 +118,7 @@ void tick(bool interrupted)
+   if (!visible) return;
+   const Mode expected = testing ? Mode::Settings : Mode::Clock;
+   if (interrupted || state.mode != expected ||
+-      (!firstFramePending && expired(millis(), started))) cancel();
++      (!firstFramePending && millis() - started >= duration(options))) cancel();
+ }
+ 
+ void draw()
+@@ -136,17 +137,19 @@ void draw()
+     case Phase::Scan:
+       for (int i=0; i<60; ++i) {
+         int h = 8 + (i*37)%50;
+-        rect(20+10*i, 86-h, 7, 2*h, i*220u < ms*60u ? LIT : GHOST);
++        rect(20+10*i, 86-h, 7, 2*h, i*scanEnd < ms*60u ? LIT : GHOST);
+       }
+       break;
+-    case Phase::Flag: flag(); break;
+-    case Phase::Deck: deck(ms >= 800 ? ms-800 : 0); break;
++    case Phase::Deck: deck(ms >= scanEnd ? ms-scanEnd : 0); break;
+     case Phase::Welcome: {
+-      char name[36];
+-      snprintf(name, sizeof(name), "%.31s%s", state.name.c_str(), state.name.length()>31 ? "..." : "");
+-      center("WELCOME ABOARD", 32, 3, LIT_INK);
+-      center(*name ? name : "K I D D", 83, 4, LIT_INK);
+-      center(FW_VERSION, 142, 2, DIM_INK);
++      flag();
++      if (!(options & Anonymous)) {
++        char line[56];
++        snprintf(line, sizeof(line), "WELCOME ABOARD, %.31s%s",
++                 state.name.length() ? state.name.c_str() : "K I D D", state.name.length()>31 ? "..." : "");
++        center(line, 107, 3, LIT_INK);
++      }
++      center(FW_VERSION, 151, 2, DIM_INK);
+       break;
+     }
+   }
+diff --git a/firmware/src/boards/touch349/gadget/Startup.h b/firmware/src/boards/touch349/gadget/Startup.h
+index 55b2720..e1fb34b 100644
+--- a/firmware/src/boards/touch349/gadget/Startup.h
++++ b/firmware/src/boards/touch349/gadget/Startup.h
+@@ -8,13 +8,15 @@ constexpr uint8_t Static = 4, Anonymous = 8;
+ constexpr uint8_t checked(uint8_t raw) { return raw < 16 ? raw : 0; }
+ constexpr Style style(uint8_t raw) { return Style(checked(raw) & 3); }
+ constexpr bool custom(uint8_t raw) { return style(raw) == System || style(raw) == Kidd; }
+-constexpr uint32_t duration = 2200;
+-constexpr bool expired(uint32_t now, uint32_t start) { return now-start >= duration; }
+-enum class Phase { Scan, Flag, Deck, Welcome };
++constexpr uint32_t scanEnd = 2000, deckEnd = 5000;
++constexpr uint32_t duration(uint8_t raw) {
++  return style(raw) == Kidd && !(raw & Static) ? 8000 : 2200;
++}
++enum class Phase { Scan, Deck, Welcome };
+ constexpr Phase phase(uint8_t raw, uint32_t ms)
+ {
+-  return raw & Static ? Phase::Deck : ms < 220 ? Phase::Scan : ms < 800 ? Phase::Flag :
+-         ms < 1500 || (raw & Anonymous) ? Phase::Deck : Phase::Welcome;
++  return raw & Static ? Phase::Deck : ms < scanEnd ? Phase::Scan :
++         ms < deckEnd ? Phase::Deck : Phase::Welcome;
+ }
+ void begin(uint8_t raw, bool preview);
+ bool cancel();
+diff --git a/firmware/src/boards/touch349/gadget/WifiUi.cpp b/firmware/src/boards/touch349/gadget/WifiUi.cpp
+index 7d80523..4fb61eb 100644
+--- a/firmware/src/boards/touch349/gadget/WifiUi.cpp
++++ b/firmware/src/boards/touch349/gadget/WifiUi.cpp
+@@ -9,7 +9,7 @@
+ namespace wifiui {
+ namespace {
+ using namespace vfd;
+-enum class Screen { Closed, Home, Saved, Scan, Profile, SSID, Password, Delete, Erase, Wait };
++enum class Screen { Closed, Home, Saved, Scan, Profile, DeviceName, SSID, Password, Delete, Erase, Wait };
+ Screen screen = Screen::Closed;
+ U8g2Canvas *page;
+ U8G2 *font;
+@@ -88,11 +88,12 @@ void submit(NetAction action, const Credential *entry = nullptr)
+ 
+ void keyboard()
+ {
++  const bool naming = screen == Screen::DeviceName;
+   bool pass = screen == Screen::Password;
+   const char *s = pass ? draft.password : draft.ssid;
+   int len = strlen(s);
+   char title[32], mask[64]{};
+-  snprintf(title, sizeof(title), "%s %d/%d", pass ? "Key" : "SSID", len, pass ? 63 : 32);
++  snprintf(title, sizeof(title), "%s %d/%d", pass ? "Key" : naming ? "Name" : "SSID", len, pass ? 63 : naming ? 31 : 32);
+   label(title, 8, 1, 100, false);
+   if (pass && !reveal) {
+     memset(mask, '*', len);
+@@ -110,18 +111,20 @@ void keyboard()
+     button(1 + i % 11 * 58, 32 + i / 11 * 34, 58, 34, glyph);
+   }
+   const char *actions[] = {"Cancel", layout == 1 ? "abc" : "ABC", "123", "#+=", "Space", "Del",
+-                           pass ? "Join" : "Next"};
++                           pass ? "Join" : naming ? "Save" : "Next"};
+   for (int i = 0; i < 7; ++i) button(i * 91, 134, 91, 38, actions[i], i == 6);
+ }
+ 
+ void type(int x, int y)
+ {
++  const bool naming = screen == Screen::DeviceName;
+   bool pass = screen == Screen::Password;
+   char *s = pass ? draft.password : draft.ssid;
+-  int len = strlen(s), limit = pass ? 63 : 32;
++  int len = strlen(s), limit = pass ? 63 : naming ? 31 : 32;
+   if (y < 32) {
+     if (x >= 490) {
+       if (pass) reveal = !reveal;
++      else if (naming) close();
+       else open();
+     }
+     return;
+@@ -132,7 +135,7 @@ void type(int x, int y)
+     ch = keys[layout][(y - 32) / 34 * 11 + (x - 1) / 58];
+   } else {
+     switch (x / 91) {
+-      case 0: open(); return;
++      case 0: if (naming) close(); else open(); return;
+       case 1: layout = layout == 1 ? 0 : 1; return;
+       case 2: layout = 2; return;
+       case 3: layout = 3; return;
+@@ -145,6 +148,11 @@ void type(int x, int y)
+         }
+         return;
+       case 6:
++        if (naming) {
++          message = Net_SaveName(s);
++          if (!message) close();
++          return;
++        }
+         if (!pass && len) { screen = Screen::Password; layout = 0; }
+         else if (!pass) message = "Enter a network name";
+         else if (requireKey && !len) message = "Password required";
+@@ -198,6 +206,14 @@ void list(const NetworkStatus &n)
+ void begin(U8g2Canvas &canvas) { page = &canvas; }
+ bool active() { return screen != Screen::Closed; }
+ void close() { wipe(); screen = Screen::Closed; message = nullptr; }
++void editName(const char *name)
++{
++  close();
++  snprintf(draft.ssid, sizeof(draft.ssid), "%.31s", name);
++  screen = Screen::DeviceName;
++  touched = millis();
++}
++
+ void open()
+ {
+   wipe();
+@@ -273,7 +289,7 @@ void draw()
+     button(430, 46, 210, 62, "Save policy", true);
+     button(0, 109, 320, 62, "Edit name / key");
+     button(320, 109, 320, 62, "Connect", true);
+-  } else if (screen == Screen::SSID || screen == Screen::Password) keyboard();
++  } else if (screen == Screen::DeviceName || screen == Screen::SSID || screen == Screen::Password) keyboard();
+   else if (screen == Screen::Wait) {
+     label(n.revision == submitted ? "Working..." : resultText(n.result), 0, 34, W);
+     button(200, 94, 240, 60, "Cancel");
+@@ -308,7 +324,7 @@ void tap(int x, int y)
+   touched = millis();
+   message = nullptr;
+   auto n = Net_Status();
+-  if (screen == Screen::SSID || screen == Screen::Password) return type(x, y);
++  if (screen == Screen::DeviceName || screen == Screen::SSID || screen == Screen::Password) return type(x, y);
+   if (screen == Screen::Wait) {
+     if (y >= 94 && x >= 200 && x < 440) {
+       if (Net_Submit(NetAction::Cancel)) open();
+diff --git a/firmware/src/boards/touch349/gadget/WifiUi.h b/firmware/src/boards/touch349/gadget/WifiUi.h
+index d0b49fe..478c69c 100644
+--- a/firmware/src/boards/touch349/gadget/WifiUi.h
++++ b/firmware/src/boards/touch349/gadget/WifiUi.h
+@@ -5,6 +5,7 @@ namespace wifiui {
+ void begin(U8g2Canvas &canvas);
+ bool active();
+ void open();
++void editName(const char *name);
+ void close();
+ void tick(bool visible);
+ void draw();
+diff --git a/firmware/src/core/net.cpp b/firmware/src/core/net.cpp
+index bc07af6..fdcd72f 100644
+--- a/firmware/src/core/net.cpp
++++ b/firmware/src/core/net.cpp
+@@ -14,7 +14,7 @@
+ //   POST /beep     f=Hz, ms=duration, vol=0-100: test tone on the speaker
+ //   POST /update   multipart firmware .bin            (X-Token header)
+ //   POST /assets   multipart asset pack (build/assets.bin), restarts (X-Token header)
+-//   POST /name     name=phosphor-desk, restarts          (X-Token header)
++//   POST /name     name=phosphor-desk, applies on next boot          (X-Token header)
+ //   POST /wifi-reset  forget Wi-Fi, restarts offline (X-Token header)
+ 
+ #include <WiFi.h>
+@@ -132,24 +132,46 @@ static String apName()
+   return "Phosphor-Setup-" + suffix;
+ }
+ 
++// Keep DHCP and mDNS on the same immutable name through reconnects.
++static String bootName;
++const char *Net_Hostname() { return bootName.c_str(); }
++
+ // Lowercase a-z, 0-9 and '-' only, as mDNS names need.
+-static String sanitizeName(String raw)
++static bool normalizeName(const char *raw, char (&out)[32])
+ {
+-  raw.trim();
+-  raw.toLowerCase();
+-  String out;
+-  for (size_t i = 0; i < raw.length() && out.length() < 31; i++) {
+-    char c = raw[i];
+-    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
+-      out += c;
+-    } else if ((c == '-' || c == '_' || c == ' ') && out.length() && !out.endsWith("-")) {
+-      out += '-';
+-    }
++  size_t len = 0;
++  for (; *raw && len < 31; ++raw) {
++    char c = *raw;
++    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
++    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out[len++] = c;
++    else if ((c == '-' || c == '_' || c == ' ') && len && out[len-1] != '-') out[len++] = '-';
+   }
+-  while (out.endsWith("-")) {
+-    out.remove(out.length() - 1);
++  if (len && out[len-1] == '-') --len;
++  out[len] = 0;
++  return len != 0;
++}
++
++// Main loop only. A LAN proposal cannot write NVS or change an open draft.
++static char proposal[32];
++static uint32_t proposedAt;
++const char *Net_NameProposal()
++{
++  if (millis() - proposedAt >= 120000) proposal[0] = 0;
++  return proposal;
++}
++
++const char *Net_SaveName(const char *raw)
++{
++  char name[32];
++  if (!normalizeName(raw, name)) return "Use letters or digits";
++  if (state.name != name) {
++    if (!state.name.reserve(31) || prefs.putString("name", name) != strlen(name) ||
++        prefs.getString("name", "") != name) return "Name save failed";
++    state.name = name;
+   }
+-  return out.length() ? out : defaultName();
++  proposal[0] = 0;
++  state.dirty = true;
++  return nullptr;
+ }
+ 
+ static bool authorized()
+@@ -187,7 +209,7 @@ const $=id=>document.getElementById(id);
+ function say(t){$('msg').textContent=t}
+ async function post(url,body){const r=await fetch(url,{method:'POST',body});say(r.ok?'Sent':'Error: '+await r.text())}
+ function sendText(){const p=new URLSearchParams({text:$('text').value,title:$('title').value});post('/text',p)}
+-fetch('/status').then(r=>r.json()).then(s=>{$('name').textContent=s.name+'.local';
++fetch('/status').then(r=>r.json()).then(s=>{$('name').textContent=s.name;
+ $('info').textContent=`${s.ip} · ${s.temp_c.toFixed(1)}° · ${Math.round(s.humidity)}% humidity · firmware ${s.fw}`});
+ </script></body></html>)HTML";
+ 
+@@ -475,11 +497,33 @@ static void setupRoutes()
+       server.send(401, "text/plain", "unauthorized\n");
+       return;
+     }
+-    String name = sanitizeName(server.arg("name"));
+-    prefs.putString("name", name);
+-    restartSoon(("OK, new name " + name + ".local, restarting\n").c_str());
++    const char *error = Net_SaveName(server.arg("name").c_str());
++    server.send(error ? 400 : 200, "text/plain", error ? error : "Saved. Hostname after restart.");
+   });
+ 
++#ifdef BOARD_TOUCH349
++  server.on("/api/device-name", HTTP_GET, []() {
++    server.sendHeader("Cache-Control", "no-store");
++    server.send(200, "text/plain", state.name);
++  });
++  server.on("/api/device-name", HTTP_POST, []() {
++    if (server.header("X-Phosphor") != "1") {
++      server.send(403, "text/plain", "Request denied");
++      return;
++    }
++    const String raw = server.arg("plain");
++    char name[32];
++    if (raw.length() > 31 || raw.length() != strlen(raw.c_str()) || !normalizeName(raw.c_str(), name)) {
++      server.send(400, "text/plain", "Use 1-31 bytes including letters or digits");
++      return;
++    }
++    strcpy(proposal, name);
++    proposedAt = millis();
++    state.dirty = true;
++    server.send(202, "text/plain", proposal);
++  });
++#endif
++
+   server.on("/wifi-reset", HTTP_POST, []() {
+     if (!authorized()) {
+       server.send(401, "text/plain", "unauthorized\n");
+@@ -497,7 +541,7 @@ static void setupRoutes()
+ 
+ static void startServices()
+ {
+-  MDNS.begin(state.name.c_str());
++  MDNS.begin(Net_Hostname());
+   MDNS.addService("http", "tcp", 80);
+   MDNS.addServiceTxt("http", "tcp", "device", "phosphor");
+   configTzTime(activeZone.c_str(), "pool.ntp.org", "time.google.com");
+@@ -565,7 +609,7 @@ static void networkTask(void *)
+   uint32_t started = millis();
+   Diag_Event(DiagEvent::ProvisionStart);
+   Diag_Memory(DiagPhase::ProvisionStart);
+-  worker_ready = Station_Begin(state.name.c_str());
++  worker_ready = Station_Begin(Net_Hostname());
+   portal_error = !worker_ready;
+   Diag_Event(DiagEvent::ProvisionEnd, millis() - started, Net_Connected());
+   Diag_Memory(DiagPhase::ProvisionEnd);
+@@ -607,6 +651,7 @@ void Net_Begin()
+   if (prefs.getUInt("rtcV2", 0) == witness && boot >= 0) correct({time_t(boot), 0}, Source::RTC);
+   Diag_Event(DiagEvent::RtcRead, Clock_Usable(), 0);
+   state.name = prefs.getString("name", defaultName());
++  bootName = state.name;
+   state.home = Mode::Clock;
+   state.mode = Mode::Clock;
+   state.image = (uint8_t *)ps_calloc(1, board().frameBytes());
+@@ -646,15 +691,9 @@ void Net_Loop()
+     state.dirty = true;
+   }
+   if (saved_setup_name[0]) {
+-    String name = sanitizeName(saved_setup_name);
++    const char *error = Net_SaveName(saved_setup_name);
+     saved_setup_name[0] = 0;
+-    if (name != state.name) {
+-      prefs.putString("name", name);
+-      board().showNotice("Saved", (name + ".local").c_str());
+-      delay(1500);
+-      ESP.restart();
+-      return;
+-    }
++    board().showNotice(error ? "Device name" : "Saved", error ? error : "Hostname after restart");
+   }
+ 
+   if (!network.enabled || !Net_Connected()) {
+diff --git a/firmware/src/core/net.h b/firmware/src/core/net.h
+index 0166887..e7c904f 100644
+--- a/firmware/src/core/net.h
++++ b/firmware/src/core/net.h
+@@ -4,6 +4,9 @@
+ 
+ // Starts background provisioning; never waits for a Wi-Fi connection.
+ void Net_Begin();
++const char *Net_Hostname();
++const char *Net_NameProposal();
++const char *Net_SaveName(const char *raw); // null on success, otherwise a UI error
+ void Net_Loop();
+ bool Net_Connected();
+ bool Clock_Usable();
+diff --git a/tools/check_locations.js b/tools/check_locations.js
+index d64a2d0..65c6a95 100644
+--- a/tools/check_locations.js
++++ b/tools/check_locations.js
+@@ -32,5 +32,25 @@ vm.runInNewContext(js.slice(js.indexOf('let searchId'),js.indexOf("$('#city-q').
+   assert(!context.S.city);
+   items[1].onclick();
+   assert.equal(context.S.city,'Town');
++  let request;
++  context.fetch = async (url,options) => {
++    request = {url,options};
++    return new Response(options.method ? 'desk-42' : 'old');
++  };
++  vm.runInNewContext(js.slice(js.indexOf('async function deviceName'),js.indexOf("$('#send-name').onclick")),context);
++  await context.deviceName(false);
++  assert.equal($('#device-name').value,'old');
++  $('#device-name').value='Desk 42';
++  await context.deviceName(true);
++  assert.equal(request.url,'/api/device-name');
++  assert.equal(request.options.headers['X-Phosphor'],'1');
++  assert.equal(request.options.body,'Desk 42');
++  assert.equal($('#device-name').value,'desk-42');
++  assert.match($('#name-result').textContent,/Pending/);
++  context.fetch = async () => new Response('Denied',{status:403});
++  await context.deviceName(true);
++  assert.equal($('#name-result').textContent,'Denied');
++  assert.equal($('#send-name').disabled,false);
++  console.log('Device name load, proposal and rejection passed.');
+   console.log('Location bounds, errors, ordering and explicit choice passed.');
+ })().catch(err=>{console.error(err); process.exitCode=1;});
+diff --git a/tools/check_native.py b/tools/check_native.py
+index 7a3278b..9d22843 100644
+--- a/tools/check_native.py
++++ b/tools/check_native.py
+@@ -52,7 +52,9 @@ with tempfile.TemporaryDirectory() as work:
+         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
+         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+     ui = body(gadget / "SettingsUi.cpp")
+-    startup = "\n".join([body(core / "Release.h"), body(gadget / "Startup.h"),
++    net = body(core / "net.cpp")
++    identity = net[net.index("static bool normalizeName"):net.index("static bool authorized")]
++    startup = "\n".join([identity, body(core / "Release.h"), body(gadget / "Startup.h"),
+                          body(gadget / "Startup.cpp"),
+                          ui[ui.index("static uint8_t startupOptions"):ui.index("int SettingsUi_CycleMin()")]])
+     fixture = (root / "tools/startup_contracts.cpp").read_text(encoding="utf-8")
+@@ -64,7 +66,6 @@ with tempfile.TemporaryDirectory() as work:
+     lab = "\n".join([tone, radio[radio.index("static portMUX_TYPE beep_mux"):radio.index("// Called by the audio library")],
+                      body(gadget.parent / "Backlight.h"), body(gadget.parent / "WakeGuard.h"),
+                      body(src / "hw/RtcCalendar.h"), body(gadget / "Location.h"), adc[adc.index("float Adc_GetBatteryVoltage"):]])
+-    net = body(core / "net.cpp")
+     clock = net[net.index("enum class Source"):net.index("// Arduino event callback")]
+     clock += net[net.index("static constexpr uint32_t witness"):net.index("static void networkTask")]
+     clock += "void boot() {" + net[net.index("  int64_t boot ="):net.index("  Diag_Event(DiagEvent::RtcRead")] + "}"
+diff --git a/tools/startup_contracts.cpp b/tools/startup_contracts.cpp
+index 3922f66..e7dc815 100644
+--- a/tools/startup_contracts.cpp
++++ b/tools/startup_contracts.cpp
+@@ -7,7 +7,11 @@
+ #define BOARD_TOUCH349
+ #define FW_VERSION "host-test"
+ enum class Mode { Clock, Settings };
+-struct { Mode mode; bool dirty; std::string name; } state;
++struct Name : std::string {
++  using std::string::operator=;
++  bool reserve(size_t n) { std::string::reserve(n); return true; }
++};
++struct { Mode mode; bool dirty; Name name; } state;
+ uint32_t now;
+ uint32_t millis() { return now; }
+ bool hardware;
+@@ -48,7 +52,16 @@ void text(const char*s,int x,int y,int p,Ink ink) {
+ void openPrefs() {}
+ struct {
+   uint8_t saved;
+-  bool fail;
++  bool fail, badRead;
++  std::string stored;
++  size_t putString(const char *key,const char *value) {
++    assert(!strcmp(key,"name"));
++    if(fail)return 0;
++    stored=value; return stored.size();
++  }
++  std::string getString(const char *key,const char*) {
++    assert(!strcmp(key,"name")); return badRead ? "" : stored;
++  }
+   uint8_t getUChar(const char*,int) { return saved; }
+   int putUChar(const char*,uint8_t v) { if(fail)return 0; saved=v; return 1; }
+ } prefs;
+@@ -69,12 +82,13 @@ void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait)
+     assert(vfd::ghostBars == 60 && !vfd::litBars && vfd::screen.empty());
+     now = first+1; tick(false); draw();
+     assert(vfd::litBars == 1 && vfd::ghostBars == 59);
+-    now = first+220; tick(false); draw();
+-    assert(saw("K I D D") && !saw("MD-349"));
+-    now = first+800; tick(false); draw();
+-    assert(saw("DIGITAL AUDIO SYSTEM"));
+-    now = first+1500; tick(false); draw();
+-    assert(saw("WELCOME ABOARD"));
++    now = first+1000; tick(false); draw(); assert(vfd::litBars == 30);
++    now = first+1999; tick(false); draw(); assert(vfd::litBars == 60);
++    for (unsigned t : {2000u,4999u}) {
++      now = first+t; tick(false); draw(); assert(saw("DIGITAL AUDIO SYSTEM"));
++    }
++    now = first+5000; tick(false); draw();
++    assert(saw("WELCOME ABOARD") && saw("K I D D") && !saw("MD-349"));
+   } else if (raw == System) {
+     assert(saw("PHOSPHOR SYSTEM") && saw("123 MHz") && !saw("INTERNAL HEAP") && !saw(FW_VERSION));
+     now = first+120; tick(false); draw();
+@@ -84,8 +98,9 @@ void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait)
+   } else {
+     assert(saw("INTERNAL HEAP") && saw(FW_VERSION));
+   }
+-  now = first+2199; tick(false); assert(active()); draw();
+-  now = first+2200; tick(false); assert(!active());
++  unsigned end = raw == Kidd ? 8000 : 2200;
++  now = first+end-1; tick(false); assert(active()); draw();
++  now = first+end; tick(false); assert(!active());
+ }
+ 
+ void checkCancellation() {
+@@ -113,6 +128,21 @@ void checkCancellation() {
+ 
+ int main() {
+   using namespace startup;
++  state.name="old";
++  assert(Net_SaveName(" ---!!") && state.name=="old");
++  prefs.fail=true;
++  assert(Net_SaveName("new") && state.name=="old");
++  prefs.fail=false; prefs.badRead=true;
++  assert(Net_SaveName("new") && state.name=="old");
++  prefs.badRead=false;
++  strcpy(proposal,"pending");
++  proposedAt=UINT32_MAX-400;
++  now=proposedAt+119999; assert(*Net_NameProposal());
++  now++; assert(!*Net_NameProposal());
++  assert(!Net_SaveName(" -Desk_  --42! ") && prefs.stored=="desk-42" && state.name=="desk-42");
++  state.mode=Mode::Settings;
++  begin(Kidd,true); draw(); now+=5000; draw(); assert(saw("desk-42")); cancel();
++  assert(!Net_SaveName("abcdefghijklmnopqrstuvwxyz0123456789") && state.name.size()==31);
+   for (unsigned wait : {0u,850u,2300u,10000u}) {
+     for (bool preview : {false,true}) {
+       for (int raw : {int(Kidd),int(System),Kidd|Static,System|Static})
+@@ -122,6 +152,12 @@ int main() {
+   checkFirstFrame(Kidd,false,UINT32_MAX-849,850); // first draw exactly at zero
+   checkFirstFrame(Kidd,true,UINT32_MAX-900,850); // wraps during the sweep
+   checkCancellation();
++  for (unsigned t : {1999u,2000u,5000u,7999u}) {
++    state.mode=Mode::Clock;
++    begin(Kidd|Anonymous,false); draw(); now+=t; tick(false); assert(active()); draw();
++    if(t>=5000) assert(saw("K I D D") && !saw("WELCOME"));
++    tick(true); assert(!active());
++  }
+   for (int i=0;i<256;++i) {
+     prefs.saved=i;
+     assert(SettingsUi_Startup()==(i<16 ? i : 0));
+@@ -144,12 +180,12 @@ int main() {
+     assert(active()==custom(value));
+     if(!active())continue;
+     auto start=now;
+-    for(unsigned t=0;t<duration;t+=50) {
++    for(unsigned t=0;t<duration(value);t+=50) {
+       now=start+t;tick(false);assert(active());draw();
+       if(value & Anonymous)assert(!saw("xxx"));
+     }
+     if(!(value & Anonymous))assert(saw("xxx..."));
+-    now=start+duration;tick(false);assert(!active());
++    now=start+duration(value);tick(false);assert(!active());
+   }
+   state.name.clear();
+   begin(System|Static,false);draw();assert(saw("N/A") && !saw("WELCOME"));
