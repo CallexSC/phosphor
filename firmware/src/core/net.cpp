@@ -194,7 +194,7 @@ $('info').textContent=`${s.ip} · ${s.temp_c.toFixed(1)}° · ${Math.round(s.hum
 static void sendStatus()
 {
   char json[960];
-  static const char *MODE_NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app" };
+  static const char *MODE_NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "md349", "agenda" };
   const char *mode = MODE_NAMES[(int)state.mode];
   uint32_t uh0, uh1;
   UpdateCheck_Heap(uh0, uh1);
@@ -340,10 +340,14 @@ static void setupRoutes()
 
   // Any page by name (see MODE_NAMES); the board's own pages included.
   server.on("/page", HTTP_POST, []() {
-    static const char *NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app" };
+    static const char *NAMES[] = { "clock", "info", "message", "image", "aquarium", "aquarium-night", "radio", "weather", "timer", "snow", "fire", "sea", "study", "wave", "lava", "hourglass", "settings", "tools", "play", "app", "md349", "agenda" };
     String name = server.arg("name");
     for (int i = 0; i < (int)(sizeof(NAMES) / sizeof(NAMES[0])); i++) {
       if (name == NAMES[i]) {
+        if ((Mode)i == Mode::Agenda || (Mode)i == Mode::Md349) {
+          server.send(403, "text/plain", "local only");
+          return;
+        }
         state.mode = (Mode)i;
         state.mode_until_ms = 0;
         state.dirty = true;

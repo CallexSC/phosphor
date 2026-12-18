@@ -24,7 +24,7 @@ int lastIndex;
 uint32_t shownAt;
 
 void enter() { libraryPage = storagePage = false; player::resetStorageUI(); confirming = false; lastIndex = -1; player::request(Action::Open); }
-void leave() { confirming = false; player::request(Action::Close); }
+void leave() { confirming = false; player::resetStorageUI(); }
 
 const char *cardText(media::State s)
 {
@@ -322,5 +322,5 @@ void tapStorage(int x, int y)
 }
 }
 
-const App APP_MD349 = {"md349", "MD-349", "MD-349", icon, true, true, enter, leave, draw, gesture, nullptr, interval};
+const App APP_MD349 = {"md349", "MD-349", "MD-349", icon, false, true, enter, leave, draw, gesture, nullptr, interval};
 #endif

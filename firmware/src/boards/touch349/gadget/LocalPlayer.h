@@ -33,5 +33,6 @@ void request(Action action);
 // Radio task owns the engine, file and directory. No handles reach the UI.
 bool pump(Audio &audio);
 void yieldToRadio(Audio &audio);
+void shutdown(Audio &audio);
 void eof();
 }

@@ -7,6 +7,7 @@
 #include "../../../core/Diagnostics.h"
 #include <Audio.h>
 #include <atomic>
+#include <esp_system.h>
 #include <math.h>
 
 // Waveshare ESP32-S3-Touch-LCD-3.49 audio: ES8311 DAC on the main I2C bus, I2S pins as in the vendor demo.
@@ -30,7 +31,8 @@ bool Radio_Shutdown() { return shutdownAudio.load(); }
 
 static portMUX_TYPE commandLock = portMUX_INITIALIZER_UNLOCKED;
 static std::atomic<bool> cmd_pending{false}, localSound{false};
-static std::atomic<bool> want_on{false};
+static std::atomic<bool> want_on{false}, draining{false};
+static std::atomic<uint32_t> playIntent{0};
 static volatile int want_station = 3;
 static volatile int station = 3;
 static char want_url[256] = "", url_cur[256] = "";  // set by the UI thread, copied by the radio task
@@ -436,6 +438,36 @@ static bool ownsStream(RadioState state)
   return state == RadioState::Connecting || state == RadioState::Playing;
 }
 
+uint32_t Radio_Intent() { return playIntent.load(); }
+
+// Serialize a file start with later station requests, including a request
+// received while a slow SD operation was in progress.
+bool Radio_TakeLocal(uint32_t intent)
+{
+  portENTER_CRITICAL(&commandLock);
+  bool take = !shutdownAudio && intent == playIntent.load();
+  if (take) {
+    want_on = false;
+    cmd_pending = false;
+    ramp_ms = 0;
+  }
+  portEXIT_CRITICAL(&commandLock);
+  if (!take) return false;
+  if (ownsStream(rstate)) audio->stopSong();
+  rstate = RadioState::Off;
+  return true;
+}
+
+void Radio_Drain()
+{
+  Radio_SetShutdown(true);
+  if (amp) amp(false);
+  if (!ready) return;
+  draining = true;
+  uint32_t began = millis();
+  while (draining && millis() - began < 500) delay(5);
+}
+
 static void radioTask(void *)
 {
   // Panel detection is complete before Gadget_Begin starts this task.
@@ -453,6 +485,19 @@ static void radioTask(void *)
       last_state=rstate;
       Diag_Event(DiagEvent::RadioState, (int32_t)last_state);
       Diag_Memory(DiagPhase::RadioChange);
+    }
+    if (draining) {
+      player::shutdown(*audio);
+      if (ownsStream(rstate)) audio->stopSong();
+      rstate = RadioState::Off;
+      localSound = false;
+      amp(false);
+      amp_on = false;
+      draining = false;
+    }
+    if (shutdownAudio) {
+      delay(15);
+      continue;
     }
     if (cmd_pending) {
       portENTER_CRITICAL(&commandLock);
@@ -473,14 +518,12 @@ static void radioTask(void *)
       }
     }
     player::serviceStorage(*audio);
+    // Catalog commands and card probes remain live during a stream.
+    bool local = player::pump(*audio);
     bool streaming = ownsStream(rstate);
-    bool local = false;
-    if (!streaming) {
-      local = player::pump(*audio);
-      if (local) {
-        applyVolume();
-        last_sound_ms = millis();
-      }
+    if (local) {
+      applyVolume();
+      last_sound_ms = millis();
     }
     localSound = local;
     if (streaming) {
@@ -559,6 +602,7 @@ void Radio_Begin(I2cMasterBus *i2c, void (*amp_fn)(bool))
     Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::Radio);
     return;
   }
+  esp_register_shutdown_handler(Radio_Drain);
   ready = true;
   Diag_Event(DiagEvent::RadioReady);
 }
@@ -574,6 +618,7 @@ void Radio_Play(int idx)
   strlcpy(want_url, settings::station(idx).url.c_str(), sizeof(want_url));
   want_station = idx;
   station = idx;
+  ++playIntent;
   want_on = true;
   cmd_pending = true;
   portEXIT_CRITICAL(&commandLock);
@@ -585,6 +630,7 @@ void Radio_PlayUrl(const char *url)
   portENTER_CRITICAL(&commandLock);
   strlcpy(want_url, url, sizeof(want_url));
   want_station = -1;
+  ++playIntent;
   want_on = true;
   cmd_pending = true;
   portEXIT_CRITICAL(&commandLock);
@@ -609,6 +655,7 @@ void Radio_Toggle()
 }
 
 RadioState Radio_State() { return cmd_pending ? (want_on ? RadioState::Connecting : RadioState::Off) : (RadioState)rstate; }
+bool Radio_Busy() { return want_on || localSound; }
 bool Radio_On() { return want_on; }
 int Radio_Station() { return station; }
 

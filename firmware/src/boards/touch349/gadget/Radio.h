@@ -15,12 +15,16 @@ void Radio_Begin(I2cMasterBus *bus, void (*amp)(bool on));
 bool Radio_Shutdown();
 void Radio_SetShutdown(bool off);
 bool Radio_Ready();
+void Radio_Drain();
+uint32_t Radio_Intent();
+bool Radio_TakeLocal(uint32_t intent);  // radio task only
 
 void Radio_Play(int station);  // index into settings::station()
 void Radio_PlayUrl(const char *url);  // try a stream URL (settings page "test"), the station index stays
 void Radio_Stop();
 void Radio_Toggle();
 RadioState Radio_State();
+bool Radio_Busy();             // radio requested or local playback active
 bool Radio_On();               // playing or trying to
 int Radio_Station();           // the station playing or last played
 String Radio_Title();          // "ARTIST - SONG" from the stream, empty if none yet

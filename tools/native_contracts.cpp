@@ -24,9 +24,12 @@ namespace player {
 bool yielded;
 void yieldToRadio(Audio &) { yielded = true; }
 void serviceStorage(Audio &) {}
+bool pump(Audio &) { return false; }
 }
 std::atomic<bool> want_on;
-bool cmd_pending;
+bool cmd_pending, shutdownAudio;
+std::atomic<uint32_t> playIntent;
+uint32_t ramp_ms;
 int want_station, last_ok_ms;
 char url_cur[2], want_url[2];
 enum class RadioState;
@@ -388,6 +391,16 @@ int main() {
   cmd_pending = want_on = true;
   dispatch();
   CHECK(player::yielded);
+  rstate = RadioState::Playing;
+  ++playIntent;
+  int beforeTake = engine.stops;
+  CHECK(!Radio_TakeLocal(0) && engine.stops == beforeTake && want_on);
+  CHECK(Radio_TakeLocal(1) && engine.stops == beforeTake+1 && !want_on && rstate == RadioState::Off);
+  for (int h = 0; h < 24; ++h) {
+    CHECK(displayTime::hour(h, true) == h && !*displayTime::suffix(h, true));
+    CHECK(displayTime::hour(h, false) == (h+11)%12+1);
+    CHECK(!strcmp(displayTime::suffix(h, false), h < 12 ? " AM" : " PM"));
+  }
 
   Credential c;
   c.ssid[0] = 'A';

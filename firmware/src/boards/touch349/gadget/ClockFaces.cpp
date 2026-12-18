@@ -167,8 +167,8 @@ void ClockFaces_Draw(const ClockFace &f)
       label(L("NEW", "YENİ"), 428, 88, hot, amiga);
     }
     sprite(BELL, 7, 492, 94, 2, alarm);
-    label(f.ringing ? L("WAKE UP!", "UYAN!") : "ALARM", 512, 96, alarm, amiga, 2,
-          f.ringing && amiga ? 14 : 0);
+    label(f.ringing ? String(L("WAKE UP!", "UYAN!")) : String("ALARM") + f.alarm_period, 512, 96, alarm, amiga, 2,
+          f.ringing || *f.alarm_period ? 14 : 0);
     label(f.alarm_time, 492, 120, f.alarm_on ? hot : dim, amiga, 3);
     if (f.battery >= 0) {
       int pct = constrain(f.battery, 0, 100);

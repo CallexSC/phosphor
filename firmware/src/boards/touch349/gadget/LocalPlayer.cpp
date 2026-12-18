@@ -10,10 +10,11 @@ namespace {
 portMUX_TYPE lock = portMUX_INITIALIZER_UNLOCKED;
 View current, published;
 Action pending;
+uint32_t pendingIntent;
 Storage control;
 bool storageBusy;
 uint32_t requestedEpoch, requestedAt;
-bool entered;
+std::atomic<bool> entered{false};
 bool advancePending, selecting, fromIndex;
 std::atomic<bool> ended{false};
 uint32_t progressAt, sampled;
@@ -36,7 +37,8 @@ void publish()
 void halt(Audio &audio)
 {
   selecting = advancePending = false;
-  audio.stopSong();
+  // The catalog can be open while the decoder belongs to radio.
+  if (current.mode == Mode::Playing || current.mode == Mode::Paused) audio.stopSong();
   ended = false;
   current.mode = Mode::Browse;
   current.elapsed = current.duration = current.bitrate = current.rate = 0;
@@ -100,6 +102,7 @@ void start(Audio &audio)
   if (!media::healthy(true)) return fault(audio);
   const char *path = media::path(current.index);
   if (!path || !media::fresh(current.index) || !supportedHeader(path) || !audio.connecttoFS(media::filesystem(), path)) {
+    audio.stopSong();  // close a partially opened local file before any unmount
     if (!media::healthy(true)) return fault(audio);
     current.mode = Mode::Invalid;
   } else {
@@ -110,9 +113,10 @@ void start(Audio &audio)
   Diag_Memory(DiagPhase::RadioChange);
 }
 
-void command(Audio &audio, Action action)
+void command(Audio &audio, Action action, uint32_t intent)
 {
   if (action == Action::Open || action == Action::Retry) {
+    if (entered && action == Action::Open) return publish();
     halt(audio);
     entered = true;
     current = {};
@@ -149,7 +153,10 @@ void command(Audio &audio, Action action)
     if (playing && !media::directory(current.index)) return start(audio);
     halt(audio);
   } else if (action == Action::Toggle) {
-    if (!playing && current.mode != Mode::Paused) return start(audio);
+    if (!playing && current.mode != Mode::Paused) {
+      if (Radio_TakeLocal(intent)) start(audio);
+      return;
+    }
     if (audio.pauseResume()) {
       current.mode = playing ? Mode::Paused : Mode::Playing;
       progressAt = millis();
@@ -163,9 +170,14 @@ void command(Audio &audio, Action action)
 void request(Action action)
 {
   portENTER_CRITICAL(&lock);
-  if (action == Action::Open || action == Action::Close ||
+  if (action == Action::Open && entered) {
+    portEXIT_CRITICAL(&lock);
+    return;
+  }
+  if (action == Action::Close || action == Action::Open ||
       (!storageBusy && (pending == Action::None || action == Action::Stop))) {
     pending = action;
+    pendingIntent = Radio_Intent();
     if (action == Action::Open || action == Action::Retry) published.card = media::State::Checking;
   }
   portEXIT_CRITICAL(&lock);
@@ -234,8 +246,17 @@ void eof() { ended = true; }
 
 void yieldToRadio(Audio &audio)
 {
+  if (!entered) return;
+  halt(audio);
+  publish();
+}
+
+void shutdown(Audio &audio)
+{
   portENTER_CRITICAL(&lock);
-  if (Radio_On()) pending = Action::None;
+  pending = Action::None;
+  storageBusy = false;
+  control = Storage::Idle;
   portEXIT_CRITICAL(&lock);
   if (!entered) return;
   halt(audio);
@@ -255,11 +276,12 @@ bool pump(Audio &audio)
     return false;
   }
   Action action = pending;
+  uint32_t intent = pendingIntent;
   pending = Action::None;
   portEXIT_CRITICAL(&lock);
-  if (action != Action::None && action < Action::Up) advancePending = selecting = false;
-  if (action == Action::Close) yieldToRadio(audio);
-  else if (action != Action::None) command(audio, action);
+  if (action > Action::Open && action < Action::Up) advancePending = selecting = false;
+  if (action == Action::Close) shutdown(audio);
+  else if (action != Action::None) command(audio, action, intent);
   if (!entered) return false;
   if (media::state() == media::State::Checking) {
     media::browseStep(current.index);

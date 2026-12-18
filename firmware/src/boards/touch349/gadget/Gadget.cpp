@@ -2,6 +2,7 @@
 
 #include "Gadget.h"
 #include "ClockFaces.h"
+#include "DisplayTime.h"
 #include "TimerFaces.h"
 #include "Apps.h"
 #include "RetroScene.h"
@@ -46,6 +47,10 @@ struct PageInfo {
 static const PageInfo PAGES[] = {
   { Mode::Clock, "clock", "CLOCK", "SAAT", false },
   { Mode::Radio, "radio", "RADIO", "RADYO", true },
+  { Mode::Md349, "md349", "MD-349", "MD-349", true },
+#ifndef PHOSPHOR_NO_AGENDA
+  { Mode::Agenda, "agenda", "AGENDA", "AJANDA", true },
+#endif
   { Mode::Weather, "weather", "WEATHER", "HAVA DURUMU", true },
   { Mode::Timer, "timer", "TIMER", "SAYAÇ", true },
   { Mode::Study, "study", "FOCUS", "ODAK", true },
@@ -181,8 +186,7 @@ static String two(int v)
 // "14:05", or "02:05" with the 12-hour clock chosen in settings
 static String hhmm(const DateTime &now)
 {
-  int h = now.hour;
-  if (!settings::h24()) h = h % 12 == 0 ? 12 : h % 12;
+  int h = displayTime::hour(now.hour, settings::h24());
   return two(h) + ":" + two(now.minute);
 }
 
@@ -366,17 +370,20 @@ static void drawSecondDot(int second)
 
 static void drawClock(const DateTime &now)
 {
+  const bool h24 = settings::h24();
+  String at = two(displayTime::hour(alarm_h, h24)) + ":" + two(alarm_m);
+  const char *period = displayTime::suffix(alarm_h, h24);
   if (theme::current() != theme::VFD) {
     if (theme::current() == theme::C64 || !RetroWorld_Draw()) clear();
     int wd = weekday(now.year, now.month, now.day);
     String date = String(now.day) + " " + monthName(now.month);
     ClockFace face = { hhmm(now), String(weekdayName(wd)) + " " + date,
                        String(weekdayName(wd, true)) + " " + String(now.day) + " " + monthTitle(now.month),
-                       ringing ? String(L("WAKE UP!", "UYAN!")) : two(alarm_h) + ":" + two(alarm_m),
+                       ringing ? String(L("WAKE UP!", "UYAN!")) : at + period,
                        alarm_on && (!ringing || blinkOn(300)), ringing, now.second % 2 == 0, state.batt_pct, state.charging,
                        String(weekdayName(wd, true)), String(weekdayName(wd)), date,
                        settings::h24() ? "24H" : now.hour < 12 ? "AM" : "PM",
-                       two(alarm_h) + ":" + two(alarm_m), alarm_on, now.second,
+                       at, period, alarm_on, now.second,
                        UpdateCheck_Newer() };
     ClockFaces_Draw(face);
     return;
@@ -409,7 +416,7 @@ static void drawClock(const DateTime &now)
     text(L("NEW", "YENİ"), 428, 88, 2, DIM_INK);
   }
   text(ringing ? L("WAKE UP!", "UYAN!") : "ALARM", 512, 96, 2, alarm_lit ? HOT_INK : GHOST_INK);
-  String at = two(alarm_h) + ":" + two(alarm_m);
+  if (!ringing && !h24) text(period, 578, 96, 2, alarm_lit ? HOT_INK : GHOST_INK);
   seg(at.c_str(), 492, 120, 24, 40, 5, 5, alarm_on ? HOT_INK : Ink{ DIM });
   drawBatteryBadge(now);
 }
@@ -963,7 +970,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
     prefs.remove("hints");
   }
   Weather_Begin();
-  UpdateCheck_Begin([]() { return Radio_On(); });  // check only; waits while the radio plays
+  UpdateCheck_Begin([]() { return Radio_Busy(); });  // defer during either source
   Motion_Begin(bus);
 }
 
@@ -1110,7 +1117,7 @@ bool Gadget_Draws(Mode m)
 {
   return m == Mode::Clock || m == Mode::Radio || m == Mode::Weather || m == Mode::Aquarium || m == Mode::Snow || m == Mode::Timer ||
          m == Mode::Fire || m == Mode::Sea || m == Mode::Study || m == Mode::Wave || m == Mode::Lava ||
-         m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App;
+         m == Mode::Hourglass || m == Mode::Settings || m == Mode::Tools || m == Mode::Play || m == Mode::App || Apps_Page(m);
 }
 
 void Gadget_Render(const DateTime &now)
@@ -1151,6 +1158,8 @@ void Gadget_Render(const DateTime &now)
       if (Apps_Count(state.mode) > 0) Apps_DrawMenu(state.mode);
       else state.mode = Mode::Clock, state.dirty = true;  // /page play while no app is there
       break;
+    case Mode::Md349:
+    case Mode::Agenda:
     case Mode::App: Apps_Draw(now); break;
     default: break;
   }
@@ -1160,7 +1169,7 @@ void Gadget_Render(const DateTime &now)
     frame(140, 62, 360, 46, DIM);
     drawVolumeBar(158, 78);
   }
-  bool full = state.mode == Mode::App && Apps_FullScreen();  // the lamp is one color all over
+  bool full = (state.mode == Mode::App || Apps_Page(state.mode)) && Apps_FullScreen();  // the lamp is one color all over
   if (state.mode != Mode::Hourglass && !full) theme::decorate();
   if (bannerOn() && !ringing && !full) ClockFaces_Banner(banner);  // the hourglass stands alone on black, no machine border
   if (state.mode == Mode::Radio && radio_world) RadioFaces_Border();
@@ -1191,12 +1200,14 @@ static uint32_t frameMsBase(Mode m)
     case Mode::Hourglass: return 50;
     case Mode::Timer: return phase == Phase::Running || phase == Phase::Done ? 60 : 400;
     case Mode::Settings: return SettingsUi_Busy() ? 150 : 1000;
+    case Mode::Md349:
+    case Mode::Agenda:
     case Mode::App: return Apps_FrameMs();
     default: return 0;
   }
 }
 
-static void goPage(int dir)
+static void goPage(int dir, bool physical)
 {
   int idx = 0;
   for (int i = 0; i < PAGE_COUNT; i++) {
@@ -1204,7 +1215,7 @@ static void goPage(int dir)
   }
   do {
     idx = (idx + dir + PAGE_COUNT) % PAGE_COUNT;
-  } while (!pageInRing(idx));
+  } while (!pageInRing(idx) || (!physical && Apps_Page(PAGES[idx].mode)));
   Mode next = PAGES[idx].mode;
   state.mode = next;
   state.mode_until_ms = 0;
@@ -1216,7 +1227,7 @@ static void changeVolume(int delta)
   Radio_SetVolume(Radio_Volume() + delta);
   prefs.putUChar("volume", Radio_Volume());
   volume_shown_ms = millis();
-  if (!Radio_On()) Radio_Beep(ToneSource::Volume, 880, 60);  // something to hear the new level by
+  if (!Radio_Busy()) Radio_Beep(ToneSource::Volume, 880, 60);  // something to hear the new level by
   state.dirty = true;
 }
 
@@ -1290,7 +1301,7 @@ bool Gadget_TouchDown(int x, int y)
 void Gadget_Gesture(Gesture g, int x, int y, bool physical)
 {
   last_touch_ms = millis();
-  if (banner_prompt && bannerOn() && g == Gesture::Tap) {  // yes to "dim the screen?"
+  if (banner_prompt && bannerOn() && !Apps_FullScreen() && g == Gesture::Tap) {  // yes to "dim the screen?"
     banner_prompt = false;
     banner_until_ms = 0;
     lowbatt_dim = true;
@@ -1307,13 +1318,13 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
     state.dirty = true;
     return;
   }
-  if (state.mode == Mode::App && Apps_Gesture(g, x, y)) {  // an open app owns taps, holds and its own swipes
+  if ((state.mode == Mode::App || Apps_Page(state.mode)) && Apps_Gesture(g, x, y)) {  // an open app owns taps, holds and its own swipes
     state.dirty = true;
     return;
   }
   switch (g) {
-    case Gesture::SwipeLeft: goPage(1); return;
-    case Gesture::SwipeRight: goPage(-1); return;
+    case Gesture::SwipeLeft: goPage(1, physical); return;
+    case Gesture::SwipeRight: goPage(-1, physical); return;
     case Gesture::SwipeUp:  // on the settings page: walk the list (finger up = further down it)
       if (state.mode == Mode::Settings) {
         SettingsUi_Step(1);
@@ -1397,7 +1408,7 @@ String Gadget_Command(const String &name, const String &arg)
   }
   if (name == "touch") {  // "tap,x,y" or "hold,x,y" in screen pixels: a gesture without a finger (screenshots, tests)
     // MD-349 taps now authorize FAT writes and storage teardown.
-    if (!strcmp(Apps_Key(), "md349")) return "{\"error\":\"local only\"}";
+    if (state.mode == Mode::Md349 || !strcmp(Apps_Key(), "md349")) return "{\"error\":\"local only\"}";
     int c1 = arg.indexOf(','), c2 = arg.indexOf(',', c1 + 1);
     if (c1 < 0 || c2 < 0) return "{\"error\":\"tap|hold|left|right|up|down,x,y\"}";
     String kind = arg.substring(0, c1);

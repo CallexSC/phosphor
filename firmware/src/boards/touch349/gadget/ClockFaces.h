@@ -9,6 +9,7 @@ struct ClockFace {
   int battery;
   bool charging;
   String weekday, short_weekday, calendar_date, period, alarm_time;
+  const char *alarm_period;
   bool alarm_on;
   int second;
   String update;  // newer release tag ("v1.2.0") or empty: a small notice

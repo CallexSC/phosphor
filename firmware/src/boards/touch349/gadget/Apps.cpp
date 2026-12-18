@@ -3,7 +3,6 @@
 #include "Apps.h"
 #include "Agenda.h"
 #include "../../../core/state.h"
-#include "Radio.h"
 #include "LocalPlayer.h"
 #include "GameBlackjack.h"
 #include "GameRunner.h"
@@ -15,11 +14,7 @@
 
 using namespace vfd;
 
-static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP, &APP_MD349,
-#ifndef PHOSPHOR_NO_AGENDA
-  &APP_AGENDA,
-#endif
-};
+static const App *const TOOLS[] = { &APP_LEVEL, &APP_COIN, &APP_BREATHE, &APP_SCORE, &APP_LAMP };
 // The Play page joins the ring once this lists a game.
 static const App *const PLAY[] = {
   &APP_FENER,
@@ -115,12 +110,19 @@ void Apps_TapMenu(Mode menu, int x, int y, bool physical)
 
 static const App *cur = nullptr;
 static Mode from_menu = Mode::Tools;
-static bool radio_paused = false;
+// Ring pages reuse the app callbacks without opening a Tools menu.
+bool Apps_Page(Mode mode)
+{
+#ifndef PHOSPHOR_NO_AGENDA
+  if (mode == Mode::Agenda) return true;
+#endif
+  return mode == Mode::Md349;
+}
 
 bool Apps_Active() { return cur != nullptr; }
 bool Apps_Private() {
 #ifndef PHOSPHOR_NO_AGENDA
-  return cur == &APP_AGENDA;
+  return state.mode == Mode::Agenda || cur == &APP_AGENDA;
 #else
   return false;
 #endif
@@ -149,22 +151,14 @@ bool Apps_Open(const char *key, bool physical)
   Mode menu;
   const App *a = find(key, menu);
   if (!a) return false;
-#ifndef PHOSPHOR_NO_AGENDA
-  if (!physical && a == &APP_AGENDA) return false;
-#endif
-  bool resume = radio_paused;
+  // Only menu apps are addressable by key.
+  (void)physical;
   if (cur) {  // another one is open (a /cmd): close it quietly first
     if (cur->exit) cur->exit();
     cur = nullptr;
   }
   from_menu = menu;
   cur = a;
-  radio_paused = resume && a->needs_speaker;
-  if (resume && !a->needs_speaker && !Radio_On()) Radio_Play(Radio_Station());
-  if (a->needs_speaker && Radio_On()) {
-    radio_paused = true;
-    Radio_Stop();
-  }
   if (a->enter) a->enter();
   state.mode = Mode::App;
   state.mode_until_ms = 0;
@@ -172,27 +166,43 @@ bool Apps_Open(const char *key, bool physical)
   return true;
 }
 
-// Ends the app (exit callback, radio back); the caller decides which page is shown next.
+// Ends the app (exit callback); the caller decides which page is shown next.
 static void finish()
 {
   if (!cur) return;
   if (cur->exit) cur->exit();
   cur = nullptr;
-  if (radio_paused) {
-    radio_paused = false;
-    if (!Radio_On()) Radio_Play(Radio_Station());
-  }
+}
+
+static void syncPage()
+{
+  if (state.mode == Mode::App && cur != &APP_MD349
+#ifndef PHOSPHOR_NO_AGENDA
+      && cur != &APP_AGENDA
+#endif
+  ) return;
+  const App *page = nullptr;
+  if (state.mode == Mode::Md349) page = &APP_MD349;
+#ifndef PHOSPHOR_NO_AGENDA
+  if (state.mode == Mode::Agenda) page = &APP_AGENDA;
+#endif
+  if (cur == page) return;
+  finish();
+  cur = page;
+  if (cur && cur->enter) cur->enter();
 }
 
 void Apps_Close()
 {
   finish();
-  if (state.mode == Mode::App) state.mode = from_menu;
+  if (Apps_Page(state.mode)) state.mode = Mode::Clock;
+  else if (state.mode == Mode::App) state.mode = from_menu;
   state.dirty = true;
 }
 
 void Apps_Draw(const DateTime &now)
 {
+  syncPage();
   if (!cur) {  // /page app without an app: show the menu
     state.mode = Mode::Tools;
     Apps_DrawMenu(Mode::Tools);
@@ -203,8 +213,10 @@ void Apps_Draw(const DateTime &now)
 
 bool Apps_Gesture(Gesture g, int x, int y)
 {
+  syncPage();
   if (!cur) return false;
   if (g == Gesture::SwipeLeft || g == Gesture::SwipeRight) {
+    if (Apps_Page(state.mode)) return false;
     if (cur->swipes_locked && cur->swipes_locked()) return true;  // a game in play: a sideways slide is no exit
     Apps_Close();
     return true;
@@ -216,12 +228,8 @@ bool Apps_TouchDown(int x, int y) { return cur && cur->touch_down && cur->touch_
 
 void Apps_Tick()
 {
-  if (!cur) return;
-  if (state.mode != Mode::App) {  // the page was changed from outside (alarm, /page): the app is over
-    finish();
-    return;
-  }
-  if (cur->tick) cur->tick();
+  syncPage();
+  if (cur && cur->tick) cur->tick();
 }
 
 void Apps_Touch(bool down, int x, int y)

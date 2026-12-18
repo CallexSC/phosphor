@@ -383,8 +383,7 @@ void Touch349Board::setDisplayOn(bool on)
 void Touch349Board::powerOff()
 {
   wake_.shutdown(millis());
-  Radio_SetShutdown(true);
-  setAmp(false);
+  Radio_Drain();
   if (Apps_Active()) Apps_Close();
   setDisplayOn(false);
   setPowerLatch(false);

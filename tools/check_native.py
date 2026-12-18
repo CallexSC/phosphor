@@ -17,9 +17,9 @@ def body(path):
 
 radio = body(gadget / "Radio.cpp")
 commands = radio[radio.index("if (cmd_pending) {"):radio.index("bool streaming = ownsStream")]
-predicate = radio[radio.index("static bool ownsStream"):radio.index("static void radioTask")]
+predicate = radio[radio.index("static bool ownsStream"):radio.index("void Radio_Drain()")]
 enum = re.search("enum class RadioState[^;]+;", body(gadget / "Radio.h"))[0]
-production = "\n".join([enum, predicate, "void dispatch() { int retries = 0;" + commands + "}",
+production = "\n".join([body(gadget / "DisplayTime.h"), enum, predicate, "void dispatch() { int retries = 0;" + commands + "}",
                         body(core / "Station.h"), body(core / "ProtectedStore.h"), body(core / "ProfileStore.cpp"),
                         body(core / "Station.cpp")])
 test = (root / "tools/native_contracts.cpp").read_text(encoding="utf-8")

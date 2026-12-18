@@ -27,9 +27,13 @@ class Contracts(unittest.TestCase):
         self.assertIn("CLOCK UNVERIFIED", screen)
         self.assertIn("CHECK LOCAL TIMES", screen)
         self.assertIn("!ready || store.needsConsent", screen)
-        self.assertLess(screen.index("session->store.needsConsent"), screen.index("return upcoming()"))
+        self.assertLess(screen.index("session->store.needsConsent"), screen.index("return upcoming(today)"))
         self.assertIn("Gesture::LongPress && edit.hit(x,y)", screen)
-        self.assertIn("!physical && a == &APP_AGENDA", source(gadget / "Apps.cpp"))
+        apps = source(gadget / "Apps.cpp")
+        self.assertIn("state.mode == Mode::Agenda || cur == &APP_AGENDA", apps)
+        self.assertNotIn("&APP_AGENDA", apps.split("static const App *cur")[0])
+        self.assertIn("Gesture::SwipeUp && selection+1", screen)
+        self.assertIn("Gesture::SwipeDown && selection", screen)
         self.assertIn('if (Apps_Private() && (name == "touch" || name == "app"))',
                       source(gadget / "Gadget.cpp"))
         board = source(gadget.parent / "Touch349Board.cpp")
@@ -86,6 +90,21 @@ class Contracts(unittest.TestCase):
         self.assertLess(store.index("save(0, source"), store.index('if (old) ok = eraseKey("station")'))
         self.assertIn("!strcmp(entry.password, source.password)", store)
         self.assertNotIn("esp_efuse_write", store)
+
+    def test_display_ring(self):
+        ui = source(gadget / "Gadget.cpp")
+        pages = re.findall(r'\{ Mode::(\w+), "', ui.split("static constexpr int PAGE_COUNT")[0])
+        self.assertEqual(pages, "Clock Radio Md349 Agenda Weather Timer Study Hourglass Aquarium Snow Fire Sea Wave Lava Tools Play Settings".split())
+        self.assertIn("!physical && Apps_Page(PAGES[idx].mode)", ui)
+        self.assertIn("if (Apps_Page(state.mode)) return false;", source(gadget / "Apps.cpp"))
+        self.assertNotIn("Radio_Stop(", source(gadget / "Apps.cpp"))
+        self.assertNotIn("Action::Close", source(gadget / "Md349.cpp"))
+        self.assertIn("!Radio_Busy()) Radio_Beep(ToneSource::Horn", source(gadget / "Wave.cpp"))
+        for scene in ("Wave", "Lava", "Fishtank", "Fireplace", "Snowglobe", "Seaside"):
+            self.assertNotIn("Radio_Stop(", source(gadget / (scene + ".cpp")))
+        self.assertIn("(Mode)i == Mode::Agenda || (Mode)i == Mode::Md349", source(core / "net.cpp"))
+        self.assertIn("alarm_h = (alarm_h + 1) % 24", ui)
+        self.assertIn("now.hour == alarm_h && now.minute == alarm_m", ui)
 
     def test_radio_stop(self):
         radio = source(gadget / "Radio.cpp")

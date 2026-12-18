@@ -109,6 +109,13 @@ int f_read(FIL*f,void*p,UINT n,UINT*done){
 }
 bool Radio_Ready(){return true;}
 bool radioOwns;
+uint32_t intent;
+uint32_t Radio_Intent(){return intent;}
+bool Radio_TakeLocal(uint32_t n){
+  if (n != intent) return false;
+  radioOwns=false;
+  return true;
+}
 bool Radio_On(){return radioOwns;}
 void strlcpy(char *dst,const char*src,size_t n){snprintf(dst,n,"%s",src);}
 struct Audio {
@@ -237,8 +244,17 @@ int main(){
   CHECK(snapshot().mode==Mode::Paused && snapshot().index==1 && stops==before);
   act(Action::Toggle);
   playing=false;eof();tick();radioOwns=true;yieldToRadio(audio);tick();
-  CHECK(!playing && snapshot().mode==Mode::Unavailable);
-  radioOwns=false;act(Action::Open);act(Action::Next);act(Action::Toggle);
+  CHECK(!playing && snapshot().mode==Mode::Browse && snapshot().index==1);
+  before=stops;
+  act(Action::Open);act(Action::Stop);act(Action::Next);act(Action::Previous);
+  CHECK(radioOwns && stops==before && snapshot().index==1);
+  request(Action::Toggle);++intent;tick();CHECK(radioOwns && !playing);
+  act(Action::Toggle);CHECK(playing && !radioOwns);
+  act(Action::Toggle);
+  for(int i=0;i<50;++i)act(Action::Open);
+  CHECK(snapshot().mode==Mode::Paused && stops==before);
+  act(Action::Toggle);act(Action::Open);CHECK(playing && snapshot().index==1);
+
   playing=false; eof(); tick();request(Action::Back);tick();tick();
   CHECK(playing && snapshot().index==2);
   playing=false; eof(); tick();act(Action::Stop);tick();CHECK(!playing);

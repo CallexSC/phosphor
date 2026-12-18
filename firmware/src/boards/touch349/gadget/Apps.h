@@ -14,7 +14,7 @@ struct App {
   const char *en, *tr;      // tile name: up to 9 letters
   // The tile icon, drawn in a 48 x 48 box at (x, y) in one color; the menu adds the glow.
   void (*icon)(int x, int y, uint16_t color);
-  bool needs_speaker;       // the radio is paused while the app is open and resumes when it closes
+  bool needs_speaker;       // sound effects mix with ongoing playback
   bool full_screen;         // draws the whole panel: no theme border or banner over it
   void (*enter)();          // may be null
   void (*exit)();
@@ -38,6 +38,7 @@ void Apps_TapMenu(Mode menu, int x, int y, bool physical);
 
 bool Apps_Open(const char *key, bool physical = false);
 bool Apps_Private();
+bool Apps_Page(Mode mode);
 void Apps_Close();                // back to the menu it was opened from
 bool Apps_Active();
 bool Apps_FullScreen();

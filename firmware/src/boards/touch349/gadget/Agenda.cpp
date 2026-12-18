@@ -2,6 +2,7 @@
 #include "Agenda.h"
 #include "Apps.h"
 #include "Settings.h"
+#include "DisplayTime.h"
 #include "Vfd.h"
 #include "AgendaData.h"
 #include "AgendaPage.h"
@@ -217,7 +218,6 @@ unsigned selection;
 void enter()
 {
   failed = false;
-  selection = 0;
   void *p = ps_malloc(sizeof(Session));
   if (p) {
     session = new(p) Session{};
@@ -257,7 +257,7 @@ int64_t utcNow()
   return Clock_Usable() && now >= 1704067200LL && now < 4102444800LL ? now : -1;
 }
 
-void upcoming()
+void upcoming(const DateTime &today)
 {
   auto &book = session->store.current;
   int64_t now = utcNow();
@@ -265,35 +265,49 @@ void upcoming()
   unsigned first = firstVisible(book, now, &conflict);
   unsigned count = book.count - first;
   if (selection < first || selection >= book.count) selection = first;
-  char heading[48];
-  snprintf(heading, sizeof(heading), "%s %u/%u", now < 0 ? "CLOCK UNVERIFIED" : conflict ? "CHECK LOCAL TIMES" : "UPCOMING",
-           count ? selection-first+1 : 0, count);
-  text(heading, 20, 16, 2, now < 0 || conflict ? HOT_INK : LIT_INK);
-  if (session->store.recovered) text("RECOVERED", 444, 16, 2, HOT_INK);
+
+  char line[48];
+  text("AGENDA", 20, 10, 2, LIT_INK);
+  if (session->store.recovered) text("RECOVERED", 134, 10, 2, HOT_INK);
+  if (now < 0) text("CLOCK UNVERIFIED", 340, 10, 2, HOT_INK);
+  else {
+    snprintf(line, sizeof(line), "%04d-%02d-%02d", today.year, today.month, today.day);
+    text(line, 618-textWidth(line,2), 10, 2, LIT_INK);
+  }
+  rect(20, 30, 600, 1, DIM);
   if (count) {
-    auto &item = book.rows[selection];
-    char stamp[32];
-    snprintf(stamp, sizeof(stamp), "%.10s  %.5s  %s", item.when, item.when+11, instant(item.when)<0 ? "EDIT TIME" : "LOCAL");
-    text(stamp, 20, 41, 2, DIM_INK);
-    if (textWidth(item.title, 2) <= 596) {
-      text(item.title, 20, 76, 2, LIT_INK);
-    } else {
-      char line[20]{};
-      memcpy(line, item.title, 19);
-      text(line, 20, 65, 2, LIT_INK);
-      text(item.title+19, 20, 87, 2, LIT_INK);
-      mbedtls_platform_zeroize(line, sizeof(line));
+    const char *heading = conflict ? "CHECK LOCAL TIMES" : now < 0 ? "SAVED" :
+                          selection == first ? "NEXT APPOINTMENT" : "UPCOMING";
+    snprintf(line, sizeof(line), "%s   %u/%u", heading, selection-first+1, count);
+    text(line, 20, 35, 1, HOT_INK);
+    for (unsigned i = selection; i < book.count && i < selection+3; ++i) {
+      auto &item = book.rows[i];
+      int y = 49 + 21*(i-selection);
+      int h = (item.when[11]-'0')*10 + item.when[12]-'0';
+      bool h24 = settings::h24();
+      snprintf(line, sizeof(line), "%.10s %02d:%.2s%s", item.when, displayTime::hour(h,h24),
+               item.when+14, displayTime::suffix(h,h24));
+      bool focus = i == selection;
+      if (focus) rect(18, y-2, 604, 19, LIT);
+      Ink ink = focus ? Ink{BG} : DIM_INK;
+      text(line, 22, y, 2, ink);
+      int x = 34 + textWidth(line, 2);
+      if (instant(item.when) < 0) x = text("! ", x, y, 2, ink);
+      // Valid titles are printable ASCII, at most 38 cells. Fit the full
+      // name without allocating a truncated copy or scrolling private text.
+      int pitch = textWidth(item.title, 2) <= 618-x ? 2 : 1;
+      text(item.title, x, y+(pitch == 1 ? 4 : 0), pitch, ink);
     }
-    mbedtls_platform_zeroize(stamp, sizeof(stamp));
   } else {
     text(book.count ? "NO UPCOMING APPOINTMENTS" : "NO APPOINTMENTS", 20, 62, 2, LIT_INK);
   }
+  mbedtls_platform_zeroize(line, sizeof(line));
   prev.draw("PREV", selection > first);
   next.draw("NEXT", selection+1 < book.count);
   edit.draw(failed ? "CHECK WI-FI / RETRY" : "EDIT / TRUSTED LAN", true);
 }
 
-void draw(const DateTime &)
+void draw(const DateTime &today)
 {
   clear();
   if (session && session->ready && session->store.needsConsent) {
@@ -303,7 +317,7 @@ void draw(const DateTime &)
     edit.draw("HOLD TO VIEW COPY", true);
     return;
   }
-  if (session && session->ready && session->listener < 0) return upcoming();
+  if (session && session->ready && session->listener < 0) return upcoming(today);
   text("AGENDA", 24, 16, 3, LIT_INK);
   if (!session || !session->ready) {
     text("STORAGE UNAVAILABLE", 24, 76, 2, HOT_INK);
@@ -320,13 +334,17 @@ bool gesture(Gesture g, int x, int y)
     return true;
   }
   if (g == Gesture::Tap && session && session->ready) {
-    auto &book = session->store.current;
     if (session->listener >= 0) session->stop();
     else if (edit.hit(x,y)) {
       selection = 0;
       failed = !session->start();
-    } else if (prev.hit(x,y) && selection > firstVisible(book, utcNow())) --selection;
-    else if (next.hit(x,y) && selection+1 < book.count) ++selection;
+    } else if (prev.hit(x,y)) g = Gesture::SwipeDown;
+    else if (next.hit(x,y)) g = Gesture::SwipeUp;
+  }
+  if (session && session->ready && session->listener < 0) {
+    auto &book = session->store.current;
+    if (g == Gesture::SwipeDown && selection > firstVisible(book, utcNow())) --selection;
+    if (g == Gesture::SwipeUp && selection+1 < book.count) ++selection;
   }
   return true;
 }
