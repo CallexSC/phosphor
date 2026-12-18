@@ -144,7 +144,7 @@ static void drawInfoPage(const DateTime &now)
     y += step;
   };
 
-  snprintf(text, sizeof(text), "%s.local", state.name.c_str());
+  snprintf(text, sizeof(text), "%s.local", Net_Hostname());
   row(L("Name", "Ad"), text);
   if (Net_Connected()) {
     snprintf(text, sizeof(text), "%s  (%d dBm)", Net_Ip().c_str(), Net_Rssi());

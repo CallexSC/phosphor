@@ -77,7 +77,8 @@ void flag()
   rect(326, 42, 20, 18, BG);
   for (int i=0; i<60; ++i) rect(290+i, 29+i/3, 2, 4, BG);
   rect(316, 63, 8, 7, BG);
-  center("K I D D", 112, 5, LIT_INK);
+  if (options & Anonymous) center("K I D D", 108, 5, LIT_INK);
+  else text("K I D D", 28, 44, 5, LIT_INK);
 }
 
 void deck(uint32_t ms)
@@ -117,7 +118,7 @@ void tick(bool interrupted)
   if (!visible) return;
   const Mode expected = testing ? Mode::Settings : Mode::Clock;
   if (interrupted || state.mode != expected ||
-      (!firstFramePending && expired(millis(), started))) cancel();
+      (!firstFramePending && millis() - started >= duration(options))) cancel();
 }
 
 void draw()
@@ -136,17 +137,19 @@ void draw()
     case Phase::Scan:
       for (int i=0; i<60; ++i) {
         int h = 8 + (i*37)%50;
-        rect(20+10*i, 86-h, 7, 2*h, i*220u < ms*60u ? LIT : GHOST);
+        rect(20+10*i, 86-h, 7, 2*h, i*scanEnd < ms*60u ? LIT : GHOST);
       }
       break;
-    case Phase::Flag: flag(); break;
-    case Phase::Deck: deck(ms >= 800 ? ms-800 : 0); break;
+    case Phase::Deck: deck(ms >= scanEnd ? ms-scanEnd : 0); break;
     case Phase::Welcome: {
-      char name[36];
-      snprintf(name, sizeof(name), "%.31s%s", state.name.c_str(), state.name.length()>31 ? "..." : "");
-      center("WELCOME ABOARD", 32, 3, LIT_INK);
-      center(*name ? name : "K I D D", 83, 4, LIT_INK);
-      center(FW_VERSION, 142, 2, DIM_INK);
+      flag();
+      if (!(options & Anonymous)) {
+        char line[56];
+        snprintf(line, sizeof(line), "WELCOME ABOARD, %.31s%s",
+                 state.name.length() ? state.name.c_str() : "K I D D", state.name.length()>31 ? "..." : "");
+        center(line, 107, 3, LIT_INK);
+      }
+      center(FW_VERSION, 151, 2, DIM_INK);
       break;
     }
   }

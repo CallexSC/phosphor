@@ -14,7 +14,7 @@
 //   POST /beep     f=Hz, ms=duration, vol=0-100: test tone on the speaker
 //   POST /update   multipart firmware .bin            (X-Token header)
 //   POST /assets   multipart asset pack (build/assets.bin), restarts (X-Token header)
-//   POST /name     name=phosphor-desk, restarts          (X-Token header)
+//   POST /name     name=phosphor-desk, applies on next boot          (X-Token header)
 //   POST /wifi-reset  forget Wi-Fi, restarts offline (X-Token header)
 
 #include <WiFi.h>
@@ -132,24 +132,46 @@ static String apName()
   return "Phosphor-Setup-" + suffix;
 }
 
+// Keep DHCP and mDNS on the same immutable name through reconnects.
+static String bootName;
+const char *Net_Hostname() { return bootName.c_str(); }
+
 // Lowercase a-z, 0-9 and '-' only, as mDNS names need.
-static String sanitizeName(String raw)
+static bool normalizeName(const char *raw, char (&out)[32])
 {
-  raw.trim();
-  raw.toLowerCase();
-  String out;
-  for (size_t i = 0; i < raw.length() && out.length() < 31; i++) {
-    char c = raw[i];
-    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) {
-      out += c;
-    } else if ((c == '-' || c == '_' || c == ' ') && out.length() && !out.endsWith("-")) {
-      out += '-';
-    }
+  size_t len = 0;
+  for (; *raw && len < 31; ++raw) {
+    char c = *raw;
+    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+    if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out[len++] = c;
+    else if ((c == '-' || c == '_' || c == ' ') && len && out[len-1] != '-') out[len++] = '-';
   }
-  while (out.endsWith("-")) {
-    out.remove(out.length() - 1);
+  if (len && out[len-1] == '-') --len;
+  out[len] = 0;
+  return len != 0;
+}
+
+// Main loop only. A LAN proposal cannot write NVS or change an open draft.
+static char proposal[32];
+static uint32_t proposedAt;
+const char *Net_NameProposal()
+{
+  if (millis() - proposedAt >= 120000) proposal[0] = 0;
+  return proposal;
+}
+
+const char *Net_SaveName(const char *raw)
+{
+  char name[32];
+  if (!normalizeName(raw, name)) return "Use letters or digits";
+  if (state.name != name) {
+    if (!state.name.reserve(31) || prefs.putString("name", name) != strlen(name) ||
+        prefs.getString("name", "") != name) return "Name save failed";
+    state.name = name;
   }
-  return out.length() ? out : defaultName();
+  proposal[0] = 0;
+  state.dirty = true;
+  return nullptr;
 }
 
 static bool authorized()
@@ -187,7 +209,7 @@ const $=id=>document.getElementById(id);
 function say(t){$('msg').textContent=t}
 async function post(url,body){const r=await fetch(url,{method:'POST',body});say(r.ok?'Sent':'Error: '+await r.text())}
 function sendText(){const p=new URLSearchParams({text:$('text').value,title:$('title').value});post('/text',p)}
-fetch('/status').then(r=>r.json()).then(s=>{$('name').textContent=s.name+'.local';
+fetch('/status').then(r=>r.json()).then(s=>{$('name').textContent=s.name;
 $('info').textContent=`${s.ip} · ${s.temp_c.toFixed(1)}° · ${Math.round(s.humidity)}% humidity · firmware ${s.fw}`});
 </script></body></html>)HTML";
 
@@ -475,10 +497,32 @@ static void setupRoutes()
       server.send(401, "text/plain", "unauthorized\n");
       return;
     }
-    String name = sanitizeName(server.arg("name"));
-    prefs.putString("name", name);
-    restartSoon(("OK, new name " + name + ".local, restarting\n").c_str());
+    const char *error = Net_SaveName(server.arg("name").c_str());
+    server.send(error ? 400 : 200, "text/plain", error ? error : "Saved. Hostname after restart.");
   });
+
+#ifdef BOARD_TOUCH349
+  server.on("/api/device-name", HTTP_GET, []() {
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(200, "text/plain", state.name);
+  });
+  server.on("/api/device-name", HTTP_POST, []() {
+    if (server.header("X-Phosphor") != "1") {
+      server.send(403, "text/plain", "Request denied");
+      return;
+    }
+    const String raw = server.arg("plain");
+    char name[32];
+    if (raw.length() > 31 || raw.length() != strlen(raw.c_str()) || !normalizeName(raw.c_str(), name)) {
+      server.send(400, "text/plain", "Use 1-31 bytes including letters or digits");
+      return;
+    }
+    strcpy(proposal, name);
+    proposedAt = millis();
+    state.dirty = true;
+    server.send(202, "text/plain", proposal);
+  });
+#endif
 
   server.on("/wifi-reset", HTTP_POST, []() {
     if (!authorized()) {
@@ -497,7 +541,7 @@ static void setupRoutes()
 
 static void startServices()
 {
-  MDNS.begin(state.name.c_str());
+  MDNS.begin(Net_Hostname());
   MDNS.addService("http", "tcp", 80);
   MDNS.addServiceTxt("http", "tcp", "device", "phosphor");
   configTzTime(activeZone.c_str(), "pool.ntp.org", "time.google.com");
@@ -565,7 +609,7 @@ static void networkTask(void *)
   uint32_t started = millis();
   Diag_Event(DiagEvent::ProvisionStart);
   Diag_Memory(DiagPhase::ProvisionStart);
-  worker_ready = Station_Begin(state.name.c_str());
+  worker_ready = Station_Begin(Net_Hostname());
   portal_error = !worker_ready;
   Diag_Event(DiagEvent::ProvisionEnd, millis() - started, Net_Connected());
   Diag_Memory(DiagPhase::ProvisionEnd);
@@ -607,6 +651,7 @@ void Net_Begin()
   if (prefs.getUInt("rtcV2", 0) == witness && boot >= 0) correct({time_t(boot), 0}, Source::RTC);
   Diag_Event(DiagEvent::RtcRead, Clock_Usable(), 0);
   state.name = prefs.getString("name", defaultName());
+  bootName = state.name;
   state.home = Mode::Clock;
   state.mode = Mode::Clock;
   state.image = (uint8_t *)ps_calloc(1, board().frameBytes());
@@ -646,15 +691,9 @@ void Net_Loop()
     state.dirty = true;
   }
   if (saved_setup_name[0]) {
-    String name = sanitizeName(saved_setup_name);
+    const char *error = Net_SaveName(saved_setup_name);
     saved_setup_name[0] = 0;
-    if (name != state.name) {
-      prefs.putString("name", name);
-      board().showNotice("Saved", (name + ".local").c_str());
-      delay(1500);
-      ESP.restart();
-      return;
-    }
+    board().showNotice(error ? "Device name" : "Saved", error ? error : "Hostname after restart");
   }
 
   if (!network.enabled || !Net_Connected()) {

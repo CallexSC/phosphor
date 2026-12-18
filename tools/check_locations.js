@@ -32,5 +32,25 @@ vm.runInNewContext(js.slice(js.indexOf('let searchId'),js.indexOf("$('#city-q').
   assert(!context.S.city);
   items[1].onclick();
   assert.equal(context.S.city,'Town');
+  let request;
+  context.fetch = async (url,options) => {
+    request = {url,options};
+    return new Response(options.method ? 'desk-42' : 'old');
+  };
+  vm.runInNewContext(js.slice(js.indexOf('async function deviceName'),js.indexOf("$('#send-name').onclick")),context);
+  await context.deviceName(false);
+  assert.equal($('#device-name').value,'old');
+  $('#device-name').value='Desk 42';
+  await context.deviceName(true);
+  assert.equal(request.url,'/api/device-name');
+  assert.equal(request.options.headers['X-Phosphor'],'1');
+  assert.equal(request.options.body,'Desk 42');
+  assert.equal($('#device-name').value,'desk-42');
+  assert.match($('#name-result').textContent,/Pending/);
+  context.fetch = async () => new Response('Denied',{status:403});
+  await context.deviceName(true);
+  assert.equal($('#name-result').textContent,'Denied');
+  assert.equal($('#send-name').disabled,false);
+  console.log('Device name load, proposal and rejection passed.');
   console.log('Location bounds, errors, ordering and explicit choice passed.');
 })().catch(err=>{console.error(err); process.exitCode=1;});

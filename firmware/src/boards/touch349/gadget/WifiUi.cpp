@@ -9,7 +9,7 @@
 namespace wifiui {
 namespace {
 using namespace vfd;
-enum class Screen { Closed, Home, Saved, Scan, Profile, SSID, Password, Delete, Erase, Wait };
+enum class Screen { Closed, Home, Saved, Scan, Profile, DeviceName, SSID, Password, Delete, Erase, Wait };
 Screen screen = Screen::Closed;
 U8g2Canvas *page;
 U8G2 *font;
@@ -88,11 +88,12 @@ void submit(NetAction action, const Credential *entry = nullptr)
 
 void keyboard()
 {
+  const bool naming = screen == Screen::DeviceName;
   bool pass = screen == Screen::Password;
   const char *s = pass ? draft.password : draft.ssid;
   int len = strlen(s);
   char title[32], mask[64]{};
-  snprintf(title, sizeof(title), "%s %d/%d", pass ? "Key" : "SSID", len, pass ? 63 : 32);
+  snprintf(title, sizeof(title), "%s %d/%d", pass ? "Key" : naming ? "Name" : "SSID", len, pass ? 63 : naming ? 31 : 32);
   label(title, 8, 1, 100, false);
   if (pass && !reveal) {
     memset(mask, '*', len);
@@ -110,18 +111,20 @@ void keyboard()
     button(1 + i % 11 * 58, 32 + i / 11 * 34, 58, 34, glyph);
   }
   const char *actions[] = {"Cancel", layout == 1 ? "abc" : "ABC", "123", "#+=", "Space", "Del",
-                           pass ? "Join" : "Next"};
+                           pass ? "Join" : naming ? "Save" : "Next"};
   for (int i = 0; i < 7; ++i) button(i * 91, 134, 91, 38, actions[i], i == 6);
 }
 
 void type(int x, int y)
 {
+  const bool naming = screen == Screen::DeviceName;
   bool pass = screen == Screen::Password;
   char *s = pass ? draft.password : draft.ssid;
-  int len = strlen(s), limit = pass ? 63 : 32;
+  int len = strlen(s), limit = pass ? 63 : naming ? 31 : 32;
   if (y < 32) {
     if (x >= 490) {
       if (pass) reveal = !reveal;
+      else if (naming) close();
       else open();
     }
     return;
@@ -132,7 +135,7 @@ void type(int x, int y)
     ch = keys[layout][(y - 32) / 34 * 11 + (x - 1) / 58];
   } else {
     switch (x / 91) {
-      case 0: open(); return;
+      case 0: if (naming) close(); else open(); return;
       case 1: layout = layout == 1 ? 0 : 1; return;
       case 2: layout = 2; return;
       case 3: layout = 3; return;
@@ -145,6 +148,11 @@ void type(int x, int y)
         }
         return;
       case 6:
+        if (naming) {
+          message = Net_SaveName(s);
+          if (!message) close();
+          return;
+        }
         if (!pass && len) { screen = Screen::Password; layout = 0; }
         else if (!pass) message = "Enter a network name";
         else if (requireKey && !len) message = "Password required";
@@ -198,6 +206,14 @@ void list(const NetworkStatus &n)
 void begin(U8g2Canvas &canvas) { page = &canvas; }
 bool active() { return screen != Screen::Closed; }
 void close() { wipe(); screen = Screen::Closed; message = nullptr; }
+void editName(const char *name)
+{
+  close();
+  snprintf(draft.ssid, sizeof(draft.ssid), "%.31s", name);
+  screen = Screen::DeviceName;
+  touched = millis();
+}
+
 void open()
 {
   wipe();
@@ -273,7 +289,7 @@ void draw()
     button(430, 46, 210, 62, "Save policy", true);
     button(0, 109, 320, 62, "Edit name / key");
     button(320, 109, 320, 62, "Connect", true);
-  } else if (screen == Screen::SSID || screen == Screen::Password) keyboard();
+  } else if (screen == Screen::DeviceName || screen == Screen::SSID || screen == Screen::Password) keyboard();
   else if (screen == Screen::Wait) {
     label(n.revision == submitted ? "Working..." : resultText(n.result), 0, 34, W);
     button(200, 94, 240, 60, "Cancel");
@@ -308,7 +324,7 @@ void tap(int x, int y)
   touched = millis();
   message = nullptr;
   auto n = Net_Status();
-  if (screen == Screen::SSID || screen == Screen::Password) return type(x, y);
+  if (screen == Screen::DeviceName || screen == Screen::SSID || screen == Screen::Password) return type(x, y);
   if (screen == Screen::Wait) {
     if (y >= 94 && x >= 200 && x < 440) {
       if (Net_Submit(NetAction::Cancel)) open();

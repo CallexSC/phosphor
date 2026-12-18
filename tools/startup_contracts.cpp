@@ -7,7 +7,11 @@
 #define BOARD_TOUCH349
 #define FW_VERSION "host-test"
 enum class Mode { Clock, Settings };
-struct { Mode mode; bool dirty; std::string name; } state;
+struct Name : std::string {
+  using std::string::operator=;
+  bool reserve(size_t n) { std::string::reserve(n); return true; }
+};
+struct { Mode mode; bool dirty; Name name; } state;
 uint32_t now;
 uint32_t millis() { return now; }
 bool hardware;
@@ -48,7 +52,16 @@ void text(const char*s,int x,int y,int p,Ink ink) {
 void openPrefs() {}
 struct {
   uint8_t saved;
-  bool fail;
+  bool fail, badRead;
+  std::string stored;
+  size_t putString(const char *key,const char *value) {
+    assert(!strcmp(key,"name"));
+    if(fail)return 0;
+    stored=value; return stored.size();
+  }
+  std::string getString(const char *key,const char*) {
+    assert(!strcmp(key,"name")); return badRead ? "" : stored;
+  }
   uint8_t getUChar(const char*,int) { return saved; }
   int putUChar(const char*,uint8_t v) { if(fail)return 0; saved=v; return 1; }
 } prefs;
@@ -69,12 +82,13 @@ void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait)
     assert(vfd::ghostBars == 60 && !vfd::litBars && vfd::screen.empty());
     now = first+1; tick(false); draw();
     assert(vfd::litBars == 1 && vfd::ghostBars == 59);
-    now = first+220; tick(false); draw();
-    assert(saw("K I D D") && !saw("MD-349"));
-    now = first+800; tick(false); draw();
-    assert(saw("DIGITAL AUDIO SYSTEM"));
-    now = first+1500; tick(false); draw();
-    assert(saw("WELCOME ABOARD"));
+    now = first+1000; tick(false); draw(); assert(vfd::litBars == 30);
+    now = first+1999; tick(false); draw(); assert(vfd::litBars == 60);
+    for (unsigned t : {2000u,4999u}) {
+      now = first+t; tick(false); draw(); assert(saw("DIGITAL AUDIO SYSTEM"));
+    }
+    now = first+5000; tick(false); draw();
+    assert(saw("WELCOME ABOARD") && saw("K I D D") && !saw("MD-349"));
   } else if (raw == System) {
     assert(saw("PHOSPHOR SYSTEM") && saw("123 MHz") && !saw("INTERNAL HEAP") && !saw(FW_VERSION));
     now = first+120; tick(false); draw();
@@ -84,8 +98,9 @@ void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait)
   } else {
     assert(saw("INTERNAL HEAP") && saw(FW_VERSION));
   }
-  now = first+2199; tick(false); assert(active()); draw();
-  now = first+2200; tick(false); assert(!active());
+  unsigned end = raw == Kidd ? 8000 : 2200;
+  now = first+end-1; tick(false); assert(active()); draw();
+  now = first+end; tick(false); assert(!active());
 }
 
 void checkCancellation() {
@@ -113,6 +128,21 @@ void checkCancellation() {
 
 int main() {
   using namespace startup;
+  state.name="old";
+  assert(Net_SaveName(" ---!!") && state.name=="old");
+  prefs.fail=true;
+  assert(Net_SaveName("new") && state.name=="old");
+  prefs.fail=false; prefs.badRead=true;
+  assert(Net_SaveName("new") && state.name=="old");
+  prefs.badRead=false;
+  strcpy(proposal,"pending");
+  proposedAt=UINT32_MAX-400;
+  now=proposedAt+119999; assert(*Net_NameProposal());
+  now++; assert(!*Net_NameProposal());
+  assert(!Net_SaveName(" -Desk_  --42! ") && prefs.stored=="desk-42" && state.name=="desk-42");
+  state.mode=Mode::Settings;
+  begin(Kidd,true); draw(); now+=5000; draw(); assert(saw("desk-42")); cancel();
+  assert(!Net_SaveName("abcdefghijklmnopqrstuvwxyz0123456789") && state.name.size()==31);
   for (unsigned wait : {0u,850u,2300u,10000u}) {
     for (bool preview : {false,true}) {
       for (int raw : {int(Kidd),int(System),Kidd|Static,System|Static})
@@ -122,6 +152,12 @@ int main() {
   checkFirstFrame(Kidd,false,UINT32_MAX-849,850); // first draw exactly at zero
   checkFirstFrame(Kidd,true,UINT32_MAX-900,850); // wraps during the sweep
   checkCancellation();
+  for (unsigned t : {1999u,2000u,5000u,7999u}) {
+    state.mode=Mode::Clock;
+    begin(Kidd|Anonymous,false); draw(); now+=t; tick(false); assert(active()); draw();
+    if(t>=5000) assert(saw("K I D D") && !saw("WELCOME"));
+    tick(true); assert(!active());
+  }
   for (int i=0;i<256;++i) {
     prefs.saved=i;
     assert(SettingsUi_Startup()==(i<16 ? i : 0));
@@ -144,12 +180,12 @@ int main() {
     assert(active()==custom(value));
     if(!active())continue;
     auto start=now;
-    for(unsigned t=0;t<duration;t+=50) {
+    for(unsigned t=0;t<duration(value);t+=50) {
       now=start+t;tick(false);assert(active());draw();
       if(value & Anonymous)assert(!saw("xxx"));
     }
     if(!(value & Anonymous))assert(saw("xxx..."));
-    now=start+duration;tick(false);assert(!active());
+    now=start+duration(value);tick(false);assert(!active());
   }
   state.name.clear();
   begin(System|Static,false);draw();assert(saw("N/A") && !saw("WELCOME"));

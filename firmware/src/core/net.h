@@ -4,6 +4,9 @@
 
 // Starts background provisioning; never waits for a Wi-Fi connection.
 void Net_Begin();
+const char *Net_Hostname();
+const char *Net_NameProposal();
+const char *Net_SaveName(const char *raw); // null on success, otherwise a UI error
 void Net_Loop();
 bool Net_Connected();
 bool Clock_Usable();

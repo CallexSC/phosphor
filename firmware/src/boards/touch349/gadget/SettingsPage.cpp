@@ -74,6 +74,15 @@ button.warn:hover { border-color: var(--hot); color: var(--hot); }
   <p class="sub" id="t-sub">Changes take effect on the device when you press Save.</p>
 
   <section>
+    <h2>Device Name</h2>
+    <div class="row">
+      <input id="device-name" type="text" maxlength="31" aria-label="Device name" autocomplete="off">
+      <button id="send-name" class="shrink">Send to device</button>
+    </div>
+    <p class="hint">Separate from Save. Confirm on the touchscreen. Hostname and mDNS change after restart.</p>
+    <p id="name-result" role="status"></p>
+  </section>
+  <section>
     <h2 id="t-loc">Location</h2>
     <p class="current"><span id="t-now">Weather for</span> <b id="city-now"></b></p>
     <div class="row">
@@ -428,6 +437,26 @@ $('#save').onclick = async () => {
     r.ok ? status(w('saved'), 'ok') : status(t, 'err');
   } catch (e) { status(e.message, 'err'); }
 };
+
+async function deviceName(send) {
+  const field = $('#device-name'), result = $('#name-result');
+  const button = $('#send-name');
+  button.disabled = field.disabled = true;
+  try {
+    const response = await fetch('/api/device-name', send ? {
+      method:'POST', headers:{'X-Phosphor':'1','Content-Type':'text/plain'}, body:field.value
+    } : {cache:'no-store'});
+    const name = await response.text();
+    if (!response.ok) throw new Error(name);
+    field.value = name;
+    result.textContent = send
+      ? 'Pending: within 2 minutes open Settings > Device Name > Review LAN, check the name and tap Save. Reload this page to verify.'
+      : '';
+  } catch (e) { result.textContent = e.message; }
+  finally { button.disabled = field.disabled = false; }
+}
+$('#send-name').onclick = () => deviceName(true);
+deviceName(false);
 
 fetch('/api/settings').then(r => r.text()).then(t => {
   const s = parse(t);

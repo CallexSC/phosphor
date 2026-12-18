@@ -30,7 +30,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -55,6 +55,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "SET TIME", "SAAT AYARI", nullptr, nullptr },
   { "TIME ZONE", "SAAT DILIMI", "LOCAL CLOCK", "YEREL SAAT" },
   { "STARTUP", "AÇILIŞ", nullptr, nullptr },
+  { "DEVICE NAME", "CİHAZ ADI", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -303,7 +304,7 @@ static String cityLine(const char *name, float lat, float lon)
 
 void SettingsUi_Tick()
 {
-  wifiui::tick(state.mode == Mode::Settings && sel == WIFI && board().displayOn());
+  wifiui::tick(state.mode == Mode::Settings && (sel == WIFI || sel == DEVICE_NAME) && board().displayOn());
   if (city_idx >= 0 && (cityVersion != settings::version() || state.mode != Mode::Settings || sel != CITY))
     city_idx = -1;
   Look completed = result.load();
@@ -619,7 +620,7 @@ static void drawQr(const char *url)
 
 void SettingsUi_Draw()
 {
-  if (wifiui::active() && sel == WIFI) return wifiui::draw();
+  if (wifiui::active() && (sel == WIFI || sel == DEVICE_NAME)) return wifiui::draw();
   clear();
   drawList();
   clip(PX0 - 4, 0, W, H);
@@ -674,8 +675,19 @@ void SettingsUi_Draw()
       text(L("PREVIEW", "ÖNİZLE"), PX0+24, 138, 2, HOT_INK);
     } else text(L("TAP STYLE TO CHANGE", "TÜRE DOKUN"), PX0, 68, 2, DIM_INK);
     if (startupError) text("SAVE FAILED", PX0+210, 138, 2, HOT_INK);
+  } else if (sel == DEVICE_NAME) {
+    text(state.name.c_str(), PX0, 12, 2, LIT_INK);
+    text(L("HOSTNAME AFTER RESTART", "YENIDEN BASLATINCA AG ADI"), PX0, 42, 2, DIM_INK);
+    frame(PX0, 73, 180, 40, HOT);
+    text(L("EDIT", "DUZENLE"), PX0+20, 85, 2, HOT_INK);
+    const char *pending = Net_NameProposal();
+    if (*pending) {
+      frame(PX0+190, 73, 210, 40, HOT);
+      text(L("REVIEW LAN", "LAN INCELE"), PX0+206, 85, 2, HOT_INK);
+      text(pending, PX0, 134, 2, LIT_INK);
+    }
   } else if (sel == ABOUT) {
-    String host = state.name + ".local/settings";
+    String host = String(Net_Hostname()) + ".local/settings";
     String news = String(L("NEW: ", "YENİ: ")) + UpdateCheck_Newer();
     const char *p[4] = { "PHOSPHOR " FW_VERSION, L("MORE ON YOUR PHONE:", "TELEFONDAN DAHA FAZLASI:"), host.c_str(),
                          "github.com/melihkoray/phosphor" };
@@ -750,6 +762,13 @@ void SettingsUi_Tap(int x, int y)
   if (sel == WIFI) {
     if (Net_SetupActive()) Net_TogglePortal();
     else wifiui::open();
+    return;
+  }
+  if (sel == DEVICE_NAME) {
+    const char *pending = Net_NameProposal();
+    if (y >= 73 && y < 113 && x >= PX0 && x < PX0+180) wifiui::editName(state.name.c_str());
+    else if (y >= 73 && y < 113 && x >= PX0+190 && x < PX1 && *pending)
+      wifiui::editName(pending);
     return;
   }
   if (sel == SET_TIME) return manual::tap(x,y);
