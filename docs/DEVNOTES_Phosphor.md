@@ -1040,12 +1040,12 @@ This section supersedes the execution order in §§33–36. Christmas Eve is the
 
 | ID | Scope | Status / acceptance |
 |---|---|---|
-| GM1 / N1 | MD-349 top-level display | Pending. Normal display navigation, existing retro player appearance and controls; reconcile mode IDs and API mappings. |
-| GM2 / N1 | Agenda top-level display | Pending. Retro organizer design in §34.4; preserve offline time, bounded storage and private editor/snapshot protections. |
+| GM1 / N1 | MD-349 top-level display | Implemented and host/build checked in §39. Wavy02 pending. Normal display navigation, existing retro player appearance and controls; reconcile mode IDs and API mappings. |
+| GM2 / N1 | Agenda top-level display | Implemented and host/build checked in §39. Wavy02 pending. Retro organizer design in §34.4; preserve offline time, bounded storage and private editor/snapshot protections. |
 | GM3 / T2/W1, UI-01–03, DOC-01 | On-device settings page alongside existing LAN settings | Round 2 underlying location/time functions implemented, not physically accepted. Group manual date/time and timezone under CLOCK; expose independent weather preset/custom coordinates and label, device identity, and clearly advertise LAN-only options and IP address. Display configured weather label where it fits. Preserve LAN interface, preferences and offline operation; avoid duplicating implemented logic. |
 | GM4 / M1 | MD-349 cold-start library | Round 1 fix implemented, host/build verified. Validate repeated cold boots, loading state, valid empty index, missing card and large library; fix only remaining defects. |
-| GM5 / A1-next | MD-349 background playback | Pending. Playback survives ordinary display navigation; safe stop/eject, EOF, card removal, fault recovery and explicit radio takeover. |
-| GM6 / A1-next | Radio background playback | Pending. Playback survives ordinary display navigation; defined pause/resume/stop and network recovery; no simultaneous radio and local playback. |
+| GM5 / A1-next | MD-349 background playback | Implemented and host/build checked in §39. Wavy02 pending. Playback survives ordinary display navigation; safe stop/eject, EOF, card removal, fault recovery and explicit radio takeover. |
+| GM6 / A1-next | Radio background playback | Implemented and host/build checked in §39. Wavy02 pending. Playback survives ordinary display navigation; defined pause/resume/stop and network recovery; no simultaneous radio and local playback. |
 | GM7 / U1 | Scheduled night dimming regression | Developer reports 15% setting did not take effect during 23:00–07:00 window. Confirm installed build, clock validity, schedule and brightness policy; targeted fix if reproduced. |
 
 ### 38.2 P1 — desirable if feasible within RC window
@@ -1055,7 +1055,7 @@ This section supersedes the execution order in §§33–36. Christmas Eve is the
 | GM8 / L1 | Deliberate display lock | Button-activated touch lock and swipe to unlock; preserve audio, alarms and intentional power/recovery controls. Define remote input and snapshot behavior. No PIN required for this RC. |
 | GM9 / L1 | Lock screen media information and controls | Current track or station; radio pause/resume/stop; MD-349 pause/resume/stop/previous/next using the same button arrangement as the player for corresponding controls. Only intended media controls and unlock gesture active. Handle stale metadata, stopped playback and faults. Implement after GM5/6. |
 | H3 | Battery telemetry refinement | Compare firmware raw/calculated/filtered voltage with meter; inspect existing lightning-bolt inference, stabilize percentage and correct mapping only with evidence. Preserve existing visual indicators. No hardware modifications or invented charge-complete status. Safe low-voltage behavior is a release gate regardless of calibration scope. |
-| UI-04 | Alarm 12/24-hour presentation | Respect configured format; AM/PM beside ALARM in 12-hour mode; retain existing tap targets, 24-hour cycling and internal storage. |
+| UI-04 | Alarm 12/24-hour presentation | Implemented and host/build checked in §39. Wavy02 pending. Respect configured format; AM/PM beside ALARM in 12-hour mode; retain existing tap targets, 24-hour cycling and internal storage. |
 
 ### 38.3 Completed implementation / targeted physical confirmation
 
@@ -1097,3 +1097,48 @@ Developer measurements on Wavy02: displayed 0% for at least two hours while oper
 5. Release decision: no known release-blocking safety, data-loss, privacy or stability defect. Development NVS and Agenda remain plaintext; trusted-LAN HTTP limitations and prior gift restrictions remain explicit (§33.4). Protected build compilation is not enrollment or approval. No real sensitive credentials in tests, automatic updates, irreversible provisioning or recipient deployment. Developer approves any limited personal RC and owner chooses whether to install. Update manual/release notes for actual features and LAN settings discoverability.
 
 Priority assignments and sequence are proposed planning decisions, not evidence of implementation. No repository source, separate voltage notes or live device inspected during this reconciliation.
+
+## 39. Lab Round 3 — display and audio checkpoint, 18 December 2026
+
+### 39.1 Scope and evidence
+
+Started clean at d74585d on christmas-2026. The notes cleanup removed the A3 handoff and test plan. Read both from 8764125^ (2048e8d), which also retains the Round 2 rollback instructions. Source d83dd6f, Git version v2.0.3-57-gd83dd6f. No firmware deployment, credential enrollment, remote changes or new physical evidence.
+
+- R3.1–2. Gadget, Apps, SettingsPage, state and net append mode IDs 20/21 and insert RADIO → MD-349 → AGENDA → WEATHER in the swipe ring. Both use the existing hide list, frame scheduler and app callbacks. Tools no longer duplicates them. Horizontal swipes navigate. MD taps retain their existing targets and vertical swipes adjust volume. Agenda uses vertical steps or PREV/NEXT. Synthetic swipes skip both pages, direct remote page selection is denied and menu commands cannot open them. Both pending mode and attached Agenda view protect screenshots and input. Leaving closes and clears the private session. Display-off returns Agenda to Clock.
+- R3.3. Agenda shows the local date, inverse selection and up to two following appointments. Long printable titles use smaller type. Selection survives navigation and is clamped against the current book. Unverified time, changed-zone conflicts, local recovery consent and local EDIT / TRUSTED LAN pairing remain separate. No schema, DST, RTC or editor protocol changes.
+- R3.4–6. Md349 exit drops confirmations. LocalPlayer retains the catalog, order, pause and file position. Re-entry is idempotent. Radio task services storage and player commands even during a stream. Only playing or paused files claim the decoder for local stops. Explicit file play cancels stream intent and stops an owned stream first. A generation check rejects a queued file start superseded by a station request. Radio play closes local audio and cancels EOF advance before connecting. Library navigation still stops a local file when changing directory. Stop and eject remain distinct. Radio uses live stop/reconnect, with no timeshift. Existing retry ceiling and stall timing remain. Alarm radio has priority over MD and does not auto-resume a displaced track. Timer and game tones use the existing mixer. Apps no longer stop/restart streams. Wave horn, breathing prompts, volume feedback and update checks account for local sound.
+- Touch349Board power-off and the ESP restart handler mute, cancel tones and request owner cleanup with a 500 ms wait. The owner closes playback before releasing the catalog. No guarantee of completion before physical cutoff or while blocked in network/SD drivers. Ordinary display blanking preserves playback. Use safe eject before removing media.
+- R3.7. DisplayTime, Gadget and ClockFaces format alarm and organizer times from the global setting. Hour taps still cycle 0–23. Scheduling, stored hours, minute steps and API stay canonical.
+- No extra task, decoder, framebuffer, queue or persisted audio state. The existing roughly 22 KiB PSRAM catalog can now coexist with the 11,020-byte Agenda session and scene allocations. It remains until eject, shutdown or media cleanup. Scenes request 50 ms frames. Radio runs on core 0 with an 8 KiB stack. Catalog work checks its 6 ms budget between steps, up to 16 per slice. Slow synchronous I/O can exceed it. No measured audio, watchdog, heap or DMA margins yet.
+
+### 39.2 Host and build checks
+
+Eight check_regressions tests, check_lab, MSVC check_native (both storage modes, audio ownership, stale requests, 50 paused revisits, EOF/order, FAT faults, 10,000 rows, all 24 hours, RTC, ADC and tones), both JavaScript checks, PowerShell compiler log tests and Git whitespace checks passed. Temporary MSVC fixtures also exercised 100 round trips with production navigation and lifecycle functions, synthetic swipe exclusion, visibility and privacy, organizer text bounds with simulated glyph metrics, clock states, scroll limits and consent. Peripherals and drawing were stubbed. Neither fixture establishes touch or acoustic quality.
+
+Pinned Windows PowerShell 5.1 build.ps1 -SkipLibraryInstall with -ProtectedKey 0 first, then development without that switch. No retries or compiler warnings. Expected development NVS warning. Crash privacy map, storage ELF and artifact checks passed including both slots, partition digest, full image and separate assets. Deltas vs §37.3 in bytes.
+
+| Metric | Development | Protected |
+|---|---:|---:|
+| Compile / total seconds | 515.36 / 517.56 | 548.36 / 551.07 |
+| Sketch | 2,216,598 (+1,828) | 2,219,974 (+1,872) |
+| App | 2,216,752 (+1,840) | 2,220,128 (+1,872) |
+| OTA remaining | 2,501,840 | 2,498,464 |
+| Static RAM / compiler remainder | 124,464 (+16) / 203,216 | 124,464 (+16) / 203,216 |
+| Assets / merged | 76, 932,532 / 16,777,216 | 76, 932,532 / 16,777,216 |
+
+Local .git/round3-{development,protected}-d83dd6f archives each verified 17 entries including source.zip. All 100 previous Christmas and Round 1/2 manifest entries verified before building. Active output is development.
+
+| SHA-256 | Development | Protected |
+|---|---|---|
+| App | 1c2e06ef9c807e659900e21bf5ddf0fa6b14dff29c0b75ac3a9c767200183186 | 7abb2538257ec52053882d27453c40076995ee2177f1b43df3fba7d33665de2b |
+| Full | 5c3a67d737f6ba4c17013ff9c24c02c23f6cf8571e24263bf9a20962b437d554 | f110e6bb6e64ea8de195c96569b1133ac1fc0355c1bb81d4bc597d47273ccca1 |
+| Assets | 58edd96e694124994e13ee1b62fb246ad83099a70c0ea41844f026db2974742a | same |
+
+### 39.3 Wavy02 acceptance still open
+
+1. Confirm installed build and baseline first. Follow §37 recovery gates including FORGET RTC before older firmware. Keep matched source, app and assets. Use disposable data on an isolated LAN. Development profiles and Agenda are plaintext. Protected operation requires verified prior enrollment. Physical crash privacy and release approval remain blocked pending evidence.
+2. Cold boot offline with missing SD, valid, empty and damaged libraries. Check hide/show, all themes, touch boundaries, long titles, invalid time, DST and recovery. Confirm only local editing starts a session. Check snapshot and remote input denial during entry, editing, exit and display-off. Test midnight, noon and 19:30, edit then switch formats and confirm the same firing minute.
+3. For each source cycle Clock, Agenda, Settings, games and each ambient scene manually and automatically. Check position, pause, station, volume, repeat, shuffle, EOF, invalid files, rapid takeovers, stop isolation, eject, removal, remount and network loss. Include slow catalog loads during streaming, scans, reconnects, alarms, timer, display blanking, PWR shutdown and USB wake.
+4. Compare silent, MD and radio runs on each scene over repeated 30 s diagnostic intervals and a long soak. Record internal free/min/largest, DMA free/largest, PSRAM free/min, stack minima (loop 1 and radio task 5), allocation failures, queue loss, reset reasons and recovery after exit. The separate vendored decoder stack, frame intervals and underruns lack dedicated continuous counters. Check with bounded lab instrumentation where needed, timed video and audible gap counts. Investigate sustained losses or stalls before acceptance. No physical result inferred from compiler RAM.
+
+R3.8–11 remain separate at this checkpoint. GM3 is partial, GM4 awaits confirmation, GM7 needs reproduction. Retain the remaining §38 priorities and deferred scope.
