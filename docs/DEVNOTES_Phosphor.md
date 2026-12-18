@@ -1,7 +1,7 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-17
-**Status:** Wavy01 dispatched. Wavy02 lab round 1 at `a044769` passed host and both compile gates. Physical validation pending. See §35 and [lab report](LAB_ROUND_1.md). Revised roadmap and next Round 2 handoff: §36; deployment remains developer-controlled.
+**Last updated:** 2026-12-18
+**Status:** Wavy01 dispatched; Round 1 and Round 2 implemented and host/build verified (latest integrated source `714a0d4`). Physical acceptance remains pending. Current Golden Master RC scope and reconciled backlog: §38. Deployment remains developer-controlled.
 
 **Historical Christmas status:** Corrected Day 3 development firmware `4d42d7e` physically running on Wavy01; basic functional acceptance and logical test-data cleanup passed on December 15. E1/E2 protected build compiled but not enrolled; S1–S3 implemented and partially hardware-validated. Developer explicitly deferred irreversible enrollment for the Christmas gift; development storage limitations must be disclosed. No general production/security release approval. See sections 26–33, especially section 33 for current evidence, outstanding sanitization and packaging gates, and next-session handoff. Earlier schedules, checklists and pending-test statements are historical unless reaffirmed there.
 
@@ -817,41 +817,38 @@ The developer identified five new upstream commits and supplied a comparison dif
 
 Do not merge upstream wholesale. Preserve fork-specific network ownership, provisioning, protected-storage gates, crash privacy, Agenda privacy, SD lifecycle, build tooling and partition layout. Retrieve actual binary artwork from upstream if Move is adopted; a textual diff is not sufficient. Reconcile mode IDs, navigation, API mode mappings, settings and preference migrations explicitly. Retain attribution.
 
-### 34.2 Consolidated active backlog
+### 34.2 Consolidated backlog — historical priorities, reconciled 18 December
 
-Priorities below are provisional planning categories, not an approved Codex execution sequence. All entries remain open unless evidence in earlier sections establishes a narrower completed portion.
+Original priority categories retained for traceability. Status annotations reconciled against §§35–37 and developer observations. §38 supersedes this execution order. Implementation and host/build verification are not physical acceptance. Duplicate H3, DOC-01 and UI-01 entries consolidated.
 
-| ID | Priority | Work item |
-|---|---|---|
-| H1 | P0 | Reproduce and diagnose battery-only startup failure and apparent shutdown behavior on the spare unit. |
-| H2 | P0 | Reproduce unexplained double beep and investigate audio regression; add bounded source-tagged beep diagnostics. |
-| H3 | P1 | Investigate inaccurate battery state-of-charge telemetry and rapid percentage fluctuations during charging and discharging; verify ADC calibration, voltage conversion, load-dependent voltage sag, charging compensation and percentage smoothing. Establish reliable battery telemetry before implementing automatic battery saver (U5). |
-| H3 | P1 | Additional observation: Battery indicator briefly increased from 86% to 87% during battery-only operation before returning to 86%. Investigate voltage-to-percentage conversion, measurement smoothing and display hysteresis alongside battery calibration.
-| U1 | P0 | Integrate upstream backlight PWM correction; validate off, low brightness, full brightness, fades and wake. |
-| U2 | P0 | Integrate both upstream shutdown latch protections; test touch during and after shutdown, intentional wake, USB and battery transitions. |
-| S4 | P1 | Complete protected NVS enrollment/recovery validation on the spare unit, subject to separate explicit approval for irreversible actions. |
-| S5 | P1 | Complete Wi-Fi provisioning/rollback validation, USB Improv fallback, credential/dump exclusion, trusted-LAN administration and OTA authentication review. |
-| M1 | P1 | Fix MD-349 cold-boot library view synchronization; expose a loading state instead of a misleading empty index. |
-| M2 | P1 | Reproduce Apple M4A rejection; investigate bounded extended-size atom handling and decoder compatibility. |
-| A1-next | P1 | Coordinate shared audio ownership, notification priorities, background playback and safe handover/eject. This identifier is distinct from historical networking milestone A1. |
-| N1 | P1 | Promote MD-349 and Agenda to top-level screens; restyle Agenda as a 1980s electronic organizer. |
-| U3 | P1 | Integrate alarm recurrence, one-time alarms, snooze, volume persistence and keyboard focus fixes. |
-| U4 | P1 | Establish centralized performance policy before adapting upstream battery saver. |
-| U5 | P2 | Integrate battery saver with audio, indexing, alarms, network and UI performance safeguards. |
-| M3 | P2 | Improve playback-mode discoverability; validate repeat, shuffle, long playback and supported MP3/AAC/M4A/WAV formats. |
-| L1 | P2 | Investigate deliberate button-activated screen lock, swipe-to-unlock, optional six-digit PIN and background MD-349 playback. |
-| C3 | P2 | Agenda QR-assisted local authorization and optional PIN; review privacy, expiration, recovery and access control. |
-| U6 | P2 | Adapt Move reminder, artwork, background timing and navigation restoration without interrupting playback or bypassing lock. |
-| V1 | Release gate | Complete outstanding physical test plan, resource measurements, security checks, artifact validation, upgrade and rollback testing. |
-| DOC-01 | NA | Prominently document the LAN settings interface, how to find the device's IP address and which additional configuration options are available.
-| UI-01 | NA | Make the configured location label visible on the weather screen, provided it fits the design.
-| DOC-01 | NA | LAN settings interface easily overlooked	Prominently document it in the manual
-| UI-01 | NA | Weather location label missing	Display configured location
-| UI-02 | NA | SET TIME and TIME ZONE poorly positioned	Group under CLOCK
-| UI-03 | NA | Custom weather location methods not discoverable on-device	Expose natively or explicitly advertise LAN configuration
-| UI-04 | NA | Alarm time format: Respect the configured 12/24-hour clock preference in the alarm interface. In 12-hour mode, display an AM/PM indicator to the right of the ALARM heading. Retain the existing hour/minute tap targets, 24-hour cycling behavior and internal alarm storage. No additional touch controls required.
+| ID | Historical priority | Work item | Reconciled status |
+|---|---|---|---|
+| H1 | P0 | Reproduce and diagnose battery-only startup failure and apparent shutdown behavior on the spare unit. | Wavy02 starts with ~3 s PWR hold (§35.1); original failure not reproduced on Wavy02. Wavy01 unverified. |
+| H2 | P0 | Reproduce unexplained double beep and investigate audio regression; add bounded source-tagged beep diagnostics. | 31 sources instrumented (§35.2); timer sound is a plausible explanation per developer, not confirmed attribution. |
+| H3 | P1 | Investigate inaccurate battery state-of-charge telemetry and rapid percentage fluctuations during charging and discharging; verify ADC calibration, voltage conversion, load-dependent voltage sag, charging compensation and percentage smoothing. Establish reliable battery telemetry before implementing automatic battery saver (U5). Additional observation: 86% → 87% → 86% on battery. | ADC error handling and diagnostics implemented; curve unchanged (§35.2). See separate voltage lab notes and §38. |
+| U1 | P0 | Integrate upstream backlight PWM correction; validate off, low brightness, full brightness, fades and wake. | Integrated and host/build verified (§35.2). Developer reports scheduled 15% night dimming did not occur (23:00–07:00); build identity unconfirmed. |
+| U2 | P0 | Integrate both upstream shutdown latch protections; test touch during and after shutdown, intentional wake, USB and battery transitions. | Integrated and host/build verified (§35.2); full physical matrix not documented. |
+| S4 | P1 | Complete protected NVS enrollment/recovery validation on the spare unit, subject to separate explicit approval for irreversible actions. | Explicitly deferred; no enrollment approval. |
+| S5 | P1 | Complete Wi-Fi provisioning/rollback validation, USB Improv fallback, credential/dump exclusion, trusted-LAN administration and OTA authentication review. | Open; see §38 for current priority. |
+| M1 | P1 | Fix MD-349 cold-boot library view synchronization; expose a loading state instead of a misleading empty index. | Implemented in Round 1 (§35.2); cold-boot physical acceptance pending. |
+| M2 | P1 | Reproduce Apple M4A rejection; investigate bounded extended-size atom handling and decoder compatibility. | Open; see §38 for current priority. |
+| A1-next | P1 | Coordinate shared audio ownership, notification priorities, background playback and safe handover/eject. This identifier is distinct from historical networking milestone A1. | Open; see §38 for current priority. |
+| N1 | P1 | Promote MD-349 and Agenda to top-level screens; restyle Agenda as a 1980s electronic organizer. | Open; see §38 for current priority. |
+| U3 | P1 | Integrate alarm recurrence, one-time alarms, snooze, volume persistence and keyboard focus fixes. | Open; see §38 for current priority. |
+| U4 | P1 | Establish centralized performance policy before adapting upstream battery saver. | Open; see §38 for current priority. |
+| U5 | P2 | Integrate battery saver with audio, indexing, alarms, network and UI performance safeguards. | Open; see §38 for current priority. |
+| M3 | P2 | Improve playback-mode discoverability; validate repeat, shuffle, long playback and supported MP3/AAC/M4A/WAV formats. | Open; see §38 for current priority. |
+| L1 | P2 | Investigate deliberate button-activated screen lock, swipe-to-unlock, optional six-digit PIN and background MD-349 playback. | Open; see §38 for current priority. |
+| C3 | P2 | Agenda QR-assisted local authorization and optional PIN; review privacy, expiration, recovery and access control. | Open; see §38 for current priority. |
+| U6 | P2 | Adapt Move reminder, artwork, background timing and navigation restoration without interrupting playback or bypassing lock. | Open; see §38 for current priority. |
+| V1 | Release gate | Complete outstanding physical test plan, resource measurements, security checks, artifact validation, upgrade and rollback testing. | Open; see §38 for current priority. |
+| DOC-01 | NA | Prominently document the LAN settings interface, how to find the device's IP address and which additional configuration options are available. | Open; see §38 for current priority. |
+| UI-01 | NA | Make the configured location label visible on the weather screen, provided it fits the design. | Open; see §38 for current priority. |
+| UI-02 | NA | SET TIME and TIME ZONE poorly positioned	Group under CLOCK | Open; see §38 for current priority. |
+| UI-03 | NA | Custom weather location methods not discoverable on-device	Expose natively or explicitly advertise LAN configuration | Open; see §38 for current priority. |
+| UI-04 | NA | Alarm time format: Respect the configured 12/24-hour clock preference in the alarm interface. In 12-hour mode, display an AM/PM indicator to the right of the ALARM heading. Retain the existing hour/minute tap targets, 24-hour cycling behavior and internal alarm storage. No additional touch controls required. | Open; see §38 for current priority. |
 
-E3 encrypted Agenda, secure boot, full flash encryption and future SD extension architecture remain conditional or deferred as previously documented. No irreversible provisioning, automatic updates, or recipient-device deployment is authorized by this backlog.
+E3 encrypted Agenda, secure boot, full flash encryption and future SD extension architecture remain conditional or deferred. No irreversible provisioning, automatic updates or recipient deployment authorized.
 
 ### Battery telemetry observations — 2026-12-16
 
@@ -1033,3 +1030,70 @@ Windows PowerShell ran `./build.ps1 -SkipLibraryInstall -ProtectedKey 0` then `.
 | Merged B | 16,777,216 (0 / 0) | 16,777,216 (0 / 0) |
 
 Both passed crash privacy, storage ELF and package checks. Each local .git/round2-{development,protected}-714a0d4 archive has 17 verified manifest entries. The [report](LAB_ROUND_2.md#builds-and-archives) records checksums. Existing Christmas and Round 1 archives verified again. Active build is development. No deployment, provisioning, push or release. Next decision is a controlled Wavy02 trial after developer review. Round 1 and Round 2 physical validation and security gates remain open.
+
+
+## 38. Golden Master RC — consolidated active backlog, 18 December 2026
+
+This section supersedes the execution order in §§33–36. Christmas Eve is the target, not authorization to waive safety or privacy gates. Wavy01 is reported awaiting pickup in Diest. Wavy02 is the validation target. Latest documented integrated source is `714a0d4` (§37); confirm actual checkout and installed firmware before testing. Freeze feature scope to practical daily-use improvements; deferred work is not a prerequisite for a personal development RC unless it exposes a release-blocking defect.
+
+### 38.1 P0 — RC feature scope and targeted fixes
+
+| ID | Scope | Status / acceptance |
+|---|---|---|
+| GM1 / N1 | MD-349 top-level display | Pending. Normal display navigation, existing retro player appearance and controls; reconcile mode IDs and API mappings. |
+| GM2 / N1 | Agenda top-level display | Pending. Retro organizer design in §34.4; preserve offline time, bounded storage and private editor/snapshot protections. |
+| GM3 / T2/W1, UI-01–03, DOC-01 | On-device settings page alongside existing LAN settings | Round 2 underlying location/time functions implemented, not physically accepted. Group manual date/time and timezone under CLOCK; expose independent weather preset/custom coordinates and label, device identity, and clearly advertise LAN-only options and IP address. Display configured weather label where it fits. Preserve LAN interface, preferences and offline operation; avoid duplicating implemented logic. |
+| GM4 / M1 | MD-349 cold-start library | Round 1 fix implemented, host/build verified. Validate repeated cold boots, loading state, valid empty index, missing card and large library; fix only remaining defects. |
+| GM5 / A1-next | MD-349 background playback | Pending. Playback survives ordinary display navigation; safe stop/eject, EOF, card removal, fault recovery and explicit radio takeover. |
+| GM6 / A1-next | Radio background playback | Pending. Playback survives ordinary display navigation; defined pause/resume/stop and network recovery; no simultaneous radio and local playback. |
+| GM7 / U1 | Scheduled night dimming regression | Developer reports 15% setting did not take effect during 23:00–07:00 window. Confirm installed build, clock validity, schedule and brightness policy; targeted fix if reproduced. |
+
+### 38.2 P1 — desirable if feasible within RC window
+
+| ID | Scope | Acceptance |
+|---|---|---|
+| GM8 / L1 | Deliberate display lock | Button-activated touch lock and swipe to unlock; preserve audio, alarms and intentional power/recovery controls. Define remote input and snapshot behavior. No PIN required for this RC. |
+| GM9 / L1 | Lock screen media information and controls | Current track or station; radio pause/resume/stop; MD-349 pause/resume/stop/previous/next using the same button arrangement as the player for corresponding controls. Only intended media controls and unlock gesture active. Handle stale metadata, stopped playback and faults. Implement after GM5/6. |
+| H3 | Battery telemetry refinement | Compare firmware raw/calculated/filtered voltage with meter; inspect existing lightning-bolt inference, stabilize percentage and correct mapping only with evidence. Preserve existing visual indicators. No hardware modifications or invented charge-complete status. Safe low-voltage behavior is a release gate regardless of calibration scope. |
+| UI-04 | Alarm 12/24-hour presentation | Respect configured format; AM/PM beside ALARM in 12-hour mode; retain existing tap targets, 24-hour cycling and internal storage. |
+
+### 38.3 Completed implementation / targeted physical confirmation
+
+| ID | Evidence and remaining work |
+|---|---|
+| H1 | Wavy02 battery startup successful with ~3 s PWR hold; original Wavy01 failure not reproduced. Document procedure; verify intentional startup/shutdown on RC. |
+| H2 | Bounded source-tagged diagnostics implemented; timer sounds plausible, original beep unexplained. No speculative fix; investigate if reproduced. |
+| U1/U2 | Backlight and latch corrections integrated in Round 1; host/build verified. Physical wake, shutdown and brightness checks remain; GM7 tracks night dimming. |
+| T1 | Checked UTC RTC v2, manual time and migration implemented in Round 2. Verify retention, synchronization, DST and rollback (FORGET RTC procedure). |
+| T2/W1 | Independent timezone, weather and identity; 76 weather presets / 72 clock choices, manual coordinates and browser geocoding implemented. Verify persistence and offline behavior; GM3 covers presentation/discoverability. |
+| T3 | Offline Agenda time semantics and existing recoverable 16-row store implemented; verify clock validity, DST conflicts and privacy. |
+| H5 | Withdrawn; no change requested. |
+
+### 38.4 Deferred roadmap — not Christmas feature commitments
+
+| ID | Scope / dependency |
+|---|---|
+| S4 | Protected NVS enrollment and recovery; separate explicit approval, designated test unit, no irreversible operations now. |
+| S5 | Broader Wi-Fi provisioning/rollback, USB Improv and trusted-LAN/OTA authentication hardening. Essential existing-path regression and privacy checks remain mandatory; no claim of general security approval. |
+| M2 | Apple M4A extended-size atom compatibility; reproduce with bounded fixtures. |
+| M3 | Broader playback discoverability, format coverage and extended repeat/shuffle testing; basic regression tests remain in V1. |
+| U3 | Upstream alarm recurrence, one-time alarms, snooze, volume persistence and keyboard focus fixes. |
+| U4/U5 | Centralized performance policy and battery saver; depends on measured audio/indexing headroom and H3. |
+| U6 | Move reminder and artwork, timing and navigation restoration. |
+| L1 extension / C3 | Optional six-digit PIN, Agenda QR authorization, recovery and threat model; UI lock is not encryption. |
+| B4 | Replaceable cosmetic startup screens (§36.5, §37.2). |
+| E3 / future | Encrypted Agenda, secure boot, full flash encryption, SD extension architecture and additional codecs; separately scoped. |
+
+### 38.5 Battery lab evidence — 18 December
+
+Developer measurements on Wavy02: displayed 0% for at least two hours while operating; 3.28 V under load (assumed USB disconnected), 3.30 V immediately after shutdown, 3.32 V after 20 minutes off. USB insertion starts device automatically; display rose to 5–6% shortly after connection. Manual shutdown while USB connected is possible. Tiny green LED observed, meaning not established; no distinct charge-complete indication observed. Full-charge measurement and firmware ADC comparison pending. Separate voltage lab notes referenced by developer were not supplied with this document. Do not infer exact state of charge from these measurements. Preliminary external charging-controller assessment is not independently verified; inspect actual schematic and existing lightning-bolt logic before changing it. Avoid deliberate deep discharge. Do not change thresholds without evidence.
+
+### 38.6 Execution and release gates (V1)
+
+1. Verify checkout, archives and installed Wavy02 build; read AGENTS.md, CODEX.md and current physical plan. Run a focused baseline hardware trial of Round 1/2, including M1, time/location and power behavior, before accumulating further changes. Only developer flashes or pushes.
+2. Implement shared audio lifecycle (GM5/6) with one engine and filesystem owner; distinguish view exit from stop. Define alarm/beep priority, handover, pause, EOF, safe eject, network loss and shutdown. Test transitions and resource headroom. Then integrate top-level navigation GM1/2 and settings GM3; address confirmed GM4/7 defects. Isolate reversible commits.
+3. If time and resources permit, implement GM8/9 as one coherent feature, then evidence-supported H3/UI-04 refinements. Drop optional scope rather than compromise stability. No new features after RC freeze.
+4. Run existing host suites, targeted regression tests, both development/protected compile configurations, crash/storage ELF and artifact checks. Physically exercise offline boot, RTC/Agenda, Wi-Fi rollback/USB fallback, playback and ownership, SD removal, lock if included, alarms, brightness, safe battery shutdown and runtime internal heap/DMA/PSRAM/stacks. Record pass/fail and untested cases; do not claim hardware acceptance from compilation. Verify update/rollback compatibility and preserve matching archives, source and checksums.
+5. Release decision: no known release-blocking safety, data-loss, privacy or stability defect. Development NVS and Agenda remain plaintext; trusted-LAN HTTP limitations and prior gift restrictions remain explicit (§33.4). Protected build compilation is not enrollment or approval. No real sensitive credentials in tests, automatic updates, irreversible provisioning or recipient deployment. Developer approves any limited personal RC and owner chooses whether to install. Update manual/release notes for actual features and LAN settings discoverability.
+
+Priority assignments and sequence are proposed planning decisions, not evidence of implementation. No repository source, separate voltage notes or live device inspected during this reconciliation.
