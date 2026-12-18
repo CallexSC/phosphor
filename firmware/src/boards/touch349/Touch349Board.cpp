@@ -5,6 +5,7 @@
 
 #include "Touch349Board.h"
 #include "gadget/Apps.h"
+#include "gadget/Startup.h"
 #include "gadget/Radio.h"
 #include "gadget/Settings.h"
 #include "gadget/WifiUi.h"
@@ -369,6 +370,7 @@ void Touch349Board::setDisplayOn(bool on)
     state.dirty = true;
     return;
   }
+  startup::cancel();
   if (Apps_Private()) Apps_Close();
   if (shown_ && anim_) {
     collapse(shown_);
@@ -632,9 +634,13 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
     touch_x0_ = touch_x_ = x;
     touch_y0_ = touch_y_ = y;
     touch_down_ms_ = now_ms;
-    long_sent_ = false;
-    Apps_Touch(true, x, y);
-    down_used_ = Gadget_TouchDown(x, y);
+    // Consume the whole skipping contact, including a possible hold.
+    long_sent_ = startup::cancel();
+    down_used_ = long_sent_;
+    if (!down_used_) {
+      Apps_Touch(true, x, y);
+      down_used_ = Gadget_TouchDown(x, y);
+    }
   } else if (down) {
     touch_x_ = x;
     touch_y_ = y;

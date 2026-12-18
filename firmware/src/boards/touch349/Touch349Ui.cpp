@@ -8,6 +8,7 @@
 #include "../../core/net.h"
 
 #include "gadget/Settings.h"
+#include "gadget/Startup.h"
 
 static constexpr int W = Touch349Board::WIDTH;
 static constexpr int H = Touch349Board::HEIGHT;
@@ -334,6 +335,7 @@ void Touch349Board::showSetup(const char *)
 
 void Touch349Board::showNotice(const char *title, const char *line)
 {
+  startup::cancel();
   u8g2 = page_.u8g2();
   u8g2->clearBuffer();
   u8g2->setDrawColor(1);

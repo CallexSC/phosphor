@@ -23,6 +23,7 @@
 #include "RadioFace.h"
 #include "Settings.h"
 #include "SettingsUi.h"
+#include "Startup.h"
 #include "Seaside.h"
 #include "Study.h"
 #include "Theme.h"
@@ -1082,7 +1083,7 @@ void Gadget_Tick(const DateTime &now)
     if (phase == Phase::Done || (phase == Phase::Running && !eggLeftMs())) phase = Phase::Idle;
     return;
   }
-  hintTick();
+  if (!startup::active()) hintTick();  // keep the full first-visit hint after boot
   dimTick(now);
   SettingsUi_Tick();
   autoPage();
@@ -1108,6 +1109,7 @@ void Gadget_Tick(const DateTime &now)
     }
   }
   timerTick();
+  startup::tick(ringing || phase == Phase::Done || Net_SetupActive() || banner_prompt);
   Apps_Tick();
   Study_Tick();
   Motion_Update();
@@ -1122,6 +1124,7 @@ bool Gadget_Draws(Mode m)
 
 void Gadget_Render(const DateTime &now)
 {
+  if (startup::active()) return startup::draw();
   switch (state.mode) {
     case Mode::Clock:
       if (!Clock_Usable()) {
@@ -1178,6 +1181,7 @@ void Gadget_Render(const DateTime &now)
 static uint32_t frameMsBase(Mode m);
 uint32_t Gadget_FrameMs(Mode m)
 {
+  if (startup::active()) return 50;
   uint32_t ms = frameMsBase(m);
   if (banner_until_ms && (!ms || ms > 100)) ms = 100;  // so the banner leaves on time
   return ms;
@@ -1301,6 +1305,7 @@ bool Gadget_TouchDown(int x, int y)
 void Gadget_Gesture(Gesture g, int x, int y, bool physical)
 {
   last_touch_ms = millis();
+  if (startup::cancel()) return;
   if (banner_prompt && bannerOn() && !Apps_FullScreen() && g == Gesture::Tap) {  // yes to "dim the screen?"
     banner_prompt = false;
     banner_until_ms = 0;

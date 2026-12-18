@@ -16,6 +16,8 @@
 #error "Phosphor only supports the Waveshare ESP32-S3-Touch-LCD-3.49: build with -DBOARD_TOUCH349 (see build.sh)"
 #endif
 #include "src/boards/touch349/Touch349Board.h"
+#include "src/boards/touch349/gadget/SettingsUi.h"
+#include "src/boards/touch349/gadget/Startup.h"
 
 Board &board()
 {
@@ -162,8 +164,10 @@ void setup()
   prefs.end();
   readSensors();
 
-  board().showNotice("Phosphor", "Starting...");
+  uint8_t presentation = SettingsUi_Startup();
+  if (startup::style(presentation) == startup::Classic) board().showNotice("Phosphor", "Starting...");
   Net_Begin();
+  startup::begin(presentation, false);  // Net_Begin loaded the local identity
   // Audio starts in its own task: if a codec ever hangs, the screen, HTTP API and OTA keep working.
   if (xTaskCreatePinnedToCore(audioInitTask, "audio_init", 6144, nullptr, 3, nullptr, 0) != pdPASS)
     Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::AudioInit);

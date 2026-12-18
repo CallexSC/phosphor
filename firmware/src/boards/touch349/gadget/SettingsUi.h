@@ -7,6 +7,7 @@
 
 #include <Arduino.h>
 
+uint8_t SettingsUi_Startup();
 void SettingsUi_Draw();
 void SettingsUi_Tap(int x, int y);
 void SettingsUi_Step(int dir);  // +1 = next item, -1 = previous

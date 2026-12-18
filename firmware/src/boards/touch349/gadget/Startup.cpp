@@ -1,0 +1,146 @@
+#ifdef BOARD_TOUCH349
+#include "Startup.h"
+#include "Vfd.h"
+#include "../../../core/Release.h"
+#include "../../../core/state.h"
+#include <esp_flash.h>
+#include <esp_heap_caps.h>
+
+namespace startup {
+namespace {
+using namespace vfd;
+bool visible, testing;
+uint8_t options;
+uint32_t started;
+char cpu[56], memory[56], storage[56];
+
+void measure()
+{
+  uint32_t flash = 0;
+  if (esp_flash_get_physical_size(nullptr, &flash) != ESP_OK) flash = 0;
+  auto internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  unsigned total = heap_caps_get_total_size(internal)/1024;
+  unsigned freeKiB = heap_caps_get_free_size(internal)/1024;
+  unsigned ps = ESP.getPsramSize()/1024;
+  snprintf(cpu, sizeof(cpu), "%s   %u CORES   %u MHz", ESP.getChipModel(),
+           unsigned(ESP.getChipCores()), unsigned(ESP.getCpuFreqMHz()));
+  snprintf(memory, sizeof(memory), "INTERNAL HEAP   %u KiB TOTAL   %u KiB FREE", total, freeKiB);
+  char a[16] = "N/A", b[16] = "N/A";
+  if (ps) snprintf(a, sizeof(a), "%u KiB", ps);
+  if (flash) snprintf(b, sizeof(b), "%u KiB", unsigned(flash/1024));
+  snprintf(storage, sizeof(storage), "PSRAM HEAP      %s    FLASH   %s", a, b);
+}
+
+void center(const char *s, int y, int pitch, Ink ink)
+{
+  while (pitch > 1 && textWidth(s,pitch) > 604) --pitch;
+  text(s, (W-textWidth(s,pitch))/2, y, pitch, ink);
+}
+
+void welcome(int y, int pitch)
+{
+  if ((options & Anonymous) || !state.name.length()) return;
+  char line[48];
+  snprintf(line, sizeof(line), "WELCOME, %.31s%s", state.name.c_str(), state.name.length()>31 ? "..." : "");
+  center(line, y, pitch, LIT_INK);
+}
+
+void systemScreen(uint32_t ms)
+{
+  text("PHOSPHOR SYSTEM", 18, 10, 3, LIT_INK);
+  text(PHOSPHOR_CONFIG, 474, 14, 2, HOT_INK);
+  rect(18, 36, 604, 1, DIM);
+  const char *rows[] = {cpu, memory, storage, PHOSPHOR_LABEL, "GIT " FW_VERSION};
+  for (int i=0; i<5; ++i)
+    if ((options & Static) || ms >= 120u*i)
+      text(rows[i], 20, 43+20*i, 2, i<3 ? LIT_INK : HOT_INK);
+  if ((options & Static) || ms >= 650) welcome(147, 2);
+}
+
+void flag()
+{
+  // Crossed bones behind a stepped skull, with a cut-out eye patch.
+  for (int d : {-1,1}) {
+    for (int i=-53; i<=53; ++i) rect(318+i, 58+d*i*2/3, 5, 6, LIT);
+    for (int x : {-54,54}) {
+      rect(311+x, 55+d*x*2/3, 18, 9, LIT);
+      rect(316+x, 51+d*x*2/3, 8, 17, LIT);
+    }
+  }
+  rect(284, 28, 72, 53, BG);
+  rect(300, 18, 40, 8, LIT);
+  rect(291, 25, 58, 12, LIT);
+  rect(286, 35, 68, 34, LIT);
+  rect(295, 68, 50, 11, LIT);
+  for (int i=0; i<5; ++i) rect(301+8*i, 78, 6, 11, LIT);
+  rect(295, 46, 18, 13, BG);
+  rect(326, 42, 20, 18, BG);
+  for (int i=0; i<60; ++i) rect(290+i, 29+i/3, 2, 4, BG);
+  rect(316, 63, 8, 7, BG);
+  center("K I D D", 112, 5, LIT_INK);
+}
+
+void deck(uint32_t ms)
+{
+  text("K I D D", 18, 12, 3, LIT_INK);
+  text("MD-349", 514, 12, 3, LIT_INK);
+  for (int i=0; i<60; ++i) rect(20+10*i, 43, 8, 4, (options & Static) || i<=int(ms/10) ? LIT : DIM);
+  center("DIGITAL AUDIO SYSTEM", 62, 3, LIT_INK);
+  center("INFORMATION IS FREE", 100, 2, LIT_INK);
+  if ((options & Static) && !(options & Anonymous) && state.name.length()) welcome(139, 2);
+  else center(FW_VERSION, 142, 2, DIM_INK);
+}
+}
+
+bool active() { return visible; }
+
+void begin(uint8_t raw, bool preview)
+{
+  if (!custom(raw)) { cancel(); return; }
+  options = raw;
+  testing = preview;
+  if (style(raw) == System) measure();
+  started = millis();
+  visible = state.dirty = true;
+}
+
+bool cancel()
+{
+  if (!visible) return false;
+  visible = false;
+  state.dirty = true;
+  return true;
+}
+
+void tick(bool interrupted)
+{
+  if (visible && (interrupted || state.mode != (testing ? Mode::Settings : Mode::Clock) ||
+                  expired(millis(), started))) cancel();
+}
+
+void draw()
+{
+  uint32_t ms = millis()-started;
+  clear();
+  if (style(options) == System) return systemScreen(ms);
+  switch (phase(options, ms)) {
+    case Phase::Scan:
+      for (int i=0; i<60; ++i) {
+        int h = 8 + (i*37)%50;
+        rect(20+10*i, 86-h, 7, 2*h, i*220u < ms*60u ? LIT : GHOST);
+      }
+      break;
+    case Phase::Flag: flag(); break;
+    case Phase::Deck: deck(ms >= 800 ? ms-800 : 0); break;
+    case Phase::Welcome: {
+      char name[36];
+      snprintf(name, sizeof(name), "%.31s%s", state.name.c_str(), state.name.length()>31 ? "..." : "");
+      center("WELCOME ABOARD", 32, 3, LIT_INK);
+      center(*name ? name : "K I D D", 83, 4, LIT_INK);
+      center(FW_VERSION, 142, 2, DIM_INK);
+      break;
+    }
+  }
+}
+}
+#endif

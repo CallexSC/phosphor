@@ -1,6 +1,8 @@
 #ifdef BOARD_TOUCH349
 
 #include "SettingsUi.h"
+#include "Startup.h"
+#include "../../../core/Release.h"
 #include "../../../hw/CivilTime.h"
 #include "WifiUi.h"
 #include "LocalPlayer.h"
@@ -28,7 +30,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -52,6 +54,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "SD CARD", "SD KART", nullptr, nullptr },
   { "SET TIME", "SAAT AYARI", nullptr, nullptr },
   { "TIME ZONE", "SAAT DILIMI", "LOCAL CLOCK", "YEREL SAAT" },
+  { "STARTUP", "AÇILIŞ", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -139,6 +142,28 @@ static void openPrefs()
   if (prefs_open) return;
   prefs.begin("ui", false);
   prefs_open = true;
+}
+
+static uint8_t startupOptions;
+static bool startupError;
+
+uint8_t SettingsUi_Startup()
+{
+  openPrefs();
+  startupOptions = startup::checked(prefs.getUChar("startup", 0));
+  return startupOptions;
+}
+
+static void startupTap(int y)
+{
+  uint8_t value = startupOptions;
+  if (y < 44) value = (value & 12) | ((value+1) & 3);
+  else if (!startup::custom(value)) return;
+  else if (y < 86) value ^= startup::Static;
+  else if (y < 128) value ^= startup::Anonymous;
+  else return startup::begin(value, true);
+  startupError = prefs.putUChar("startup", value) != 1;
+  if (!startupError) startupOptions = value;
 }
 
 int SettingsUi_CycleMin()
@@ -635,6 +660,20 @@ void SettingsUi_Draw()
     manual::draw();
   } else if (sel == SD_CARD) {
     player::drawStorage();
+  } else if (sel == STARTUP) {
+    const char *names[] = {"CLASSIC", "PHOSPHOR SYSTEM", "KIDD MD-349", L("NONE", "YOK")};
+    text(L("STYLE >", "TÜR >"), PX0, 15, 2, DIM_INK);
+    text(names[startup::style(startupOptions)], PX0+120, 15, 2, LIT_INK);
+    if (startup::custom(startupOptions)) {
+      text(L("ANIMATION", "ANİMASYON"), PX0, 56, 2, DIM_INK);
+      text(L("GREETING", "KARŞILAMA"), PX0, 98, 2, DIM_INK);
+      const char *off = L("OFF", "KAPALI"), *on = L("ON", "AÇIK");
+      text(startupOptions & startup::Static ? off : on, PX0+240, 56, 2, LIT_INK);
+      text(startupOptions & startup::Anonymous ? off : on, PX0+240, 98, 2, LIT_INK);
+      frame(PX0, 128, 180, 34, HOT);
+      text(L("PREVIEW", "ÖNİZLE"), PX0+24, 138, 2, HOT_INK);
+    } else text(L("TAP STYLE TO CHANGE", "TÜRE DOKUN"), PX0, 68, 2, DIM_INK);
+    if (startupError) text("SAVE FAILED", PX0+210, 138, 2, HOT_INK);
   } else if (sel == ABOUT) {
     String host = state.name + ".local/settings";
     String news = String(L("NEW: ", "YENİ: ")) + UpdateCheck_Newer();
@@ -645,7 +684,8 @@ void SettingsUi_Draw()
       p[2] = UpdateCheck_Site();
       p[3] = host.c_str();
     }
-    drawLines(L("ABOUT", "HAKKINDA"), p, 4, true);
+    drawLines(PHOSPHOR_LABEL, p, 4, true);
+    text(PHOSPHOR_CONFIG, PX0, 32, 1, DIM_INK);
   } else {
     drawValue();
   }
@@ -714,6 +754,7 @@ void SettingsUi_Tap(int x, int y)
   }
   if (sel == SET_TIME) return manual::tap(x,y);
   if (sel == SD_CARD) return player::tapStorage(x,y);
+  if (sel == STARTUP) return startupTap(y);
   if (sel == ABOUT) return;
   if (sel == HELP) {
     change(x < (PX0 + PX1) / 2 ? -1 : 1);

@@ -51,6 +51,14 @@ with tempfile.TemporaryDirectory() as work:
     for flags in ([], ["/DPHOSPHOR_REQUIRE_PROTECTED_NVS"]):
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+    ui = body(gadget / "SettingsUi.cpp")
+    startup = "\n".join([body(core / "Release.h"), body(gadget / "Startup.h"),
+                         body(gadget / "Startup.cpp"),
+                         ui[ui.index("static uint8_t startupOptions"):ui.index("int SettingsUi_CycleMin()")]])
+    fixture = (root / "tools/startup_contracts.cpp").read_text(encoding="utf-8")
+    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", startup), encoding="utf-8")
+    subprocess.run(args, cwd=work, check=True)
+    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
     adc = body(src / "hw/adc_bsp.cpp")
     tone = re.search("enum class ToneSource[^;]+;", body(gadget / "Radio.h"))[0]
     lab = "\n".join([tone, radio[radio.index("static portMUX_TYPE beep_mux"):radio.index("// Called by the audio library")],
