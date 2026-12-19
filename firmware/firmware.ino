@@ -111,7 +111,7 @@ static void handleKey()
   }
   if (down && !long_done && now - down_ms > LONG_PRESS_MS) {
     long_done = true;
-    board().showNotice("Resetting Wi-Fi", "Open Settings > Wi-Fi");
+    board().showNotice("Resetting Wi-Fi", "Settings > Network > Wi-Fi");
     delay(1500);
     Net_ResetWifi();
   }

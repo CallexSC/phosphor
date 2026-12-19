@@ -711,7 +711,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     if (!boot_held_ && now_ms - boot_down_ms_ >= WIFI_RESET_HOLD_MS) {
       boot_held_ = true;
       deliberateWake();
-      showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Open Settings > Wi-Fi", "Ayarlar > Wi-Fi"));
+      showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Settings > Network > Wi-Fi", "Ayarlar > Ağ > Wi-Fi"));
       delay(1500);
       Net_ResetWifi();
     }

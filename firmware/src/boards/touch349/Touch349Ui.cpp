@@ -330,12 +330,13 @@ void Touch349Board::drawLevelOverlay(const uint16_t *under)
 
 void Touch349Board::showSetup(const char *)
 {
-  showNotice("Wi-Fi", "Open Settings > Wi-Fi");
+  showNotice("Wi-Fi", L("Settings > Network > Wi-Fi", "Ayarlar > Ağ > Wi-Fi"));
 }
 
 void Touch349Board::showNotice(const char *title, const char *line)
 {
   startup::cancel();
+  Gadget_Notice();
   u8g2 = page_.u8g2();
   u8g2->clearBuffer();
   u8g2->setDrawColor(1);

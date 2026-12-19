@@ -450,7 +450,7 @@ async function deviceName(send) {
     if (!response.ok) throw new Error(name);
     field.value = name;
     result.textContent = send
-      ? 'Pending: within 2 minutes open Settings > Device Name > Review LAN, check the name and tap Save. Reload this page to verify.'
+      ? 'Pending: within 2 minutes open Settings > Personal > Device Name > Review LAN, check the name and tap Save. Reload this page to verify.'
       : '';
   } catch (e) { result.textContent = e.message; }
   finally { button.disabled = field.disabled = false; }

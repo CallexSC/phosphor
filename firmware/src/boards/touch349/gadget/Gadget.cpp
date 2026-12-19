@@ -122,6 +122,14 @@ static void endSaver()
   }
 }
 
+void Gadget_Notice()
+{
+  // Upload handlers own the main loop until completion or failure. Start a
+  // fresh interval on the first UI tick after control returns.
+  endSaver();
+  saver::engine.blocked = true;
+}
+
 bool Gadget_Contact(bool down)
 {
   touching = down;
@@ -163,7 +171,7 @@ static bool bannerOn() { return banner_until_ms && (int32_t)(banner_until_ms - m
 // bits (bit = Mode value) are kept in NVS ("hints2"); POST /cmd name=hints arg=reset brings them all back.
 struct Hint {
   Mode mode;
-  const char *en, *tr;  // same wording as the Settings > Help pages
+  const char *en, *tr;  // same wording as the Settings > System > Help pages
 };
 static const Hint HINTS[] = {
   { Mode::Clock, "TAP THE BELL: ALARM ON/OFF", "ZİLE DOKUN: ALARM AÇ/KAPA" },
@@ -449,7 +457,7 @@ static void drawClock(const DateTime &now)
   } else {
     sprite(BELL, 7, 492, 94, 2, GHOST);
   }
-  if (*UpdateCheck_Newer()) {  // a newer release exists (Settings > About has the details)
+  if (*UpdateCheck_Newer()) {  // a newer release exists (Settings > System > About has the details)
     static const char *const ARROW[] = { "..#..", ".###.", "#.#.#", "..#..", "..#.." };
     sprite(ARROW, 5, 412, 88, 2, HOT);
     text(L("NEW", "YENİ"), 428, 88, 2, DIM_INK);

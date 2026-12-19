@@ -197,6 +197,16 @@ int main(){
     update();
     saverTick();
     assert(engine.current==2);
+    Gadget_Notice();
+    nowMs+=120000;
+    saverTick();
+    assert(!engine.current);
+    nowMs+=59999;
+    saverTick();
+    assert(!engine.current);
+    ++nowMs;
+    saverTick();
+    assert(engine.current==2);
     startAlarm();
     saverTick();
     assert(!engine.current && presentation(state.mode)==Mode::Clock);
