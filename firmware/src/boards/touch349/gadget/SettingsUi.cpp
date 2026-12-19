@@ -2,6 +2,7 @@
 
 #include "SettingsUi.h"
 #include "Startup.h"
+#include "Saver.h"
 #include "../../../core/Release.h"
 #include "../../../hw/CivilTime.h"
 #include "WifiUi.h"
@@ -30,7 +31,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, SAVER, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -47,15 +48,16 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "AUTO PAGE", "OTO SAYFA", "AMBIENT PAGES TURN BY THEMSELVES", "SAHNELER KENDİLİĞİNDEN DÖNER" },
   { "HOLIDAYS", "YILBAŞI", "WINTER LIGHTS ON THE SNOW PAGE", "KAR SAYFASINDA YILBAŞI IŞIKLARI" },
   { "NIGHT DIM", "GECE KISMA", "SCREEN DIMS AT NIGHT", "EKRAN GECE KISILIR" },
-  { "PAGES", "SAYFALAR", "TAP THE NAME: SHOW OR HIDE", "İSME DOKUN: GÖSTER YA DA GİZLE" },
+  { "ENABLED", "ETKİN", "TAP THE NAME: SHOW OR HIDE", "İSME DOKUN: GÖSTER YA DA GİZLE" },
   { "HELP", "YARDIM", nullptr, nullptr },
   { "WI-FI", "WI-FI", nullptr, nullptr },
   { "ABOUT", "HAKKINDA", nullptr, nullptr },
   { "SD CARD", "SD KART", nullptr, nullptr },
   { "SET TIME", "SAAT AYARI", nullptr, nullptr },
-  { "TIME ZONE", "SAAT DILIMI", "LOCAL CLOCK", "YEREL SAAT" },
+  { "TIME ZONE", "SAAT DİLİMİ", "LOCAL CLOCK", "YEREL SAAT" },
   { "STARTUP", "AÇILIŞ", nullptr, nullptr },
   { "DEVICE NAME", "CİHAZ ADI", nullptr, nullptr },
+  { "SCREENSAVER", "KORUYUCU", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -120,7 +122,7 @@ static const uint8_t CYCLES[] = { 0, 1, 5, 15 };  // auto page, minutes
 
 static Preferences prefs;
 static bool prefs_open = false;
-static int sel = 0;       // selected item
+static int sel = ITEM_COUNT;
 static int help_page = 0;
 static int page_sel = 1;  // PAGES item: the page the arrows picked (index in Gadget_Page*, 0 = the clock)
 static int cycle_min = -1;  // -1 = not read yet
@@ -143,6 +145,12 @@ static void openPrefs()
   if (prefs_open) return;
   prefs.begin("ui", false);
   prefs_open = true;
+}
+
+void SettingsUi_LoadSaver()
+{
+  openPrefs();
+  saver::engine.config = saver::Config::decode(prefs.getUInt("saver", 0));
 }
 
 static uint8_t startupOptions;
@@ -383,26 +391,141 @@ static constexpr int VALUE_Y = 58;
 
 static const char *const ARROW[] = { "...#", "..##", ".###", "####", ".###", "..##", "...#" };
 
-static int listTop() { return constrain(sel - ROWS / 2, 0, ITEM_COUNT - ROWS); }
+struct Category {
+  const char *en, *tr;
+  uint8_t count;
+  Item items[4];
+};
+static constexpr Category categories[] = {
+  {"DISPLAY", "EKRAN", 4, {THEME, BRIGHT, NIGHT, SAVER}},
+  {"DATE & TIME", "TARİH SAAT", 3, {CLOCK, SET_TIME, TIME_ZONE}},
+  {"REGION", "BÖLGE", 4, {LANG, UNITS, CITY, HOLIDAYS}},
+  {"PAGES", "SAYFALAR", 2, {PAGES, CYCLE}},
+  {"NETWORK", "AĞ", 1, {WIFI}},
+  {"STORAGE", "DEPOLAMA", 1, {SD_CARD}},
+  {"PERSONAL", "KİŞİSEL", 2, {DEVICE_NAME, STARTUP}},
+  {"SYSTEM", "SİSTEM", 2, {ABOUT, HELP}},
+};
+static constexpr int roots = sizeof(categories)/sizeof(categories[0]);
+static int root, row, top;
+static bool inside, choosing, saveError;
+
+static void navigate(int index, bool enter)
+{
+  choosing = saveError = false;
+  if (!inside) {
+    root = constrain(index, 0, roots-1);
+    // Swipes reveal more rows. Tapping a visible row preserves the exact viewport for Back.
+    if (!enter) top = constrain(root - ROWS/2, 0, roots-ROWS);
+    else if (root < top || root >= top + ROWS) top = constrain(root, 0, roots-ROWS);
+    if (!enter) return;
+    inside = true;
+    index = 1;
+  }
+  row = constrain(index, 0, int(categories[root].count));
+  if (!row) inside = false;
+  sel = row ? categories[root].items[row-1] : ITEM_COUNT;
+}
+
+static const char *itemName(Item id) { return L(ITEMS[id].en, ITEMS[id].tr); }
 
 static void drawList()
 {
-  int top = listTop();
-  for (int r = 0; r < ROWS; r++) {
+  const auto &cat = categories[root];
+  for (int r = 0; r < (inside ? cat.count+1 : ROWS); r++) {
     int i = top + r, y = ROW_Y + r * ROW_H;
-    const char *name = L(ITEMS[i].en, ITEMS[i].tr);
-    if (i == sel) {
-      sprite(ARROW, 7, LIST_X, y, 2, HOT, true);
-      text(name, LIST_X + 18, y, 2, LIT_INK);
-    } else {
-      text(name, LIST_X + 18, y, 2, DIM_INK);
-    }
+    const char *name = inside ? (r ? itemName(cat.items[r-1]) : L("< BACK", "< GERİ"))
+                              : L(categories[i].en, categories[i].tr);
+    bool focus = inside ? r == row : i == root;
+    if (focus) sprite(ARROW, 7, LIST_X, y, 2, HOT, true);
+    text(name, LIST_X + 18, y, 2, focus ? LIT_INK : DIM_INK);
   }
-  // where the window is in the list
   rect(DIV_X, 12, 1, H - 24, GHOST);
-  int th = (H - 24) * ROWS / ITEM_COUNT, ty = 12 + (H - 24) * top / ITEM_COUNT;
-  rect(DIV_X - 1, ty, 3, th, DIM);
+  if (!inside) rect(DIV_X-1, 12+(H-24)*top/roots, 3, (H-24)*ROWS/roots, DIM);
+  if (!inside) {
+    text(L(cat.en, cat.tr), PX0, 15, 2, HOT_INK);
+    for (int i=0; i<cat.count; ++i)
+      text(itemName(cat.items[i]), PX0, 49+i*29, 2, DIM_INK);
+  }
 }
+
+namespace saverUI {
+constexpr int pitch = 202, height = 40;
+static void button(int slot, const char *name, bool lit = false)
+{
+  int x = PX0 + slot%2*pitch, y = 8 + slot/2*height;
+  frame(x, y, pitch-5, height-4, lit ? HOT : DIM);
+  text(name, x+(pitch-5-textWidth(name,2))/2, y+11, 2, lit ? HOT_INK : LIT_INK);
+}
+
+static void draw()
+{
+  const auto &c = saver::engine.config;
+  if (choosing) {
+    int i = 0;
+    for (auto scene : saver::scenes) {
+      bool on = c.kind == saver::Single ? scene.id == c.single : (scene.id & c.mask);
+      button(i++, SaverName(scene.id), on);
+    }
+    button(7, saveError ? L("SAVE FAILED","KAYIT HATA") : L("DONE","TAMAM"));
+    return;
+  }
+  char value[24];
+  button(0, c.enabled ? L("AUTO ON","OTO AÇIK") : L("AUTO OFF","OTO KAPALI"), c.enabled);
+  snprintf(value, sizeof(value), L("IDLE %u MIN","BOŞ %u DK"), unsigned(saver::minutes[c.idle]));
+  button(1, value);
+  button(2, c.kind == saver::Single ? L("SINGLE","TEK") :
+            c.kind == saver::Random ? L("RANDOM","RASTGELE") : L("CYCLE","DÖNGÜ"));
+  if (c.kind == saver::Single) button(3, SaverName(c.single), true);
+  else {
+    button(3, c.selected ? L("SELECTED","SEÇİLİ") : L("ALL","TÜMÜ"));
+    if (c.selected) button(5, L("SCENES >","SAHNELER >"));
+  }
+  if (c.kind == saver::Cycle) {
+    unsigned t = saver::seconds[c.interval];
+    snprintf(value, sizeof(value), t<60 ? L("EACH %u SEC","HER %u SN") : L("EACH %u MIN","HER %u DK"), t<60 ? t : t/60);
+    button(4, value);
+  }
+  if (saveError) text(L("SAVE FAILED","KAYIT HATA"), PX0, 139, 2, HOT_INK);
+  button(7, L("PREVIEW","ÖNİZLE"), true);
+}
+
+static void tap(int x, int y)
+{
+  x -= PX0;
+  y -= 8;
+  if (x<0 || y<0 || x>=2*pitch || y>=4*height || x%pitch>=pitch-5 || y%height>=height-4) return;
+  int slot = 2*(y/height) + x/pitch;
+  auto c = saver::engine.config;
+  bool close = false;
+  if (choosing) {
+    if (slot == 7) { choosing = false; return; }
+    uint8_t id = saver::scenes[slot].id;
+    if (c.kind == saver::Single) {
+      c.single = id;
+      close = true;
+    } else if (c.mask != id) c.mask ^= id;  // the last selected scene stays lit
+  } else switch (slot) {
+    case 0: c.enabled = !c.enabled; break;
+    case 1: c.idle = (c.idle+1)%7; break;
+    case 2: c.kind = saver::Kind((c.kind+1)%3); break;
+    case 3:
+      if (c.kind == saver::Single) { choosing = true; return; }
+      c.selected = !c.selected;
+      break;
+    case 4: if (c.kind == saver::Cycle) c.interval = (c.interval+1)%6; break;
+    case 5: choosing = c.kind != saver::Single && c.selected; return;
+    case 7: return SaverPreview();
+    default: return;
+  }
+  if (c.encode() != saver::engine.config.encode()) {
+    saveError = prefs.putUInt("saver", c.encode()) != sizeof(uint32_t);
+    if (saveError) return;
+    saver::engine.config = c;
+  }
+  if (close) choosing = false;
+}
+}  // namespace saverUI
 
 // A line of text centered in the panel at the biggest size that fits between the arrows.
 static void centered(const char *s, int y, int max_p, const Ink &ink)
@@ -623,6 +746,8 @@ void SettingsUi_Draw()
   if (wifiui::active() && (sel == WIFI || sel == DEVICE_NAME)) return wifiui::draw();
   clear();
   drawList();
+  if (!inside) return;
+  if (sel == SAVER) return saverUI::draw();
   clip(PX0 - 4, 0, W, H);
   if (sel == HELP) {
     const HelpPage &h = HELP_PAGES[help_page];
@@ -711,14 +836,26 @@ void SettingsUi_Draw()
 // Touch
 // ---------------------------------------------------------------------------------------------------------------------
 
-void SettingsUi_Step(int dir)
+bool SettingsUi_Modal()
 {
-  if (wifiui::active()) return wifiui::step(dir);
+  return wifiui::active() || wifiConfirming() || manual::editing || manual::forgetting ||
+         manual::confirming || player::modal() || look == Look::Running || choosing;
+}
+
+static void resetPanel()
+{
   manual::reset();
+  wifi_confirm_until = 0;
   zoneIndex = -1;
   zoneMessage = nullptr;
   player::resetStorageUI();
-  sel = constrain(sel + dir, 0, ITEM_COUNT - 1);
+}
+
+void SettingsUi_Step(int dir)
+{
+  if (wifiui::active()) return wifiui::step(dir);
+  resetPanel();
+  navigate((inside ? row : root) + dir, false);
 }
 
 // Same path as holding BOOT for 5 s: notice, then forget the network and restart offline.
@@ -731,7 +868,7 @@ void SettingsUi_Hold()
   }
   wifi_confirm_until = 0;
   board().setDisplayOn(true);
-  board().showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Open Settings > Wi-Fi", "Ayarlar > Wi-Fi"));
+  board().showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Network > Wi-Fi", "Ağ > Wi-Fi"));
   delay(1500);
   Net_ResetWifi();
 }
@@ -739,26 +876,32 @@ void SettingsUi_Hold()
 void SettingsUi_Select(int item, int page)
 {
   wifiui::close();
-  manual::reset();
-  zoneIndex = -1;
-  zoneMessage = nullptr;
-  player::resetStorageUI();
-  sel = constrain(item, 0, ITEM_COUNT - 1);
+  resetPanel();
+  item = constrain(item, 0, ITEM_COUNT - 1);
+  inside = false;
+  for (int i=0; i<roots; ++i) {
+    for (int j=0; j<categories[i].count; ++j) {
+      if (categories[i].items[j] == item) {
+        navigate(i, true);
+        navigate(j+1, true);
+      }
+    }
+  }
   help_page = constrain(page, 0, HELP_COUNT - 1);
 }
 
 void SettingsUi_Tap(int x, int y)
 {
   if (wifiui::active()) return wifiui::tap(x, y);
-  if (x < DIV_X + 8) {
+  if (x < DIV_X) {
     int r = constrain((y - ROW_Y + ROW_H / 4) / ROW_H, 0, ROWS - 1);
-    player::resetStorageUI();
-    manual::reset();
-    zoneIndex = -1;
-    zoneMessage = nullptr;
-    sel = listTop() + r;
+    if (inside && r > categories[root].count) return;
+    resetPanel();
+    navigate(inside ? r : top+r, true);
     return;
   }
+  if (x < DIV_X + 8 || sel == ITEM_COUNT) return;
+  if (sel == SAVER) return saverUI::tap(x,y);
   if (sel == WIFI) {
     if (Net_SetupActive()) Net_TogglePortal();
     else wifiui::open();

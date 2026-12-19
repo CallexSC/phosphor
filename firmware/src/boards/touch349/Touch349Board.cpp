@@ -377,6 +377,7 @@ void Touch349Board::setDisplayOn(bool on)
   }
   fadeBacklight(lightPct(), 0, 100);
   setDuty(0);
+  Gadget_Contact(false);
   display_on_ = false;
 }
 
@@ -635,7 +636,8 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
     touch_y0_ = touch_y_ = y;
     touch_down_ms_ = now_ms;
     // Consume the whole skipping contact, including a possible hold.
-    long_sent_ = startup::cancel();
+    skip_contact_ = Gadget_Contact(true) || startup::cancel();
+    long_sent_ = skip_contact_;
     down_used_ = long_sent_;
     if (!down_used_) {
       Apps_Touch(true, x, y);
@@ -650,7 +652,8 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
       Gadget_Gesture(Gesture::LongPress, touch_x0_, touch_y0_);
     }
   } else if (touching_) {
-    Apps_Touch(false, touch_x_, touch_y_);
+    Gadget_Contact(false);
+    if (!skip_contact_) Apps_Touch(false, touch_x_, touch_y_);
     int dx = touch_x_ - touch_x0_, dy = touch_y_ - touch_y0_;
     if (long_sent_ || down_used_) {
       // already acted (the hold, or the app at touch-down)

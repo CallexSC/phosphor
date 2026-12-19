@@ -23,6 +23,9 @@
 #include "RadioFace.h"
 #include "Settings.h"
 #include "SettingsUi.h"
+#include "Saver.h"
+#include "LocalPlayer.h"
+#include <esp_random.h>
 #include "Startup.h"
 #include "Seaside.h"
 #include "Study.h"
@@ -100,6 +103,39 @@ static const char *monthTitle(int m) { return (settings::tr() ? MONTHS_TITLE_TR 
 // Alarm
 static bool alarm_on = false;
 static int alarm_h = 7, alarm_m = 30;
+saver::Engine saver::engine;
+static bool touching, priorityOverlay;
+static uint32_t last_touch_ms, last_cycle_ms;
+
+const char *SaverName(uint8_t id)
+{
+  Mode m = saver::page(id);
+  for (const auto &p : PAGES) if (p.mode == m) return L(p.en, p.tr);
+  return "";
+}
+
+static void endSaver()
+{
+  if (saver::engine.stop(millis())) {
+    last_cycle_ms = millis();
+    state.dirty = true;
+  }
+}
+
+bool Gadget_Contact(bool down)
+{
+  touching = down;
+  bool consumed = saver::engine.current != 0;
+  endSaver();
+  return consumed;
+}
+
+void SaverPreview()
+{
+  saver::engine.start(millis(), saver::engine.config.kind == saver::Random ? esp_random() : 0);
+  state.dirty = true;
+}
+
 static bool ringing = false;
 static uint32_t ring_start_ms = 0, ring_beep_ms = 0;
 static bool radio_by_alarm = false;
@@ -222,7 +258,8 @@ static void startAlarm()
   ring_start_ms = millis();
   ring_beep_ms = 0;
   board().setDisplayOn(true);
-  state.mode = Mode::Clock;
+  priorityOverlay = priorityOverlay || saver::engine.current;
+  if (!priorityOverlay) state.mode = Mode::Clock;
   state.mode_until_ms = 0;
   state.dirty = true;
   if (!Radio_On()) {
@@ -249,7 +286,8 @@ static void timerTick()
     egg_done_ms = millis();
     egg_beep_ms = 0;
     board().setDisplayOn(true);
-    state.mode = Mode::Timer;
+    priorityOverlay = priorityOverlay || saver::engine.current;
+    if (!priorityOverlay && !ringing) state.mode = Mode::Timer;
     state.mode_until_ms = 0;
     state.dirty = true;
   }
@@ -943,6 +981,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   vfd::begin(canvas);
   assets::begin();
   settings::begin();
+  SettingsUi_LoadSaver();
   prefs.begin("gadget", false);
   px::begin();
   int old_theme = prefs.isKey("theme") ? prefs.getUChar("theme", 2) : -1;  // pre-1.1 scene colors, migrated once
@@ -982,7 +1021,36 @@ static bool ambient(Mode m)
          m == Mode::Sea || m == Mode::Wave || m == Mode::Lava;
 }
 
-static uint32_t last_touch_ms = 0, last_cycle_ms = 0;
+static Mode presentation(Mode m)
+{
+  if (priorityOverlay) {
+    if (ringing) return Mode::Clock;
+    if (phase == Phase::Done) return Mode::Timer;
+  }
+  return saver::engine.current ? saver::page(saver::engine.current) : m;
+}
+
+static void saverTick()
+{
+  bool priority = ringing || phase == Phase::Done;
+  if (!priority && priorityOverlay) {
+    priorityOverlay = false;
+    last_cycle_ms = millis();
+    state.dirty = true;
+  }
+  // Games, private Agenda sessions and temporary non-ring presentations own the screen.
+  bool ring = false;
+  for (auto &p : PAGES) if (p.mode == state.mode) ring = true;
+  bool inhibit = priority || touching || !ring || state.mode == Mode::Agenda ||
+                 state.mode_until_ms || board().displayOn() == 0 || startup::active() ||
+                 banner_prompt || Net_SetupActive() ||
+                 (state.mode == Mode::Settings && SettingsUi_Modal()) ||
+                 (state.mode == Mode::Md349 && player::modal());
+  if (saver::engine.tick(millis(), inhibit, esp_random)) {
+    last_cycle_ms = millis();
+    state.dirty = true;
+  }
+}
 
 static void autoPage()
 {
@@ -1078,6 +1146,8 @@ static void dimTick(const DateTime &now)
 void Gadget_Tick(const DateTime &now)
 {
   if (Radio_Shutdown()) {
+    endSaver();
+    priorityOverlay = false;
     Study_Tick();  // consume expired intervals while tones are suppressed
     if (ringing) stopAlarm();
     if (phase == Phase::Done || (phase == Phase::Running && !eggLeftMs())) phase = Phase::Idle;
@@ -1086,7 +1156,6 @@ void Gadget_Tick(const DateTime &now)
   if (!startup::active()) hintTick();  // keep the full first-visit hint after boot
   dimTick(now);
   SettingsUi_Tick();
-  autoPage();
   int day = now.year * 400 + now.month * 32 + now.day;
   if (Clock_Usable() && alarm_on && !ringing && now.hour == alarm_h && now.minute == alarm_m && fired_day != day) {
     fired_day = day;
@@ -1110,6 +1179,8 @@ void Gadget_Tick(const DateTime &now)
   }
   timerTick();
   startup::tick(ringing || phase == Phase::Done || Net_SetupActive() || banner_prompt);
+  saverTick();
+  if (!saver::engine.current && !priorityOverlay && phase != Phase::Done && !touching) autoPage();
   Apps_Tick();
   Study_Tick();
   Motion_Update();
@@ -1125,7 +1196,8 @@ bool Gadget_Draws(Mode m)
 void Gadget_Render(const DateTime &now)
 {
   if (startup::active()) return startup::draw();
-  switch (state.mode) {
+  Mode visible = presentation(state.mode);
+  switch (visible) {
     case Mode::Clock:
       if (!Clock_Usable()) {
         clear(BG);
@@ -1158,7 +1230,7 @@ void Gadget_Render(const DateTime &now)
     case Mode::Settings: SettingsUi_Draw(); break;
     case Mode::Tools:
     case Mode::Play:
-      if (Apps_Count(state.mode) > 0) Apps_DrawMenu(state.mode);
+      if (Apps_Count(visible) > 0) Apps_DrawMenu(visible);
       else state.mode = Mode::Clock, state.dirty = true;  // /page play while no app is there
       break;
     case Mode::Md349:
@@ -1167,22 +1239,22 @@ void Gadget_Render(const DateTime &now)
     default: break;
   }
   // volume bar over the other pages while it changes (the radio page has it in its title line)
-  if (state.mode != Mode::Radio && volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS) {
+  if (visible != Mode::Radio && volume_shown_ms && millis() - volume_shown_ms < VOLUME_SHOW_MS) {
     rect(140, 62, 360, 46, BG);
     frame(140, 62, 360, 46, DIM);
     drawVolumeBar(158, 78);
   }
-  bool full = (state.mode == Mode::App || Apps_Page(state.mode)) && Apps_FullScreen();  // the lamp is one color all over
-  if (state.mode != Mode::Hourglass && !full) theme::decorate();
-  if (bannerOn() && !ringing && !full) ClockFaces_Banner(banner);  // the hourglass stands alone on black, no machine border
-  if (state.mode == Mode::Radio && radio_world) RadioFaces_Border();
+  bool full = (visible == Mode::App || Apps_Page(visible)) && Apps_FullScreen();  // the lamp is one color all over
+  if (visible != Mode::Hourglass && !full) theme::decorate();
+  if (!saver::engine.current && bannerOn() && !ringing && !full) ClockFaces_Banner(banner);  // the hourglass stands alone on black, no machine border
+  if (visible == Mode::Radio && radio_world) RadioFaces_Border();
 }
 
 static uint32_t frameMsBase(Mode m);
 uint32_t Gadget_FrameMs(Mode m)
 {
   if (startup::active()) return 50;
-  uint32_t ms = frameMsBase(m);
+  uint32_t ms = frameMsBase(presentation(m));
   if (banner_until_ms && (!ms || ms > 100)) ms = 100;  // so the banner leaves on time
   return ms;
 }
@@ -1305,6 +1377,10 @@ bool Gadget_TouchDown(int x, int y)
 void Gadget_Gesture(Gesture g, int x, int y, bool physical)
 {
   last_touch_ms = millis();
+  if (saver::engine.current) {
+    if (physical) endSaver();
+    return;
+  }
   if (startup::cancel()) return;
   if (banner_prompt && bannerOn() && !Apps_FullScreen() && g == Gesture::Tap) {  // yes to "dim the screen?"
     banner_prompt = false;

@@ -290,6 +290,7 @@ bool actionable(State s)
 }
 }
 
+bool modal() { return confirming || (confirmStorage != Storage::Idle && millis() - confirmTime <= 5000); }
 void resetStorageUI() { confirmStorage = Storage::Idle; }
 
 void drawStorage()

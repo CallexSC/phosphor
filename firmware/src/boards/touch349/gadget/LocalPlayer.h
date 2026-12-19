@@ -28,6 +28,7 @@ void booted();
 void serviceStorage(Audio &audio);
 void drawStorage();
 void tapStorage(int x, int y);
+bool modal();
 void resetStorageUI();
 void request(Action action);
 // Radio task owns the engine, file and directory. No handles reach the UI.

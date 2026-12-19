@@ -61,6 +61,9 @@ with tempfile.TemporaryDirectory() as work:
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", startup), encoding="utf-8")
     subprocess.run(args, cwd=work, check=True)
     subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+    # Exercise the actual RGB565 renderer and input paths with deterministic peripherals.
+    from saver_fixture import run_saver
+    run_saver(root, work, args, body)
     adc = body(src / "hw/adc_bsp.cpp")
     tone = re.search("enum class ToneSource[^;]+;", body(gadget / "Radio.h"))[0]
     lab = "\n".join([tone, radio[radio.index("static portMUX_TYPE beep_mux"):radio.index("// Called by the audio library")],

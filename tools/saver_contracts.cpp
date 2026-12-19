@@ -1,0 +1,229 @@
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <cstring>
+#include <string>
+using std::min;
+using std::max;
+#define PI 3.14159265f
+#define constrain(v,a,b) std::min(std::max((v),(a)),(b))
+struct String : std::string {
+  using std::string::string;
+  String(int v):std::string(std::to_string(v)) {}
+  String(std::string v):std::string(v) {}
+};
+namespace settings { bool turkish; bool tr(){return turkish;} bool fahrenheit(){return false;} }
+const char *L(const char *a,const char *b){return settings::tr()?b:a;}
+const char *weekdayName(int i){return i?"TUE":"MON";}
+struct Preferences {
+  int writes=0;
+  bool fail=false;
+  unsigned putUInt(const char*,uint32_t){++writes; return fail?0:4;}
+} prefs;
+uint32_t nowMs=1234;
+uint32_t millis(){return nowMs;}
+uint32_t esp_random(){return 5;}
+enum class Phase {Idle,Done};
+Phase phase=Phase::Idle;
+bool ringing, banner_prompt, setup, modal, radio_by_alarm;
+uint32_t ring_start_ms,ring_beep_ms;
+struct Board {int displayOn(){return 1;} void setDisplayOn(bool){}};
+Board& board(){static Board b;return b;}
+bool Net_SetupActive(){return setup;}
+bool SettingsUi_Modal(){return modal;}
+namespace player { bool modal(){return ::modal;} }
+namespace startup { bool active(){return false;} }
+bool Radio_On(){return true;}
+int Radio_Station(){return 0;}
+void Radio_Play(int){assert(false);}
+void Radio_RampVolume(int){assert(false);}
+bool pageInRing(int){return true;}
+int SettingsUi_CycleMin(){return 1;}
+int leaks, stirs;
+void Snowglobe_Stir(float){++stirs;}
+void resetPanel(){}
+namespace startup { bool cancel(){return false;} }
+bool touching_, skip_contact_, long_sent_, down_used_;
+int touch_x0_,touch_y0_,touch_x_,touch_y_;
+uint32_t touch_down_ms_;
+constexpr int LONG_PRESS_MS=650,SWIPE_MIN_PX=50,VSWIPE_MIN_PX=40;
+void Apps_Touch(bool,int,int){++leaks;}
+bool Gadget_TouchDown(int,int){++leaks;return false;}
+
+// PRODUCTION
+
+uint16_t pixels[W*H];
+void capture(const char *name){
+  clear();
+  drawList();
+  if(sel==SAVER) saverUI::draw();
+  else if(sel==CLOCK || sel==THEME) panel();
+  theme::decorate();
+  std::string path=std::string(settings::tr()?"tr-":"")+name+".raw";
+  auto f=fopen(path.c_str(),"wb");
+  assert(f && fwrite(pixels,sizeof pixels,1,f)==1);
+  fclose(f);
+}
+
+int main(){
+  using namespace saver;
+  vfd::begin(pixels);
+  Engine e;
+  assert(!e.tick(0,false,esp_random) && !e.tick(3600000,false,esp_random));
+  e.config.enabled=true;
+  uint32_t t=0xfffff000u;
+  assert(!e.tick(t,true,esp_random));
+  assert(!e.tick(t+10,false,esp_random));
+  assert(!e.tick(t+300009,false,esp_random));
+  assert(e.tick(t+300010,false,esp_random) && e.current==2);
+  assert(e.tick(t+300011,true,esp_random) && !e.current);
+  auto v=e.config.encode();
+  assert(Config::decode(v).encode()==v);
+  for(auto bad:{0u,~0u,v|112u,v|896u,v|12u,v&0xff01ffffu,v|1024u})
+    assert(!Config::decode(bad).enabled);
+  for(int pool=1;pool<=127;++pool){
+    e.config.selected=true;
+    e.config.mask=pool;
+    e.config.kind=Random;
+    for(int j=0;j<20;++j){
+      int old=e.previousRandom;
+      e.start(t,j);
+      assert((pool&e.current) && (pool==old || old!=e.current));
+      assert(!e.tick(t+9000000,false,esp_random));
+    }
+    e.config.kind=Cycle;
+    e.config.interval=0;
+    e.start(t,0);
+    uint32_t at=t;
+    for(int j=0;j<2;++j) for(auto scene:scenes) if(pool&scene.id){
+      assert(e.current==scene.id);
+      assert(!e.tick(at+14999,false,esp_random));
+      at+=15000;
+      assert(e.tick(at,false,esp_random)==(pool!=scene.id));
+    }
+  }
+  for(int lang=0;lang<2;++lang){
+    settings::turkish=lang;
+    for(int themeId=3;themeId>=0;--themeId){
+      theme::cur=theme::Id(themeId);
+      theme::apply();
+      bool seen[ITEM_COUNT]={};
+      for(int i=0;i<roots;++i){
+        navigate(i,false);
+        int scroll=top;
+        assert(i>=top && i<top+ROWS);
+        tapAt(50,ROW_Y+(i-top)*ROW_H);
+        assert(inside && root==i);
+        for(int j=0;j<categories[i].count;++j){
+          tapAt(50,ROW_Y+(j+1)*ROW_H);
+          assert(sel==categories[i].items[j] && !seen[sel]);
+          seen[sel]=true;
+          assert(textWidth(itemName(Item(sel)),2)<DIV_X-LIST_X-20);
+        }
+        tapAt(50,ROW_Y);
+        assert(!inside && root==i && top==scroll && sel==ITEM_COUNT);
+      }
+      for(bool b:seen) assert(b);
+      for(auto scene:scenes) assert(textWidth(SaverName(scene.id),2)<192);
+      navigate(0,false);
+      capture("root");
+      navigate(0,true);
+      capture("display");
+      navigate(0,true);
+      navigate(1,true);
+      capture("date");
+      navigate(0,true);
+      navigate(0,true);
+      navigate(4,true);
+      engine={};
+      capture("off");
+      int before=prefs.writes;
+      tapAt(510,140);
+      assert(engine.current==2 && !engine.config.enabled);
+      ok=true;
+      uint8_t accel[6]={0,100,0,50,0,60};
+      move(accel);
+      update();
+      assert(stirs && engine.current==2);
+      trackGesture(true,20,20,10);
+      trackGesture(true,20,20,900);
+      trackGesture(false,510,140,910);
+      assert(!leaks && !engine.current && sel==SAVER && prefs.writes==before);
+      prefs.fail=true;
+      tapAt(310,24);
+      assert(saveError && !engine.config.enabled);
+      prefs.fail=false;
+      tapAt(310,24);
+      capture("single");
+      tapAt(310,64);
+      tapAt(510,64);
+      capture("random");
+      tapAt(310,64);
+      capture("cycle");
+      if(themeId==1) capture("c64");
+      tapAt(510,104);
+      tapAt(310,24);
+      tapAt(310,64);
+      capture("selection");
+      assert(engine.config.mask==122);
+      engine.config.mask=64;
+      tapAt(310,144);
+      assert(engine.config.mask==64);
+      navigate(0,true);
+    }
+  }
+  uint8_t accelTest[6]={0,100,0,50,0,60};
+  for(auto pageMode:{Mode::Md349,Mode::Radio,Mode::Settings,Mode::Clock}){
+    state.mode=pageMode;
+    engine={};
+    engine.config.enabled=true;
+    engine.config.idle=0;
+    nowMs=20000;
+    setup=true;
+    saverTick();
+    nowMs+=90000;
+    setup=false;
+    saverTick();
+    assert(!engine.current);
+    nowMs+=59999;
+    saverTick();
+    assert(!engine.current);
+    move(accelTest);
+    ++nowMs;
+    saverTick();
+    assert(presentation(state.mode)==Mode::Snow && state.mode==pageMode);
+    update();
+    saverTick();
+    assert(engine.current==2);
+    startAlarm();
+    saverTick();
+    assert(!engine.current && presentation(state.mode)==Mode::Clock);
+    ringing=false;
+    nowMs+=91000;
+    saverTick();
+    autoPage();
+    assert(!engine.current && state.mode==pageMode && presentation(state.mode)==pageMode);
+    nowMs+=60000;
+    saverTick();
+    assert(engine.current);
+    trackGesture(true,10,30,nowMs);
+    trackGesture(true,500,30,nowMs+50);
+    trackGesture(false,500,30,nowMs+100);
+    saverTick();
+    autoPage();
+    assert(!leaks && !engine.current && state.mode==pageMode);
+  }
+  settings::turkish=false;
+  sample.valid=true;
+  sample.sky=Sky::Clear;
+  sample.temp=12; sample.wind=7; sample.humidity=70;
+  drawWeather();
+  auto f=fopen("weather.raw","wb");
+  assert(f && fwrite(pixels,sizeof pixels,1,f)==1);
+  fclose(f);
+  sample.valid=false;
+  drawWeather();
+  puts("Settings, saver pools, timing, contact, Snow motion and RGB565 previews passed.");
+}

@@ -1,0 +1,78 @@
+"""Build the Round 4 host fixture as part of check_native.py."""
+import os
+from pathlib import Path
+import subprocess
+import struct
+import zlib
+
+
+def png(path, data):
+    def chunk(tag, b):
+        return struct.pack(">I", len(b)) + tag + b + struct.pack(">I", zlib.crc32(tag+b))
+
+    pixels = bytearray()
+    for i, (v,) in enumerate(struct.iter_unpack("<H", data)):
+        if not i % 640:
+            pixels.append(0)
+        pixels.extend(((v >> 11)*255//31, ((v >> 5) & 63)*255//63, (v & 31)*255//31))
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 640, 172, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+def run_saver(root, work, args, body):
+    src = root / "firmware/src"
+    g = src / "boards/touch349/gadget"
+
+    def part(file, start="", end=""):
+        s = body(g / file)
+        a = s.index(start)
+        return s[a:s.index(end, a) if end else None]
+
+    def gadget(a, b):
+        return part("Gadget.cpp", a, b)
+
+    def ui(a, b):
+        return part("SettingsUi.cpp", a, b)
+
+    prod = [
+        part("../../../core/state.h", "enum class Mode", "struct DeviceState"),
+        "struct { Mode mode; bool dirty; uint32_t mode_until_ms; } state;", part("Saver.h"), part("Vfd.h"), part("VfdFont.h"), part("Vfd.cpp"),
+        "namespace px {", part("Px.h", "constexpr uint16_t rgb", "\n"),
+        part("Px.h", "enum class Theme", "\n"), "void setTheme(Theme) {} }",
+        part("Theme.h", "namespace theme", "Id fromName"), "}",
+        part("Theme.cpp", "namespace theme", "void begin("),
+        part("Theme.cpp", "Id current()", "Id fromName("), part("Theme.cpp", "void decorate()", "#endif"),
+        "using namespace vfd;", "#define PAGES ringPages", gadget("struct PageInfo", "// Whether"),
+        gadget("saver::Engine saver::engine", "static bool ringing"),
+        gadget("static bool ambient(", "static void hintTick()"),
+        gadget("static void startAlarm()", "static int32_t eggLeftMs"),
+        "#undef PAGES", ui("enum Item", "struct HelpPage"), "static int sel = ITEM_COUNT;",
+        ui("static constexpr int LIST_X", "// A line of text"),
+        ui("static void centered", "// A title"),
+        "void panel() {", ui("  const ItemText &it", "  String value"),
+        "centered(sel == THEME ? theme::def().name : L(\"24 HOUR\",\"24 SAAT\"), VALUE_Y, 4, LIT_INK); }",
+        "void tapAt(int x,int y) {", ui("  if (x < DIV_X)", "  if (sel == WIFI)"), "}",
+        part("Weather.h"), "WeatherNow sample; WeatherNow Weather_Get(){return sample;}",
+        "const char *Weather_SkyName(Sky){return \"CLEAR\";}",
+        gadget("static constexpr int SKY_X", "static const int8_t COUNT_STEPS").replace(
+            "Forecast_Draw(w, days);", "").replace(gadget("    WeatherFace f;", "    WeatherFaces_Draw(f);")
+            + "    WeatherFaces_Draw(f);", "assert(false);"),
+        part("Motion.cpp", "static bool ok", "static bool writeReg"),
+        part("Motion.cpp", "static void toScreen", "static void sampleTask"),
+        part("Motion.cpp", "bool Motion_Ok()", "uint32_t Motion_KnockCount"),
+        "void move(uint8_t *b) {", part("Motion.cpp", "  float g[3]", "  TickType_t"),
+        part("Motion.cpp", "    uint32_t now", "    uint32_t sec"), "}",
+        part("Snowglobe.cpp", "static void update()", "  int sx, sy, px_"), "}",
+        part("Gadget.h", "enum class Gesture", "void Gadget_Begin"),
+        "void Gadget_Gesture(Gesture,int,int){++leaks;}",
+        part("../Touch349Board.cpp", "void Touch349Board::trackGesture", "// PWR:").replace("Touch349Board::", ""),
+    ]
+    fixture = (root / "tools/saver_contracts.cpp").read_text(encoding="utf8")
+    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", "\n".join(prod)), encoding="utf8")
+    subprocess.run(args[:1] + ["/DBOARD_TOUCH349"] + args[1:], cwd=work, check=True)
+    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=15)
+    out = os.getenv("PHOSPHOR_PREVIEWS")
+    if out:
+        Path(out).mkdir(parents=True, exist_ok=True)
+        for file in Path(work).glob("*.raw"):
+            png(Path(out, file.stem+".png"), file.read_bytes())
