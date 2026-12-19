@@ -1,6 +1,20 @@
 # Lab Round 4 · Wavy02
 
-Physical acceptance and release approval are pending. Record firmware ID, configuration, theme, language, power source and observations for each run. Keep prior candidates available for rollback. Use a developer device and existing provisioning and recovery gates. This checklist does not authorize flashing or enrollment.
+Physical acceptance is partial. Release approval is pending. Record firmware ID, configuration, theme, language, power source and observations for each run. Keep prior candidates available for rollback. Use a developer device and existing provisioning and recovery gates. This checklist does not authorize flashing or enrollment.
+
+## Recorded Wavy02 session
+
+The operator reported a partial Wavy02 test of development firmware `v2.0.3-69-g7047c73`. ESP32-S3 v0.2 reported 16 MiB flash and embedded 8 MB PSRAM. Runtime PSRAM availability and use remain unknown. Secure Boot and Flash Encryption were disabled. HMAC block 0 was unenrolled, so the operator selected development firmware for lab testing.
+
+The full 16 MiB backup and a second independent read had identical SHA-256 hashes. Bootloader and partition table matched the candidate, OTA metadata selected `ota_0`, and the assets differed. The operator wrote the application at `0x10000` and assets at `0x910000`. Both passed esptool hash verification. Persistent storage, bootloader, partition table and OTA selection were left intact.
+
+The restructured Settings menu worked and Screensaver was accessible. Idle activation after five minutes, random selection and timed changes at five-minute intervals were observed. Snow, Fireplace and LighthouseShip appeared. Radio continued through activation, display and observed transitions. Picking up and moving the device left the saver active. One tap dismissed it. The report does not establish which mode was active for each transition.
+
+No functional defect surfaced in this session. The item previews invited ineffective taps and AUTO ON / AUTO OFF was unclear. All broader checks remain open, including runtime memory margins, full media and interruption coverage, protected operation and recovery.
+
+## Round 5 follow-up · pending
+
+For `v2.0.3-71-g9dd16f7` see DEVNOTES §45 for archive manifests. The installation instructions below apply only to Round 4. After separately authorized installation, repeat the navigation checklist for all 19 settings. Check the right pane reads as prose in both languages and all four themes, including accented characters. Tap each paragraph and confirm no action. Open the category on the left and verify Back restores focus and scrolling. In Display → Screensaver check OFF/ON and KAPALI/AÇIK, persistence after restart, preview while disabled, timed activation, radio continuity and single-tap dismissal. Keep all untested checks below open.
 
 ## Review candidate and installation decision
 

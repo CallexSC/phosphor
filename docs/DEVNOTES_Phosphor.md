@@ -1278,3 +1278,44 @@ Clean christmas-2026 baseline 06bf573. A3 handoff from 2048e8d as in §43. Revie
 Small code and image alignment changes fit existing budgets. Compiler RAM remainder 202960 B. No added dynamic allocation, buffer, task, decoder or persistent field. No compiler warnings. Expected development ordinary NVS warning. Both packages passed check_artifacts.py including check_crash_privacy.py and check_storage_elf.py. Verified storage flags, dump writer exclusions, 16777216 B merged images, partition digest and offsets, bootloader, boot selector image and all 76 assets. Only the pack version field differs from §43. Verified 368 prior SHA-256 entries in 22 archives and 402 in 24 after archiving both variants with source ZIP integrity and revision checks. Development remains in build/.
 
 **Pending.** No board access, deployment, enrollment, push or release approval. Confirm actual Wavy02 storage, security and slot selection before any installation. Physical validation including prolonged contact, live and offline Weather, audio continuity, Night Dim, battery, runtime memory margins, crash privacy and protected recovery remains outstanding.
+
+## 45. Lab Round 5 · 19 December 2026
+
+Started clean at a09a2bd on christmas-2026. Used the historical A3 handoff in 2048e8d per §39. Local source and tests 9dd16f7, firmware `v2.0.3-71-g9dd16f7`.
+
+### Operator evidence for Round 4 only
+
+The operator reported a partial Wavy02 test of development firmware `v2.0.3-69-g7047c73`. ESP32-S3 v0.2 reported 16 MiB flash and embedded 8 MB PSRAM. Runtime PSRAM availability and use remain unknown. Secure Boot and Flash Encryption were disabled. HMAC block 0 was unenrolled, so the operator selected development firmware for lab testing.
+
+The full 16 MiB backup and a second independent read had identical SHA-256 hashes. Bootloader and partition table matched the candidate, OTA metadata selected `ota_0`, and the assets differed. The operator wrote the application at `0x10000` and assets at `0x910000`. Both passed esptool hash verification. Persistent storage, bootloader, partition table and OTA selection were left intact.
+
+The restructured Settings menu worked and Screensaver was accessible. Idle activation after five minutes, random selection and timed changes at five-minute intervals were observed. Snow, Fireplace and LighthouseShip appeared. Radio continued through activation, display and observed transitions. Picking up and moving the device left the saver active. One tap dismissed it. The report does not establish which mode was active for each transition.
+
+No functional defect surfaced in this session. The item previews invited ineffective taps and AUTO ON / AUTO OFF was unclear. All broader checks remain open, including runtime memory margins, full media and interruption coverage, protected operation and recovery.
+
+### Implementation and feasibility
+
+- R5.1 and R5.2 change only presentation in SettingsUi.cpp. Each category has two or three pre-wrapped lines per language beneath a heading and divider. The table adds 48 constant pointers (192 bytes on target) plus strings in flash. No new firmware buffer, heap allocation, task, preference or migration. The existing first saver button now reads ON/OFF or AÇIK/KAPALI. Hit testing, item IDs, navigation, timers, preview and media paths are unchanged.
+- R5.3–R5.5 deferred after reviewing RadioFace.cpp. buildPose draws both people into one 26 × 32 cell grid and buildPoses packs seven composite poses into row masks. him draws only part of the man for steps and spin. Neither figure has independent placement or orientation. The sway includes arms across both bodies and the spinning skirt reaches column 11. Mirroring halves would cut those shapes. A future implementation could reuse beat timing, hop and drawCells, but would need separate figure geometry, new hand and arm joins, skirt clearance and pose-by-pose comparison with the original. No renderer, preference or menu changes. R5.6 SLAY depends on that work and was deferred.
+- Host checks passed with check_native.py (including both storage paths), check_lab.py, all eight check_regressions.py cases, check_locations.js, check_agenda.js, check_compiler_log.ps1 and Git whitespace checks. tools/saver_contracts.cpp exercises the production list, font, palette, decoration, tap and saver drawing code with simulated peripherals. Checked line widths, ink, right margin, inactive summary taps, left activation, all 19 items, Back and scroll restoration across 8 categories × 2 languages × 4 themes. Compared both activation button states pixel by pixel with localized reference buttons.
+- Local production-renderer previews in `.git/round5-previews/` include `summary-0-0.png`, `tr-summary-1-0.png`, `summary-2-5.png`, `tr-summary-3-7.png`, `off.png` and `tr-single.png`. To regenerate, set PHOSPHOR_PREVIEWS to an output directory before running python -B tools/check_native.py. Summary filenames use optional tr-, theme 0–3 and category 0–7 in menu order.
+
+### Verification and next checks
+
+One Windows PowerShell 5.1 build each, first `.\build.ps1 -SkipLibraryInstall -ProtectedKey 0`, then `.\build.ps1 -SkipLibraryInstall`. Byte deltas against §44. No compiler warnings. Expected ordinary NVS development warning.
+
+|Variant|Sketch|Application|OTA free|Static RAM|Assets|Compile / total seconds|
+|---|---:|---:|---:|---:|---:|---:|
+|Protected|2232194 (+992)|2232336 (+992)|2486256 (−992)|124720 (0)|932532 (0)|563.65 / 565.97|
+|Development|2228894 (+1004)|2229040 (+1008)|2489552 (−1008)|124720 (0)|932532 (0)|524.44 / 526.76|
+
+Both fit the soft budgets. Compiler RAM remainder 202960 bytes. Runtime margins remain unmeasured. Both passed check_artifacts.py, check_crash_privacy.py and check_storage_elf.py including panic ownership and absence of SDK dump writers. Verified variant flags, binary version, identical merged and full images within each build (16777216 bytes), application offset, partition layout and digest. Bootloader, partition table and boot selector match the corresponding §44 archives. All 76 asset entries and payloads match outside the version field. Development remains in build/.
+
+|Local directory under .git|SHA-256 of SHA256SUMS|
+|---|---|
+|round5-protected-9dd16f7|4F5D3B5C9C41CD891591C57B70DF958D1562B788462EBD53C0457B994F8A5A34|
+|round5-development-9dd16f7|EEB8A71FDACE0E5EAF32038E4F151AEFF1855F49D20F08D09F72216F882840A7|
+
+Verified 402 prior SHA-256 entries in 24 archives and 436 in 26 afterward. Both source ZIPs passed CRC, full Git revision and changed-file checks with SHA-256 590C784A90BEE8282C279813F91442D9C5329E580EC04BC671DBE91A76EDABB0.
+
+Round 5 hardware acceptance is pending. See [Wavy02 observations and follow-up checks](ROUND4_ACCEPTANCE.md). No deployment, provisioning, push or release approval.
