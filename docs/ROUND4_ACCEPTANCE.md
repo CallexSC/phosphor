@@ -2,6 +2,70 @@
 
 Physical acceptance and release approval are pending. Record firmware ID, configuration, theme, language, power source and observations for each run. Keep prior candidates available for rollback. Use a developer device and existing provisioning and recovery gates. This checklist does not authorize flashing or enrollment.
 
+## Review candidate and installation decision
+
+Use firmware `v2.0.3-69-g7047c73` from source `7047c73`. The two archived builds use different profile storage. Select only the configuration already qualified for this board. Development uses ordinary NVS and is limited to disposable lab credentials. Protected requires independently confirmed compatible protected storage and prior HMAC enrollment in block 0. Never switch profiles to work around an unknown state. Check crash privacy and recovery before credential tests.
+
+|Archive under .git|SHA-256 of SHA256SUMS|
+|---|---|
+|round4-review-development-7047c73|F6118BC85620489D5D57AC510AA25E199CE204F28857058DB172EC9E33C8D48C|
+|round4-review-protected-7047c73|4203791B9F3032AEED515DDAFEA8C63185ED1910C447E86596D3A90983268447|
+
+**Stop if the device history is uncertain.** Before any write, independently confirm Wavy02 identity and port, V2 16 MiB board, current image and storage variant, boot selection from OTA metadata or a trusted boot record, working rollback and private backup, and permission for plain USB writes. Stop for secure boot, flash encryption, restricted download mode, pending rollback, missing enrollment evidence or any ambiguity. A prior lab report or the mere presence of a backup does not establish current state. Use stable USB power and close serial monitors. The following Windows PowerShell blocks are for a separately authorized operator. Run setup from the repository root, then choose just one procedure.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$port = Read-Host 'Confirmed Wavy02 COM port'
+if ($port -notmatch '^COM[1-9][0-9]*$') { throw 'Invalid COM port' }
+$variant = Read-Host 'Confirmed existing storage variant (development or protected)'
+$expected = @{
+    development = 'F6118BC85620489D5D57AC510AA25E199CE204F28857058DB172EC9E33C8D48C'
+    protected = '4203791B9F3032AEED515DDAFEA8C63185ED1910C447E86596D3A90983268447'
+}
+if (!$expected.ContainsKey($variant)) { throw 'Unknown variant' }
+$d = (Resolve-Path ".git\round4-review-$variant-7047c73").Path
+if ((Get-FileHash "$d\SHA256SUMS").Hash -ne $expected[$variant]) { throw 'Manifest mismatch' }
+foreach ($line in Get-Content "$d\SHA256SUMS") {
+    $hash,$file = $line -split ' ',2
+    if ((Get-FileHash -LiteralPath "$d\$file").Hash -ne $hash) { throw $file }
+}
+$app = "$d\firmware.ino.bin"
+```
+
+**Prefer application only** when the installed bootloader, partition table and assets are known compatible. Both candidates match the corresponding c3ad644 bootloader, partition table and boot selector image. All 76 asset entries and data match outside the version field. The reader accepts that previous pack. Its logged version may remain older. Use the confirmed selected slot only. Writing the inactive slot alone does not select it. This overwrites the selected application in place and leaves the other slot and data partitions alone.
+
+```powershell
+$slot = Read-Host 'Independently confirmed boot slot (ota_0 or ota_1)'
+switch ($slot) {
+    'ota_0' { $offset = '0x10000' }
+    'ota_1' { $offset = '0x490000' }
+    default { throw 'Unknown slot' }
+}
+python -m esptool --chip esp32s3 --port $port write-flash $offset $app
+if ($LASTEXITCODE) { throw 'Application write failed' }
+```
+
+If only the pack needs replacement on the same layout, include `0x910000 "$d\assets.bin"` after `$app` in that write command.
+
+**Full component installation** requires separate confirmation of a compatible storage map and authorization to replace the bootloader, partition table, OTA selection, app0 and assets. It selects app0 and leaves app1 untouched. This is unsuitable for an unknown layout or a storage migration. Avoid writing `phosphor-full.bin` or the merged image across flash. Padding would overwrite persistent data, including NVS, FFat and protected storage. The component offsets below avoid those partitions on the verified layout.
+
+```powershell
+python -m esptool --chip esp32s3 --port $port write-flash --flash-mode dio --flash-freq 80m --flash-size 16MB `
+    0x0 "$d\firmware.ino.bootloader.bin" 0x8000 "$d\firmware.ino.partitions.bin" `
+    0xe000 "$d\boot_app0.bin" 0x10000 $app 0x910000 "$d\assets.bin"
+if ($LASTEXITCODE) { throw 'Component installation failed' }
+```
+
+Check esptool verification, boot and About version before continuing. Stop on any discrepancy. Keep the prior archive and backup private.
+
+## Review checks in run order
+
+1. Cold boot on USB, confirm startup, clock, ordinary swipes and unchanged preferences. Walk the navigation table below in both languages and all themes.
+2. With Auto off, tap Preview once in each mode. Watch the first frame after lift. Hold and drag a second contact over a different control and release. Expect the same Screensaver panel, no action and no pending restart. Repeat with Auto on. Tap blank Each and Scenes positions across modes, including Single after Selected. Check that no panel opens and settings survive unchanged.
+3. Set Auto Page to one minute with several ambient pages enabled and saver Auto off. On Weather, touch at 55 seconds. Check that rotation waits a full minute from release. Repeat with a hold over 65 seconds, a screen wake and a consumed app action returning to an ambient page. No turn during contact. Check a full interval after lifting. For saver wake use a longer saver delay than Auto Page and hold the dismissal over 65 seconds.
+4. Set idle to one minute. Repeat the timed test with sustained gentle movement throughout the minute. Expect on-time entry and Snow stirring without dismissal. Follow the pool, playback, priority, Weather and dimming checks below. After alarm or countdown interruption, confirm no stale preview, then time a fresh interval. Disable Auto Page when isolating saver timing.
+5. Restart, repeat on battery and compare sanitized memory readings at idle, under combined load and after cleanup over repeated cycles. Record free, minimum and largest internal heap, free and minimum PSRAM, free and largest DMA block, task stack high-water marks with units and allocation failures. Stop for resets, lost audio, declining recovery or inadequate measured headroom. Keep release pending until margins and security are accepted.
+
 ## Navigation
 
 Swipe vertically to reveal the eight categories. Tap a category on the left to open its first item. The right pane at the root summarizes that category and ignores taps. Tap Back or swipe down from the first item to restore the highlighted category and scroll position. Horizontal swipes still leave Settings.
