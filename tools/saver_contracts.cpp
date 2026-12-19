@@ -77,6 +77,17 @@ void capture(const char *name){
   fclose(f);
 }
 
+// Compare the actual first button with the expected localized rendering.
+void checkActivation(bool enabled){
+  clear();
+  saverUI::draw();
+  uint16_t actual[40][202];
+  for(int y=0;y<40;++y) memcpy(actual[y],pixels+(8+y)*W+PX0,sizeof actual[y]);
+  clear();
+  saverUI::button(0,enabled?L("ON","AÇIK"):L("OFF","KAPALI"),enabled);
+  for(int y=0;y<40;++y) assert(!memcmp(actual[y],pixels+(8+y)*W+PX0,sizeof actual[y]));
+}
+
 int main(){
   using namespace saver;
   vfd::begin(pixels);
@@ -120,12 +131,32 @@ int main(){
       theme::cur=theme::Id(themeId);
       theme::apply();
       bool seen[ITEM_COUNT]={};
+      static_assert(roots==8 && ITEM_COUNT==19);
       for(int i=0;i<roots;++i){
         navigate(i,false);
         int scroll=top;
         assert(i>=top && i<top+ROWS);
+        char name[32];
+        snprintf(name,sizeof name,"summary-%d-%d",themeId,i);
+        capture(name);
+        int y=56;
+        const auto &lines=categories[i].summary[lang];
+        assert(lines[0] && lines[1]);
+        for(auto line:lines) if(line){
+          int width=textWidth(line,2);
+          assert(width>0 && PX0+width<PX1 && y+20<H-6);
+          bool ink=false;
+          for(int j=y-5;j<y+19;++j){
+            for(int x=PX0;x<PX0+width;++x) ink |= pixels[j*W+x]==DIM;
+            for(int x=PX1;x<W-6;++x) assert(pixels[j*W+x]==BG);
+          }
+          assert(ink);
+          tapAt(PX0+12,y+6);
+          assert(!inside && root==i && top==scroll && sel==ITEM_COUNT);
+          y+=24;
+        }
         tapAt(50,ROW_Y+(i-top)*ROW_H);
-        assert(inside && root==i);
+        assert(inside && root==i && sel==categories[i].items[0]);
         for(int j=0;j<categories[i].count;++j){
           tapAt(50,ROW_Y+(j+1)*ROW_H);
           assert(sel==categories[i].items[j] && !seen[sel]);
@@ -148,6 +179,7 @@ int main(){
       navigate(0,true);
       navigate(4,true);
       engine={};
+      checkActivation(false);
       capture("off");
       int before=prefs.writes;
       state.mode=Mode::Settings;
@@ -174,6 +206,7 @@ int main(){
       prefs.fail=false;
       tapAt(310,24);
       assert(Config::decode(prefs.saved).enabled);
+      checkActivation(true);
       capture("single");
       tapAt(310,64);
       tapAt(510,64);

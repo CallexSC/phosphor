@@ -395,16 +395,34 @@ struct Category {
   const char *en, *tr;
   uint8_t count;
   Item items[4];
+  // Pre-wrap at word boundaries for the widest theme font.
+  const char *summary[2][3];
 };
 static constexpr Category categories[] = {
-  {"DISPLAY", "EKRAN", 4, {THEME, BRIGHT, NIGHT, SAVER}},
-  {"DATE & TIME", "TARİH SAAT", 3, {CLOCK, SET_TIME, TIME_ZONE}},
-  {"REGION", "BÖLGE", 4, {LANG, UNITS, CITY, HOLIDAYS}},
-  {"PAGES", "SAYFALAR", 2, {PAGES, CYCLE}},
-  {"NETWORK", "AĞ", 1, {WIFI}},
-  {"STORAGE", "DEPOLAMA", 1, {SD_CARD}},
-  {"PERSONAL", "KİŞİSEL", 2, {DEVICE_NAME, STARTUP}},
-  {"SYSTEM", "SİSTEM", 2, {ABOUT, HELP}},
+  {"DISPLAY", "EKRAN", 4, {THEME, BRIGHT, NIGHT, SAVER},
+   {{"SET THE THEME, BRIGHTNESS,", "NIGHT DIM AND SCREENSAVER."},
+    {"TEMAYI, PARLAKLIĞI, GECE", "KARARTMASINI VE EKRAN", "KORUYUCUYU AYARLAYIN."}}},
+  {"DATE & TIME", "TARİH SAAT", 3, {CLOCK, SET_TIME, TIME_ZONE},
+   {{"SET THE CLOCK FORMAT,", "DATE, TIME AND TIME ZONE."},
+    {"SAAT BİÇİMİNİ, TARİHİ,", "SAATİ VE SAAT DİLİMİNİ", "AYARLAYIN."}}},
+  {"REGION", "BÖLGE", 4, {LANG, UNITS, CITY, HOLIDAYS},
+   {{"CHOOSE LANGUAGE, UNITS,", "WEATHER LOCATION AND", "HOLIDAYS."},
+    {"DİLİ, BİRİMLERİ, HAVA", "DURUMU KONUMUNU VE", "TATİLLERİ SEÇİN."}}},
+  {"PAGES", "SAYFALAR", 2, {PAGES, CYCLE},
+   {{"CHOOSE VISIBLE PAGES AND", "SET THE AUTO PAGE INTERVAL."},
+    {"GÖRÜNEN SAYFALARI VE", "OTOMATİK GEÇİŞ SÜRESİNİ", "SEÇİN."}}},
+  {"NETWORK", "AĞ", 1, {WIFI},
+   {{"CONNECT TO WI-FI AND", "MANAGE SAVED NETWORKS."},
+    {"WI-FI AĞINA BAĞLANIN VE", "KAYITLI AĞLARI YÖNETİN."}}},
+  {"STORAGE", "DEPOLAMA", 1, {SD_CARD},
+   {{"CHECK, MOUNT OR EJECT", "THE SD CARD."},
+    {"SD KARTIN DURUMUNA BAKIN,", "KARTI BAĞLAYIN VEYA", "GÜVENLE ÇIKARIN."}}},
+  {"PERSONAL", "KİŞİSEL", 2, {DEVICE_NAME, STARTUP},
+   {{"NAME YOUR DEVICE AND", "CUSTOMIZE STARTUP."},
+    {"CİHAZINIZA AD VERİN VE", "AÇILIŞI ÖZELLEŞTİRİN."}}},
+  {"SYSTEM", "SİSTEM", 2, {ABOUT, HELP},
+   {{"VIEW DEVICE INFORMATION", "AND GET HELP."},
+    {"CİHAZ BİLGİLERİNİ VE", "YARDIMI GÖRÜNTÜLEYİN."}}},
 };
 static constexpr int roots = sizeof(categories)/sizeof(categories[0]);
 static int root, row, top;
@@ -444,8 +462,12 @@ static void drawList()
   if (!inside) rect(DIV_X-1, 12+(H-24)*top/roots, 3, (H-24)*ROWS/roots, DIM);
   if (!inside) {
     text(L(cat.en, cat.tr), PX0, 15, 2, HOT_INK);
-    for (int i=0; i<cat.count; ++i)
-      text(itemName(cat.items[i]), PX0, 49+i*29, 2, DIM_INK);
+    rect(PX0, 40, PX1-PX0, 1, GHOST);
+    int y = 56;
+    for (auto line : cat.summary[settings::tr()]) {
+      if (line) text(line, PX0, y, 2, DIM_INK);
+      y += 24;
+    }
   }
 }
 
@@ -471,7 +493,7 @@ static void draw()
     return;
   }
   char value[24];
-  button(0, c.enabled ? L("AUTO ON","OTO AÇIK") : L("AUTO OFF","OTO KAPALI"), c.enabled);
+  button(0, c.enabled ? L("ON","AÇIK") : L("OFF","KAPALI"), c.enabled);
   snprintf(value, sizeof(value), L("IDLE %u MIN","BOŞ %u DK"), unsigned(saver::minutes[c.idle]));
   button(1, value);
   button(2, c.kind == saver::Single ? L("SINGLE","TEK") :
