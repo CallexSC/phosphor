@@ -1319,3 +1319,35 @@ Both fit the soft budgets. Compiler RAM remainder 202960 bytes. Runtime margins 
 Verified 402 prior SHA-256 entries in 24 archives and 436 in 26 afterward. Both source ZIPs passed CRC, full Git revision and changed-file checks with SHA-256 590C784A90BEE8282C279813F91442D9C5329E580EC04BC671DBE91A76EDABB0.
 
 Round 5 hardware acceptance is pending. See [Wavy02 observations and follow-up checks](ROUND4_ACCEPTANCE.md). No deployment, provisioning, push or release approval.
+
+## 46. Lab Round 5 — Wavy02 physical acceptance · 19 December 2026
+
+The operator completed the Round 5 physical acceptance checklist on Wavy02 using the development configuration. This supersedes the pending hardware acceptance status in §45 for the tested configuration only. Implementation, host regressions, both firmware builds, artifact/security verification, independent diff review, pre-installation backup, installation and flash verification were completed before acceptance.
+
+|Acceptance group|Individual results|Total|
+|---|---|---:|
+|A — Boot and persistence|A01–A07: PASS|7/7|
+|B — Round 5 usability|B01–B14: PASS|14/14|
+|C — Regression checks|C01–C07: PASS|7/7|
+|**Physical acceptance**|**All reported checks passed**|**28/28**|
+
+No regression was reported during these checks. Background audio, automatic screensavers, motion interaction and battery-only startup were accepted on the lab device. This is operator-reported physical evidence, not an independent hardware measurement by the reviewer.
+
+### Before Robin's firmware update
+
+- Change the About screen's GitHub distribution link to `https://github.com/CallexSC/phosphor` (operator request during A02). Audit other firmware-specific support links for consistency. Preserve Melih's original authorship, upstream attribution and license notices.
+- Keep this a narrowly scoped change. Preserve centralized version identification, rebuild and verify both configurations, archive the resulting artifacts and confirm the displayed link before distribution.
+- Do not automatically deploy to Robin's device. The recipient update remains a separate decision.
+
+### Deferred usability proposal
+
+During B01 the operator suggested a bottom-edge upward swipe as a Settings shortcut. This is optional and deferred until after Christmas. Proposed gesture ownership is determined by the initial contact position and retained until release, preventing a Settings gesture from also changing Radio or MD-349 volume. Ordinary vertical volume gestures, horizontal page navigation and screensaver dismissal must remain intact. Returning to the previous page when leaving shortcut-opened Settings is a proposed refinement, not an approved implementation. Physical gesture testing is required before acceptance.
+
+### Remaining qualification and backlog
+
+- Runtime heap, DMA, stack, PSRAM availability/use and NVS occupancy measurements.
+- Comprehensive media lifecycle and interruption coverage beyond the accepted checklist.
+- Protected storage, hardware enrollment, runtime security and recovery validation under the existing gates.
+- Independent radio dancer geometry and MM / FF / Random / SLAY options remain deferred as described in §45.
+
+**Status:** Round 5 physical acceptance passed on Wavy02 (28/28). No protected-hardware acceptance or full release qualification is implied. Golden Master approval remains outstanding. The GitHub link change and gesture proposal are not implemented by this documentation update. Today's source changes are ready for the operator's Git push decision; no push is performed by this entry.
