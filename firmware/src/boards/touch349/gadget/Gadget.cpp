@@ -133,6 +133,9 @@ void Gadget_Notice()
 bool Gadget_Contact(bool down)
 {
   touching = down;
+  // Consumed contacts have no release gesture. Give Auto Page a full
+  // interval from lift even after an app action, long hold or saver wake.
+  last_touch_ms = millis();
   bool consumed = saver::engine.current != 0;
   endSaver();
   return consumed;
@@ -1377,7 +1380,6 @@ bool Gadget_TouchDown(int x, int y)
 {
   if (state.mode != Mode::App || ringing || phase == Phase::Done || (banner_prompt && bannerOn())) return false;
   if (!Apps_TouchDown(x, y)) return false;
-  last_touch_ms = millis();
   state.dirty = true;
   return true;
 }

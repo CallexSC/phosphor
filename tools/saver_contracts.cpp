@@ -20,12 +20,17 @@ const char *weekdayName(int i){return i?"TUE":"MON";}
 struct Preferences {
   int writes=0;
   bool fail=false;
-  unsigned putUInt(const char*,uint32_t){++writes; return fail?0:4;}
+  uint32_t saved=0;
+  unsigned putUInt(const char*,uint32_t v){++writes; if(fail)return 0; saved=v; return 4;}
 } prefs;
 uint32_t nowMs=1234;
 uint32_t millis(){return nowMs;}
 uint32_t esp_random(){return 5;}
-enum class Phase {Idle,Done};
+enum class Phase {Idle,Running,Done};
+uint32_t egg_end_ms,egg_done_ms,egg_beep_ms;
+constexpr uint32_t EGG_RING_MS=30000;
+enum class ToneSource {TimerEnd};
+void Radio_Beep(ToneSource,int,int,int,int){}
 Phase phase=Phase::Idle;
 bool ringing, banner_prompt, setup, modal, radio_by_alarm;
 uint32_t ring_start_ms,ring_beep_ms;
@@ -50,7 +55,12 @@ int touch_x0_,touch_y0_,touch_x_,touch_y_;
 uint32_t touch_down_ms_;
 constexpr int LONG_PRESS_MS=650,SWIPE_MIN_PX=50,VSWIPE_MIN_PX=40;
 void Apps_Touch(bool,int,int){++leaks;}
-bool Gadget_TouchDown(int,int){++leaks;return false;}
+bool consumeDown,display_on_=true;
+bool bannerOn(){return false;}
+constexpr int LOW=0,PWR_PIN=1;
+int digitalRead(int){return 1;}
+struct Wake {bool touchAllowed(bool,uint32_t){return true;}} wake_;
+void deliberateWake(){display_on_=true;}
 
 // PRODUCTION
 
@@ -140,7 +150,13 @@ int main(){
       engine={};
       capture("off");
       int before=prefs.writes;
-      tapAt(510,140);
+      state.mode=Mode::Settings;
+      poll(true,510,140);
+      pageTick();
+      assert(!engine.current);
+      poll(false,510,140);
+      leaks=0;
+      pageTick();
       assert(engine.current==2 && !engine.config.enabled);
       ok=true;
       uint8_t accel[6]={0,100,0,50,0,60};
@@ -152,10 +168,12 @@ int main(){
       trackGesture(false,510,140,910);
       assert(!leaks && !engine.current && sel==SAVER && prefs.writes==before);
       prefs.fail=true;
+      auto saved=prefs.saved;
       tapAt(310,24);
-      assert(saveError && !engine.config.enabled);
+      assert(saveError && !engine.config.enabled && saved==prefs.saved);
       prefs.fail=false;
       tapAt(310,24);
+      assert(Config::decode(prefs.saved).enabled);
       capture("single");
       tapAt(310,64);
       tapAt(510,64);
@@ -175,6 +193,42 @@ int main(){
     }
   }
   uint8_t accelTest[6]={0,100,0,50,0,60};
+  for(auto kind:{Single,Random,Cycle}) for(bool selected:{false,true}){
+    engine={};
+    engine.config.kind=kind;
+    engine.config.selected=selected;
+    navigate(0,false);
+    navigate(0,true);
+    navigate(4,true);
+    assert(sel==SAVER && !choosing);
+    saverUI::draw();
+    int before=prefs.writes;
+    if(kind!=Cycle) tapAt(310,104);
+    if(kind==Single || !selected) tapAt(510,104);
+    tapAt(310,144);
+    assert(!choosing && prefs.writes==before && !engine.current && sel==SAVER);
+    poll(true,510,140);
+    poll(false,510,140);
+    auto scene=engine.current;
+    assert(scene);
+    for(int i=0;i<100;++i){
+      nowMs+=100;
+      move(accelTest);
+      Gadget_Gesture(Gesture::Tap,310,24,false);
+      pageTick();
+      assert(engine.current==scene && presentation(state.mode)==page(scene));
+    }
+    phase=Phase::Running;
+    egg_end_ms=nowMs;
+    timerTick();
+    pageTick();
+    assert(!engine.current && presentation(state.mode)==Mode::Timer);
+    nowMs+=EGG_RING_MS+1;
+    timerTick();
+    pageTick();
+    assert(!engine.current && state.mode==Mode::Settings && sel==SAVER && !priorityOverlay);
+  }
+  leaks=0;
   for(auto pageMode:{Mode::Md349,Mode::Radio,Mode::Settings,Mode::Clock}){
     state.mode=pageMode;
     engine={};
@@ -187,7 +241,13 @@ int main(){
     setup=false;
     saverTick();
     assert(!engine.current);
-    nowMs+=59999;
+    for(int i=0;i<599;++i){
+      nowMs+=100;
+      move(accelTest);
+      saverTick();
+      assert(!engine.current);
+    }
+    nowMs+=99;
     saverTick();
     assert(!engine.current);
     move(accelTest);
@@ -224,6 +284,32 @@ int main(){
     saverTick();
     autoPage();
     assert(!leaks && !engine.current && state.mode==pageMode);
+  }
+  enum Contact { Tap, AppDown, SaverWake, ScreenWake, Hold };
+  for(auto scenario:{Tap,AppDown,SaverWake,ScreenWake,Hold}){
+    engine={};
+    nowMs=t-70000;
+    last_cycle_ms=last_touch_ms=nowMs-70000;
+    consumeDown=scenario==AppDown;
+    state.mode=consumeDown?Mode::App:Mode::Clock;
+    if(scenario==SaverWake) SaverPreview();
+    display_on_=scenario!=ScreenWake;
+    poll(true,40,40);
+    if(consumeDown) state.mode=Mode::Clock;
+    if(scenario!=Tap){
+      nowMs+=1000;
+      poll(true,40,40);
+      nowMs+=69000;
+    }
+    pageTick();
+    assert(state.mode==Mode::Clock);
+    poll(false,40,40);
+    nowMs+=59999;
+    pageTick();
+    assert(state.mode==Mode::Clock);
+    ++nowMs;
+    pageTick();
+    assert(state.mode!=Mode::Clock);
   }
   settings::turkish=false;
   sample.valid=true;

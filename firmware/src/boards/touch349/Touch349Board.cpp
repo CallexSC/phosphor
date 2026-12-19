@@ -744,10 +744,12 @@ bool Touch349Board::keyDown()
     if (!display_on_) {
       if (down && !touching_ && wake_.touchAllowed(digitalRead(PWR_PIN) == LOW, millis())) {
         deliberateWake();  // a touch wakes the dark screen, and does nothing else
+        Gadget_Contact(true);
       }
       touching_ = down;
       touch_x0_ = touch_x_ = -1000;  // the release must not turn into a gesture
     } else if (touch_x0_ == -1000) {
+      if (down || touching_) Gadget_Contact(down);  // keep wake contact out of gesture dispatch
       touching_ = down;
       if (!down) touch_x0_ = 0;
     } else {

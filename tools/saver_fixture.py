@@ -46,6 +46,8 @@ def run_saver(root, work, args, body):
         gadget("saver::Engine saver::engine", "static bool ringing"),
         gadget("static bool ambient(", "static void hintTick()"),
         gadget("static void startAlarm()", "static int32_t eggLeftMs"),
+        gadget("static void timerTick()", "static void timerStartPause()"),
+        "void pageTick(){", gadget("  saverTick();", "  Apps_Tick();"), "}",
         "#undef PAGES", ui("enum Item", "struct HelpPage"), "static int sel = ITEM_COUNT;",
         ui("static constexpr int LIST_X", "// A line of text"),
         ui("static void centered", "// A title"),
@@ -64,8 +66,16 @@ def run_saver(root, work, args, body):
         part("Motion.cpp", "    uint32_t now", "    uint32_t sec"), "}",
         part("Snowglobe.cpp", "static void update()", "  int sx, sy, px_"), "}",
         part("Gadget.h", "enum class Gesture", "void Gadget_Begin"),
-        "void Gadget_Gesture(Gesture,int,int){++leaks;}",
+        "bool Apps_TouchDown(int,int){++leaks;return consumeDown;}",
+        "void SettingsUi_Tap(int x,int y){tapAt(x,y);}",
+        gadget("bool Gadget_TouchDown(", "  if (startup::cancel())").replace(
+            "bool physical)", "bool physical=true)"),
+        "++leaks; if(g==Gesture::Tap) switch(state.mode){",
+        gadget("        case Mode::Settings: SettingsUi_Tap", "        case Mode::Tools:"),
+        "default: break;} }",
         part("../Touch349Board.cpp", "void Touch349Board::trackGesture", "// PWR:").replace("Touch349Board::", ""),
+        "void poll(bool down,int x,int y){uint32_t now_ms=millis();",
+        part("../Touch349Board.cpp", "    if (!display_on_) {\n      if (down", "  return false;  // the gadget"),
     ]
     fixture = (root / "tools/saver_contracts.cpp").read_text(encoding="utf8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", "\n".join(prod)), encoding="utf8")
