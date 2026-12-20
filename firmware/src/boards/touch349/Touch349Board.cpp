@@ -338,6 +338,16 @@ void Touch349Board::setDim(int pct)
   if (display_on_) fadeBacklight(from, lightPct(), 400);
 }
 
+void Touch349Board::isolateContact()
+{
+  // Balance a finger edge already delivered to an app, but never synthesize
+  // a tap, swipe or release for a contact that began on an overlay.
+  if (appContact_) Apps_Touch(false,touch_x_,touch_y_);
+  appContact_ = false;
+  isolate_ = touching_;
+  Gadget_Contact(false);
+}
+
 void Touch349Board::accessAction(displayAccess::Action action)
 {
   using namespace displayAccess;
@@ -345,8 +355,7 @@ void Touch349Board::accessAction(displayAccess::Action action)
   // An automatic overlay timeout is not a user interaction.
   if (action != Dismiss) ui.activity = millis();
   ui.cancel();
-  isolate_ = touching_;
-  Gadget_Contact(false);
+  isolateContact();
   level_until_ms_ = 0;
   ui.level = false;
   state.dirty = true;
@@ -378,11 +387,10 @@ void Touch349Board::tick(const DateTime &now)
   bool alert = Gadget_Alert();
   if (alert != ui.alerting) {
     ui.alerting = alert;
-    isolate_ = touching_;
+    isolateContact();
     ui.cancel();
     ui.level = false;
     level_until_ms_ = 0;
-    Gadget_Contact(false);
     if (alert) ui.restoreDark = dark && ui.locked;
     else if (ui.restoreDark) setDisplayOn(false);
     state.dirty = true;
@@ -429,7 +437,7 @@ void Touch349Board::setDisplayOn(bool on)
   if (!on) {
     displayAccess::ui.level = false;
     displayAccess::ui.cancel();
-    isolate_ = touching_;
+    isolateContact();
   }
   if ((on && wake_.off) || on == display_on_) {
     return;
@@ -449,7 +457,6 @@ void Touch349Board::setDisplayOn(bool on)
   }
   fadeBacklight(lightPct(), 0, 100);
   setDuty(0);
-  Gadget_Contact(false);
   display_on_ = false;
 }
 
@@ -714,6 +721,7 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
     down_used_ = long_sent_;
     if (!down_used_) {
       Gadget_EdgeBegin(y);
+      appContact_ = true;
       Apps_Touch(true, x, y);
       down_used_ = Gadget_TouchDown(x, y);
     }
@@ -728,7 +736,8 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
     }
   } else if (touching_) {
     Gadget_Contact(false);
-    if (!skip_contact_) Apps_Touch(false, touch_x_, touch_y_);
+    if (appContact_) Apps_Touch(false, touch_x_, touch_y_);
+    appContact_ = false;
     int dx = touch_x_ - touch_x0_, dy = touch_y_ - touch_y0_;
     if (long_sent_ || down_used_) {
       // already acted (the hold, or the app at touch-down)
@@ -746,7 +755,7 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
 }
 
 // PWR: tap = screen off/on, hold = power off. BOOT: delayed click, double-click or hold.
-// Both act on release, so a hold never also counts as a tap. A PWR press still down from switching the board on is
+// Holds consume their release. A PWR press still down from switching the board on is
 // ignored until it is let go.
 void Touch349Board::checkButtons(uint32_t now_ms)
 {

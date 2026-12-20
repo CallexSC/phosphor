@@ -108,7 +108,7 @@ def run_saver(root, work, args, body):
         "void setDisplayOn(bool on){display_on_=on;}",
         "int writesBright; void setBrightness(int n,bool){brightness_pct_=n; ++writesBright;}",
         "constexpr int BRIGHTNESS_MIN_PCT=5;",
-        part("../Touch349Board.cpp","void Touch349Board::accessAction","void Touch349Board::tick").replace("Touch349Board::",""),
+        part("../Touch349Board.cpp","void Touch349Board::isolateContact","void Touch349Board::tick").replace("Touch349Board::",""),
         "void Gadget_Tick(const DateTime&){if(Gadget_Alert()) display_on_=true;}",
         part("../Touch349Board.cpp","void Touch349Board::tick","void Touch349Board::accessTouch").replace("Touch349Board::",""),
         part("../Touch349Board.cpp","void Touch349Board::accessTouch","// Off:").replace("Touch349Board::",""),

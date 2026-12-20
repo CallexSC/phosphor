@@ -93,7 +93,8 @@ class Touch349Board : public Board {
   void checkButtons(uint32_t now_ms);
   void accessAction(displayAccess::Action action);
   void accessTouch(bool down, int x, int y, uint32_t now);
-  bool isolate_ = false;
+  void isolateContact();
+  bool isolate_ = false, appContact_ = false;
   void powerOff();
   void setDuty(int pct);
   void fadeBacklight(int from_pct, int to_pct, int ms);

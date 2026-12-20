@@ -71,7 +71,7 @@ int SettingsUi_CycleMin(){return 1;}
 int leaks, stirs, lastGesture, touch_travel_;
 void Snowglobe_Stir(float){++stirs;}
 void resetPanel(){}
-bool touching_, skip_contact_, long_sent_, down_used_;
+bool touching_, skip_contact_, long_sent_, down_used_, appContact_;
 int touch_x0_,touch_y0_,touch_x_,touch_y_;
 uint32_t touch_down_ms_;
 constexpr int LONG_PRESS_MS=650,SWIPE_MIN_PX=50,VSWIPE_MIN_PX=34;
@@ -226,6 +226,19 @@ int main(){
       assert(!Gadget_Alert() && ui.locked && !display_on_ && !leaks);
     }
     accessAction(Unlock);
+    for (auto action : {Sleep,Adjust}) {
+      state.mode=Mode::App;
+      poll(true,100,100);
+      assert(appContact_);
+      int before=leaks;
+      accessAction(action);
+      assert(!appContact_ && leaks==before+1);
+      poll(true,580,105);poll(false,0,0);
+      assert(leaks==before+1 && !touching_ && !isolate_);
+      accessAction(action==Sleep ? Unlock : Dismiss);
+      leaks=0;
+    }
+    state.mode=Mode::Clock;
     nowMs=oldNow-8000;
     ui={};
   }
