@@ -1630,3 +1630,51 @@ Source review only. Touch349Board owns GPIO0, PWR, the shutdown guard, touch pol
 R13.8 stop condition. There is no existing owner recovery credential. Agenda tokens are transient. The OTA token does not establish local ownership. Removing a PIN record alone would expose surviving private data and would conflict with current-PIN authorization for removal. Arduino 3.3.12 esp32-hal-misc.c can erase default NVS on NO_FREE_PAGES or NEW_VERSION_FOUND before setup. A missing default-NVS key alone cannot safely distinguish first use from loss. AgendaData.h uses separate LittleFS files. ProtectedStore.h requires the phos-enroll verifier from default NVS and the encrypted phos-net schema on secure_nvs. The network worker exclusively initializes that partition. A whole-flash erase destroys enrollment records while the eFuse remains. No validated re-enrollment utility is present.
 
 Resolve recovery policy before implementation. One option is a separately enrolled per-device recovery secret with explicit authority to replace a forgotten PIN, confirmed offline during setup and stored only as a verifier. Another is destructive owner service with verified private-data erasure and protected enrollment restoration. Neither path is implemented or authorized for device operation. No Round 13 firmware, builds, previews or hardware acceptance yet.
+
+## 55. Round 13 — Display and Access Control
+
+The continuation from ecc3d9e supersedes the broad stop in §54. Local implementation 6d940e1 and contact correction 7102160 are on christmas-2026. [Wavy02 acceptance](ROUND13_ACCEPTANCE.md) remains pending. Round 8 remains outside scope.
+
+### Controls and ownership
+
+- BootButton.h and Touch349Board implement a 20 ms minimum sampled press, 30 ms stable release, inclusive 300 ms second-press window and 3 s hold. Changes of display and priority context invalidate pending clicks. A stable BOOT press acknowledges an alert early and suppresses its release and following click. Physical polling gaps remain measurable. Short BOOT locks and darkens, wakes to the lock or dismisses brightness. Double-click from dark or visible lock requests unlock when enabled. Other doubles do nothing. Normal and saver holds open brightness. Startup holds are ignored while the presentation owns input. PWR retains its visibility and shutdown roles. No GPIO0 Wi-Fi reset.
+- DisplayAccess.h holds the loop-owned state. A completed left-handle swipe and permitted BOOT double-click dispatch the same Unlock action. Touch must travel at least 415 px and release. A cancelled track returns over 180 ms. AccessPanel.h uses existing theme geometry and fonts. The lock requests frames every 80 ms with chevron phases every 240 ms. Measured frame rate, wake time and power are unknown. No extra framebuffer, task, network request, continuous off-screen animation, motion wake, controller sleep command or MCU sleep.
+- Gadget and Touch349Ui route lock rendering ahead of pages. Display off gates rendering, with the original backlight transitions. The clock, alarms, timer, network and audio workers continue. A locked alert preserves the underlying page and returns to dark when appropriate. Existing alarm radio takeover remains. Private Agenda still closes on display-off. Screenshots are rejected while locked. Remote synthetic touch and app commands are blocked during access panels. Other LAN services retain their existing policy. This is a local swipe guard only. Restart returns to normal startup.
+- Settings → Personal → Lock Screen stores one versioned 32-bit ui/lockUI preference on changes. Defaults are Swipe, BOOT unlock enabled, auto-lock disabled and five minutes. Delays are 30 s, 1, 2, 5, 10, 15 or 30 minutes. Activity tracks physical contact and buttons independently of saver start or background events. The brightness bar previews the percentage during drag and applies a changed value once on release through the existing 5–100% brightness and dimming path. DONE, BOOT tap or eight idle seconds close the panel. Timeout does not reset auto-lock.
+- R13.7–8 remain deferred in full, including PIN activation, setup, keypad, throttling, recovery and PIN-specific previews and tests. The findings in §54 remain unresolved. No PIN records, bypass, recovery code, enrollment or provisioning added. Protected profile storage retains its separate qualification requirements.
+
+### Review and host verification
+
+- Review caught automatic brightness dismissal extending inactivity. Corrected before the first builds. A second review found an outstanding app touch when locking or opening brightness during a held game input. At 7102160 isolateContact balances the app edge once and suppresses the rest of the contact. Native coverage exercises both interruptions. Both variants were rebuilt because production input handling changed.
+- Native MSVC check_native.py passed with both storage modes, simulated board input, BOOT bounce, rollover, timing, interruption and release, locked contact isolation, slide completion and rejection, button enable/disable, preferences and failed writes, saver coexistence, auto-lock, alert return, brightness persistence, existing player/catalog faults, storage snapshots, startup compatibility, renderer restoration and all 77 RGB565 movie frames. Host fixtures use simulated peripherals and preferences. Physical restart persistence, GPIO timing, audio continuity, radio power, PSRAM fragmentation, NVS occupancy and touch accuracy require Wavy02.
+- Passed check_lab.py, all 10 check_regressions.py cases, check_locations.js, check_agenda.js, check_compiler_log.ps1 and Git whitespace checks. Ordinary test packaging produced 76 entries and 932532 B. Production-renderer fixtures generated 64 access PNGs under .git/round13-previews with simulated readings. Files use an optional tr- prefix and theme indices 0 VFD, 1 C64, 2 Amiga, 3 Atari. Lock views 0–2 show idle phases, 3 repeats the first phase, 4 and 5 show partial and full travel. Reviewed examples across all themes and both languages. PIN views unavailable.
+
+### Build provenance and measurements
+
+Windows PowerShell build.ps1 -SkipLibraryInstall -LocalStartupGifs with the hash-pinned local adaptation directory, adding -ProtectedKey 0 for protected. Arduino CLI 1.6.0, ESP32 core 3.3.12, Python 3.14.6, esptool 5.7.0, U8g2 2.36.18, WiFiManager 2.0.17 and SensorLib 0.3.1. No dependency or partition changes.
+
+The superseded 6d940e1 builds v2.0.3-88-g6d940e1 remain in .git/round13-{protected,development}-6d940e1. Protected sketch/app/OTA remaining/static RAM were 2235430/2235584/2483008/124992 B and compile/total 524.84/531.63 s. Development 2232086/2232240/2486352/124992 B and 516.80/523.57 s. Use the corrected source below for review.
+
+Final source 7102160fe455c50d5b8eccaf74e1c0d2527c0cf7, version v2.0.3-89-g7102160. All builds started with three unrelated review-diff deletions and the untracked implementation plan. Build inputs clean. Independently compared a Git archive of 281 tracked inputs (firmware, libraries, assets, tools and build.ps1) to the working files and 136 firmware/src files to Arduino's copies plus the reconstructed .ino. Allowed line endings, terminal newlines, Arduino line directives, generated declarations and Arduino.h insertion. Validated version in binaries, board, OPI, codec flags and storage mode. This establishes source correspondence for these inputs without claiming bit-reproducible compilation.
+
+| Variant | Sketch B | Application B | OTA free B | Static RAM B | Compile / total s |
+|---|---:|---:|---:|---:|---:|
+| Protected | 2235510 (+4112) | 2235664 (+4112) | 2482928 (−4112) | 124992 (+72) | 515.33 / 522.09 |
+| Development | 2232166 (+4100) | 2232320 (+4112) | 2486272 (−4112) | 124992 (+72) | 512.72 / 519.64 |
+
+Deltas from §52 include Round 12 corrections. The roughly 4 KiB increase covers input handling, settings and procedural rendering. Compiler RAM remainder 202688 B. Link map shows 32 B for displayAccess::ui. Other state is fixed size, with small stack formatting buffers and the existing scratch canvas. No additional application heap allocation for lock rendering. Both below review thresholds. 78 assets, 1275184 B unchanged (20.27%, 5016272 B free). Payload after the 28-byte header matches Round 12. No compiler warnings. Expected local artwork notice and ordinary NVS warning for development.
+
+check_artifacts.py with local regeneration, check_crash_privacy.py and check_storage_elf.py passed per variant. Verified bootloader, application offset, partition layout and digest, protected padding, panic integration, absence of SDK dump writers and exact merged/full equality at 16777216 B. Archived 19 outputs plus source.zip, source.sha256 and provenance.txt per build. Rehashed all 88 entries in four local archives independently with PowerShell. Both final source ZIPs have the same digest. Development remains in build/.
+
+| SHA-256 | Value |
+|---|---|
+| Protected firmware.ino.bin | `dc9bf3f1252737d735408802cfc65b3a627e5b5f53407123205a3a05ba5e6ad9` |
+| Protected phosphor-full.bin | `b780bf3ed4ed4f40b986ef41e42be261482f6de3c9ac8fa7fe7e022563f700e9` |
+| Development firmware.ino.bin | `34e392310ca7ce31379cc5e08632d8451ab15fd7f94aaea7cfd86593082f3a7c` |
+| Development phosphor-full.bin | `521edcbb466f32fef6bf45752b604d3679da10e5799d12e8e768933a345418d7` |
+| Both assets.bin | `89684df785c37665940b85048f49cbaca9e8efcdff5392ec2205eff5c3fd087b` |
+| Both source.zip | `8c29b2d2a9ef5159bbf7bd71f245c7fd372515c99e1e373ce6ed24602d6cd8de` |
+| .git/round13-protected-7102160/SHA256SUMS | `68cf10336d41b2171fdd86b883dead05b27fe7929b3940563c15bccb52ee9931` |
+| .git/round13-development-7102160/SHA256SUMS | `c5f0e1793908c2a7cb0e31adf838bfb6c61c46686ae160537dbf8f25a4410b4c` |
+
+Pending independent source review, Wavy02 acceptance, runtime measurements, protected hardware qualification and artwork clearance. No flash, OTA, enrollment, Secure Boot changes, push, release or distribution.

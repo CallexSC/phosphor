@@ -146,8 +146,16 @@ Settings are stored on the board and survive restarts and updates (a reinstall w
 
 **Touch:** swipe left for the next page, right for the previous one, up or down for the volume; taps work the page's
 own buttons. Hold on the clock to switch the alarm on or off, hold on a timer to reset it. **Settings > Help** on the
-board lists every gesture. Back buttons: PWR turns the screen off and on (hold 3 s on battery to power off), BOOT
-changes brightness, RESET restarts.
+board lists the gestures. PWR toggles the display (hold 3 s on battery to power off). RESET restarts.
+
+**Display lock.** Tap BOOT to lock and darken the display. Tap BOOT again to wake, then drag the chevrons
+to the right and release. A BOOT double-click from dark or locked also unlocks by default. Change this under
+**Settings → Personal → Lock Screen**. Auto-lock starts disabled with a five-minute delay. A screensaver can
+run before auto-lock. The swipe guard helps prevent accidental touches. It provides no PIN authentication,
+does not restrict LAN access and clears on restart.
+
+**Brightness.** Hold BOOT for three seconds while unlocked. Drag the bar and release to save.
+Tap DONE or BOOT to close, or wait eight seconds. Alerts take priority over these controls.
 
 <img src="docs/img/buttons.jpg" width="600" alt="The back edge of the board: the BOOT, PWR and RESET buttons on the left, the speaker in the middle">
 
