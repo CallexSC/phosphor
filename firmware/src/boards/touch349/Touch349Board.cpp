@@ -338,26 +338,99 @@ void Touch349Board::setDim(int pct)
   if (display_on_) fadeBacklight(from, lightPct(), 400);
 }
 
-// One step along LEVELS from the nearest one; at either end the direction turns, so a dark room never jumps
-// straight to full light.
-void Touch349Board::stepBrightness()
+void Touch349Board::accessAction(displayAccess::Action action)
 {
-  int i = 0;
-  for (int k = 1; k < LEVEL_COUNT; k++) {
-    if (abs(LEVELS[k] - brightness_pct_) < abs(LEVELS[i] - brightness_pct_)) {
-      i = k;
+  using namespace displayAccess;
+  if (action == Nothing) return;
+  // An automatic overlay timeout is not a user interaction.
+  if (action != Dismiss) ui.activity = millis();
+  ui.cancel();
+  isolate_ = touching_;
+  Gadget_Contact(false);
+  level_until_ms_ = 0;
+  ui.level = false;
+  state.dirty = true;
+  switch (action) {
+    case Acknowledge: Gadget_ButtonPressed(); break;
+    case Sleep:
+      startup::cancel();
+      ui.locked = true;
+      setDisplayOn(false);
+      break;
+    case Wake:
+    case Unlock:
+      ui.locked = action == Wake;
+      deliberateWake();
+      break;
+    case Adjust:
+      ui.level = true;
+      ui.preview = brightness_pct_;
+      break;
+    default: break;
+  }
+}
+
+void Touch349Board::tick(const DateTime &now)
+{
+  using namespace displayAccess;
+  bool dark = !display_on_;
+  Gadget_Tick(now);
+  bool alert = Gadget_Alert();
+  if (alert != ui.alerting) {
+    ui.alerting = alert;
+    isolate_ = touching_;
+    ui.cancel();
+    ui.level = false;
+    level_until_ms_ = 0;
+    Gadget_Contact(false);
+    if (alert) ui.restoreDark = dark && ui.locked;
+    else if (ui.restoreDark) setDisplayOn(false);
+    state.dirty = true;
+  }
+  if (alert || wake_.off || touching_ || boot_.active || boot_.waiting || pwr_down_ms_) return;
+  uint32_t at = millis();
+  if (ui.due(at)) accessAction(Sleep);
+  else if (ui.level && at-ui.activity >= 8000) accessAction(Dismiss);
+}
+
+void Touch349Board::accessTouch(bool down, int x, int y, uint32_t now)
+{
+  using namespace displayAccess;
+  bool first = down && !touching_;
+  touching_ = down;
+  if (isolate_ || !display_on_) {
+    isolate_ = down;
+    return;
+  }
+  ui.activity = now;
+  if (Gadget_Alert()) {
+    if (first) accessAction(Acknowledge);
+  } else if (ui.locked) {
+    if (ui.slide(down,first,x,y,now)) accessAction(Unlock);
+    else state.dirty = true;
+  } else if (ui.level) {
+    if (first && x >= 476 && x <= 616 && y >= 10 && y <= 61) return accessAction(Dismiss);
+    if (first) ui.adjusting = x >= 23 && x <= 617 && y >= 76 && y <= 146;
+    if (!ui.adjusting) return;
+    if (down) {
+      ui.preview = constrain((x-36)*100/568,BRIGHTNESS_MIN_PCT,100);
+      state.dirty = true;
+    } else {
+      ui.adjusting = false;
+      if (ui.preview != brightness_pct_) setBrightness(ui.preview,false);
     }
   }
-  if (i + level_dir_ < 0 || i + level_dir_ >= LEVEL_COUNT) {
-    level_dir_ = -level_dir_;
-  }
-  setBrightness(LEVELS[i + level_dir_]);
 }
 
 // Off: the picture collapses and the light goes out; the board keeps running (Wi-Fi, HTTP).
 // On: the next render unfolds the current page.
 void Touch349Board::setDisplayOn(bool on)
 {
+  if (!on) {
+    displayAccess::ui.level = false;
+    displayAccess::ui.cancel();
+    isolate_ = touching_;
+  }
   if ((on && wake_.off) || on == display_on_) {
     return;
   }
@@ -492,7 +565,7 @@ void Touch349Board::show(const uint16_t *landscape)
   // The framebuffer may be reused even when the panel is powered down.
   if (Net_SetupActive() || wifiui::active() || Apps_Private()) shown_private_ = true;
   const uint16_t *out = landscape;
-  if (level_until_ms_ && scratch_) {
+  if (level_until_ms_ && !displayAccess::ui.locked && !Gadget_Alert() && scratch_) {
     drawLevelOverlay();
     out = scratch_;
   }
@@ -512,7 +585,7 @@ void Touch349Board::show(const uint16_t *landscape)
 
 bool Touch349Board::snapshot(uint8_t *out)
 {
-  if (!shown_ || shown_private_ || Apps_Private() || wifiui::active() || Net_SetupActive()) {
+  if (displayAccess::ui.locked || !shown_ || shown_private_ || Apps_Private() || wifiui::active() || Net_SetupActive()) {
     return false;
   }
   memcpy(out, shown_, frameBytes());
@@ -672,7 +745,7 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
   touching_ = down;
 }
 
-// PWR: tap = screen off/on, hold = power off. BOOT: tap = next brightness level (or wake).
+// PWR: tap = screen off/on, hold = power off. BOOT: delayed click, double-click or hold.
 // Both act on release, so a hold never also counts as a tap. A PWR press still down from switching the board on is
 // ignored until it is let go.
 void Touch349Board::checkButtons(uint32_t now_ms)
@@ -693,6 +766,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     bool tap = !pwr_held_ && now_ms - pwr_down_ms_ > BUTTON_DEBOUNCE_MS;
     pwr_down_ms_ = 0;
     if (wake_.off && pwr_held_) wake_.shutdown(now_ms);
+    if (tap) displayAccess::ui.activity = now_ms;
     if (tap && wake_.off) {
       deliberateWake();
     } else if (tap && Gadget_ButtonPressed()) {
@@ -706,11 +780,13 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     boot_ = {};
     return;
   }
-  auto event = boot_.poll(digitalRead(BOOT_PIN) == LOW, now_ms);
-  if (event == BootButton::Tap && !Gadget_ButtonPressed()) {
-    if (display_on_) stepBrightness();
-    else deliberateWake();
-  }
+  auto &control = displayAccess::ui;
+  bool down = digitalRead(BOOT_PIN) == LOW;
+  bool alert = Gadget_Alert();
+  auto context = control.context(display_on_,alert,startup::active());
+  auto event = boot_.poll(down,now_ms,context,alert);
+  if (down || event) control.activity = now_ms;
+  accessAction(control.button(event,context));
 }
 
 // A tap on the glass is reported as a short key press; with the screen off the glass does nothing.
@@ -726,6 +802,12 @@ bool Touch349Board::keyDown()
     last_poll_ms_ = now_ms;
     int x = 0, y = 0;
     bool down = readTouch(x, y);
+    auto &control = displayAccess::ui;
+    if (isolate_ || control.locked || control.level || Gadget_Alert()) {
+      if (down || touching_ || isolate_) accessTouch(down,x,y,now_ms);
+      return false;
+    }
+    if (down || touching_) control.activity = now_ms;
     if (!display_on_) {
       if (down && !touching_ && wake_.touchAllowed(digitalRead(PWR_PIN) == LOW, millis())) {
         deliberateWake();  // a touch wakes the dark screen, and does nothing else

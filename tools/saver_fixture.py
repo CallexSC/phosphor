@@ -38,7 +38,7 @@ def run_saver(root, work, args, body):
         part("../../../core/state.h", "enum class Mode", "struct DeviceState"),
         "struct { Mode mode; bool dirty; uint32_t mode_until_ms; String name;",
         "bool charging; int batt_pct; float batt_v; } state;",
-        part("Saver.h"), part("Vfd.h"), part("VfdFont.h"), part("Vfd.cpp"),
+        part("../BootButton.h"), part("DisplayAccess.h"), part("Saver.h"), part("Vfd.h"), part("VfdFont.h"), part("Vfd.cpp"),
         '#define FW_VERSION "ROUND 12 PREVIEW"', part("../../../core/Release.h"),
         "namespace assets { bool ok(){return false;} const uint8_t *find(const char*,uint32_t*) { return nullptr; } }",
         "void *ps_malloc(size_t){return nullptr;}",
@@ -71,10 +71,9 @@ def run_saver(root, work, args, body):
         gadget("static void timerTick()", "static void timerStartPause()"),
         "void pageTick(){", gadget("  saverTick();", "  Study_Tick();"), "}",
         "#undef PAGES", ui("enum Item", "struct HelpPage"), "static int sel = ITEM_COUNT;",
-        part("../BootButton.h"),
         part("../Touch349Ui.cpp", "static void brightnessPanel", "void Touch349Board::drawLevelOverlay"),
         # ESP32 size_t is 32 bits. Only peripheral reads are simulated.
-        part("StorageRevision.h"), part("DiagnosticsPanel.h").replace("size_t used, total", "uint32_t used, total"),
+        part("AccessPanel.h"), part("StorageRevision.h"), part("DiagnosticsPanel.h").replace("size_t used, total", "uint32_t used, total"),
         ui("static constexpr int LIST_X", "// A line of text"),
         ui("static void drawLines", "namespace manual"),
         'const char *Net_Hostname(){return "lab";} const char *UpdateCheck_Newer(){return "";}',
@@ -103,8 +102,19 @@ def run_saver(root, work, args, body):
         gadget("        case Mode::Settings: SettingsUi_Tap", "        case Mode::Tools:"),
         "default: break;} }",
         part("../Touch349Board.cpp", "void Touch349Board::trackGesture", "// PWR:").replace("Touch349Board::", ""),
-        "void poll(bool down,int x,int y){uint32_t now_ms=millis();",
-        part("../Touch349Board.cpp", "    if (!display_on_) {\n      if (down", "  return false;  // the gadget"),
+        "bool isolate_; int brightness_pct_=70; uint32_t level_until_ms_,pwr_down_ms_; BootButton boot_;",
+        "bool Gadget_Alert(){return ringing || phase==Phase::Done;}",
+        "void Gadget_ButtonPressed(){ringing=false;phase=Phase::Idle;}",
+        "void setDisplayOn(bool on){display_on_=on;}",
+        "int writesBright; void setBrightness(int n,bool){brightness_pct_=n; ++writesBright;}",
+        "constexpr int BRIGHTNESS_MIN_PCT=5;",
+        part("../Touch349Board.cpp","void Touch349Board::accessAction","void Touch349Board::tick").replace("Touch349Board::",""),
+        "void Gadget_Tick(const DateTime&){if(Gadget_Alert()) display_on_=true;}",
+        part("../Touch349Board.cpp","void Touch349Board::tick","void Touch349Board::accessTouch").replace("Touch349Board::",""),
+        part("../Touch349Board.cpp","void Touch349Board::accessTouch","// Off:").replace("Touch349Board::",""),
+        "bool poll(bool down,int x,int y){uint32_t now_ms=millis();{",
+        part("../Touch349Board.cpp", "    auto &control = displayAccess::ui;\n    if (isolate_", "  return false;  // the gadget"),
+        "return false;}"
     ]
     fixture = (root / "tools/saver_contracts.cpp").read_text(encoding="utf8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", "\n".join(prod)), encoding="utf8")

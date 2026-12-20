@@ -12,6 +12,15 @@ def source(path):
 
 
 class Contracts(unittest.TestCase):
+    def test_display_access_ownership(self):
+        board = source(gadget.parent / "Touch349Board.cpp")
+        controls = board.split("void Touch349Board::accessAction")[1].split("// Off:")[0]
+        for forbidden in ("Radio_Stop", "player::", "Motion_", "state.mode =", "Net_Reset"):
+            self.assertNotIn(forbidden, controls)
+        render = source(gadget.parent / "Touch349Ui.cpp").split("void Touch349Board::render")[1]
+        self.assertLess(render.index("if (!display_on_) return;"), render.index("Gadget_Render"))
+        self.assertIn('getUInt("lockUI",0)', source(gadget / "SettingsUi.cpp"))
+
     def test_boot_cannot_reset_wifi(self):
         self.assertNotIn("Net_ResetWifi", source(Path("firmware/firmware.ino")))
         self.assertNotIn("Net_ResetWifi", source(gadget.parent / "Touch349Board.cpp"))

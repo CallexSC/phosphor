@@ -2,7 +2,7 @@
 // shared code; the hardware is one Board subclass (src/boards/touch349). Build with BOARD_TOUCH349 defined (build.sh does).
 //
 // The bar handles its own touch and back buttons (Touch349Board): swipe left/right = page, swipe up/down = volume,
-// PWR = screen off/on (hold 3 s: power off on battery), BOOT = brightness, RESET = restart.
+// PWR = screen off/on (hold 3 s: power off on battery), BOOT = lock/wake (hold 3 s for brightness), RESET = restart.
 
 #include "src/core/state.h"
 #include "src/core/Board.h"

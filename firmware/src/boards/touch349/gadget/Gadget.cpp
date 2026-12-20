@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "Gadget.h"
+#include "AccessPanel.h"
 #include "ClockFaces.h"
 #include "DisplayTime.h"
 #include "TimerFaces.h"
@@ -272,7 +273,7 @@ static void startAlarm()
   ring_start_ms = millis();
   ring_beep_ms = 0;
   board().setDisplayOn(true);
-  priorityOverlay = priorityOverlay || saver::engine.current;
+  priorityOverlay = priorityOverlay || saver::engine.current || displayAccess::ui.locked;
   if (!priorityOverlay) state.mode = Mode::Clock;
   state.mode_until_ms = 0;
   state.dirty = true;
@@ -300,7 +301,7 @@ static void timerTick()
     egg_done_ms = millis();
     egg_beep_ms = 0;
     board().setDisplayOn(true);
-    priorityOverlay = priorityOverlay || saver::engine.current;
+    priorityOverlay = priorityOverlay || saver::engine.current || displayAccess::ui.locked;
     if (!priorityOverlay && !ringing) state.mode = Mode::Timer;
     state.mode_until_ms = 0;
     state.dirty = true;
@@ -1103,7 +1104,8 @@ static void saverTick()
   // Games, private Agenda sessions and temporary non-ring presentations own the screen.
   bool ring = false;
   for (auto &p : PAGES) if (p.mode == state.mode) ring = true;
-  bool inhibit = priority || touching || !ring || state.mode == Mode::Agenda ||
+  bool inhibit = displayAccess::ui.locked || displayAccess::ui.level ||
+                 priority || touching || !ring || state.mode == Mode::Agenda ||
                  state.mode_until_ms || board().displayOn() == 0 || startup::active() ||
                  banner_prompt || Net_SetupActive() ||
                  (state.mode == Mode::Settings && SettingsUi_Modal()) ||
@@ -1198,7 +1200,8 @@ static void dimTick(const DateTime &now)
       if (board().dimLevel() >= 0) applyDim();
     }
   } else if (lowbatt_armed && state.batt_pct >= 0 && state.batt_pct < LOW_BATT_PCT && state.batt_v >= 3.2f &&
-             millis() > 30000 && !ringing && !bannerOn() && board().displayOn() != 0) {
+             millis() > 30000 && !ringing && !bannerOn() && board().displayOn() != 0 &&
+             !displayAccess::ui.locked && !displayAccess::ui.level) {
     lowbatt_armed = false;  // one question per battery session
     banner_prompt = true;
     showBanner("LOW BATTERY: DIM SCREEN? TAP = YES", "PİL AZ: EKRAN KISILSIN MI? DOKUN = EVET", LOW_BATT_PROMPT_MS);
@@ -1242,7 +1245,8 @@ void Gadget_Tick(const DateTime &now)
   timerTick();
   startup::tick(ringing || phase == Phase::Done || Net_SetupActive() || banner_prompt);
   saverTick();
-  if (!saver::engine.current && !priorityOverlay && phase != Phase::Done && !touching) autoPage();
+  if (!displayAccess::ui.locked && !displayAccess::ui.level && !saver::engine.current &&
+      !priorityOverlay && phase != Phase::Done && !touching) autoPage();
   // Keep the MD-349 page alive underneath Settings. Its enter/leave callbacks
   // reset navigation. Playback and SD work have independent owners.
   if (returnPage != Mode::Md349) Apps_Tick();
@@ -1259,6 +1263,18 @@ bool Gadget_Draws(Mode m)
 
 void Gadget_Render(const DateTime &now)
 {
+  if (displayAccess::ui.locked && !Gadget_Alert()) {
+    bool h24 = settings::h24();
+    char time[20], date[40];
+    snprintf(time,sizeof time,"%02d:%02d%s",displayTime::hour(now.hour,h24),now.minute,
+             displayTime::suffix(now.hour,h24));
+    snprintf(date,sizeof date,"%d %s %d",now.day,monthName(now.month),now.year);
+    bool valid = Clock_Usable();
+    displayAccess::lockPanel(state.name.c_str(),valid ? time : "--:--",valid ? date : "",
+                             state.batt_pct,Net_Connected(),millis());
+    theme::decorate();
+    return;
+  }
   if (startup::active()) return startup::draw();
   Mode visible = presentation(state.mode);
   switch (visible) {
@@ -1317,6 +1333,8 @@ void Gadget_Render(const DateTime &now)
 static uint32_t frameMsBase(Mode m);
 uint32_t Gadget_FrameMs(Mode m)
 {
+  if (!Gadget_Alert() && displayAccess::ui.locked) return 80;
+  if (!Gadget_Alert() && displayAccess::ui.level) return 0;
   if (startup::active()) return startup::interval();
   uint32_t ms = frameMsBase(presentation(m));
   if (banner_until_ms && (!ms || ms > 100)) ms = 100;  // so the banner leaves on time
@@ -1440,6 +1458,7 @@ bool Gadget_TouchDown(int x, int y)
 
 void Gadget_Gesture(Gesture g, int x, int y, bool physical)
 {
+  if (displayAccess::ui.locked || displayAccess::ui.level) return;
   last_touch_ms = millis();
   if (saver::engine.current) {
     if (physical) endSaver();
@@ -1543,6 +1562,8 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
 
 String Gadget_Command(const String &name, const String &arg)
 {
+  if ((displayAccess::ui.locked || displayAccess::ui.level) && (name == "touch" || name == "app"))
+    return "{\"error\":\"display busy\"}";
   if (Apps_Private() && (name == "touch" || name == "app")) return "{\"error\":\"local only\"}";
   if (name == "hints") {  // "reset": every first-visit hint shows again
     if (arg == "reset") {
@@ -1713,6 +1734,8 @@ void Gadget_PageSetShown(int i, bool shown)
   if (!settings::apply("hide=" + list + "\n", err)) Serial.printf("settings: %s\n", err.c_str());
   state.dirty = true;
 }
+
+bool Gadget_Alert() { return ringing || phase == Phase::Done; }
 
 bool Gadget_ButtonPressed()
 {

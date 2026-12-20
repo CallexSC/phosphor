@@ -7,6 +7,7 @@
 #include "../../core/net.h"
 
 #include "gadget/Settings.h"
+#include "gadget/AccessPanel.h"
 #include "gadget/Startup.h"
 #include "gadget/Vfd.h"
 
@@ -169,7 +170,7 @@ static void drawInfoPage(const DateTime &now)
   snprintf(text, sizeof(text), settings::tr() ? "%lu dk" : "%lu min", (unsigned long)(millis() / 60000));
   row(L("Uptime", "Açık süre"), text);
 
-  u8g2->drawUTF8(MARGIN, 160, L("Tap: next page · PWR: screen on/off · BOOT: brightness", "Dokun: sonraki sayfa · PWR: ekran aç/kapa · BOOT: parlaklık"));
+  u8g2->drawUTF8(MARGIN, 160, L("Tap: next page · PWR: screen on/off · BOOT: lock / hold: brightness", "Dokun: sonraki sayfa · PWR: ekran aç/kapa · BOOT: kilit / basılı: parlaklık"));
 }
 
 // Word-wraps text for the current font. Returns the line count, or -1 if it needs more than max_lines.
@@ -258,7 +259,13 @@ static void drawMessagePage()
 
 void Touch349Board::render(const DateTime &now)
 {
-  if (Gadget_Draws(state.mode)) {
+  if (!display_on_) return;
+  if (displayAccess::ui.level && !Gadget_Alert()) {
+    drawLevelOverlay();
+    show(scratch_);
+    return;
+  }
+  if (displayAccess::ui.locked || Gadget_Alert() || Gadget_Draws(state.mode)) {
     // Clock ticks and unrelated dirty flags can request a duplicate movie transfer.
     if (shown_ == canvas_ && !level_until_ms_ && !unfold_next_ && startup::unchanged()) return;
     Gadget_Render(now);
@@ -297,7 +304,8 @@ static void brightnessPanel(int pct)
 void Touch349Board::drawLevelOverlay()
 {
   vfd::ScopedCanvas target(scratch_);
-  brightnessPanel(brightness_pct_);
+  if (displayAccess::ui.level) displayAccess::brightness(displayAccess::ui.preview);
+  else brightnessPanel(brightness_pct_);
 }
 
 void Touch349Board::showSetup(const char *)

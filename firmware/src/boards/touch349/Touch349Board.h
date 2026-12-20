@@ -1,5 +1,5 @@
 #pragma once
-#include "BootButton.h"
+#include "gadget/DisplayAccess.h"
 #include "WakeGuard.h"
 
 // Waveshare ESP32-S3-Touch-LCD-3.49: 3.49" 172x640 IPS bar, AXS15231B over QSPI with capacitive touch on the same chip,
@@ -9,7 +9,7 @@
 //
 // The bar runs as the retro desk gadget (gadget/Gadget.h): swipe left/right = page, swipe up/down = volume, taps act on
 // the page. The two buttons on the back are the board's own: PWR (GPIO16) tap = screen off/on, hold 3 s = power off on
-// battery; BOOT (GPIO0) tap = next brightness step; RESET restarts. Either button first stops a
+// battery; BOOT (GPIO0) tap = lock/wake, hold = brightness; RESET restarts. Either button first stops a
 // ringing alarm. Touch never resets Wi-Fi: a palm resting on the glass must not wipe the setup.
 
 #include "gadget/Settings.h"
@@ -34,9 +34,6 @@ class Touch349Board : public Board {
  public:
   static constexpr int WIDTH = 640;
   static constexpr int HEIGHT = 172;
-  // BOOT steps through these; the overlay lights a proportional bar.
-  static constexpr int LEVELS[] = { 10, 25, 45, 70, 100 };
-  static constexpr int LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
   // Bar palette from DESIGN.md (OKLCH converted), RGB565.
   static constexpr uint16_t BG = 0x1081;
   static constexpr uint16_t INK = 0xF77C;
@@ -71,7 +68,7 @@ class Touch349Board : public Board {
   int displayOn() const override { return display_on_ ? 1 : 0; }
   bool snapshot(uint8_t *out) override;
   bool ownsPages() const override { return true; }
-  void tick(const DateTime &now) override { Gadget_Tick(now); }
+  void tick(const DateTime &now) override;
   uint32_t frameIntervalMs() const override { return display_on_ ? Gadget_FrameMs(state.mode) : 0; }
   String command(const String &name, const String &arg) override { return Gadget_Command(name, arg); }
   const char *settingsPage() const override { return SETTINGS_PAGE; }
@@ -94,7 +91,9 @@ class Touch349Board : public Board {
   bool readTouch(int &x, int &y);
   void trackGesture(bool down, int x, int y, uint32_t now_ms);
   void checkButtons(uint32_t now_ms);
-  void stepBrightness();
+  void accessAction(displayAccess::Action action);
+  void accessTouch(bool down, int x, int y, uint32_t now);
+  bool isolate_ = false;
   void powerOff();
   void setDuty(int pct);
   void fadeBacklight(int from_pct, int to_pct, int ms);
@@ -104,7 +103,7 @@ class Touch349Board : public Board {
   // Power off/on transitions (an old CRT: the picture squeezes into a line, the line into a dot).
   void collapse(const uint16_t *from);
   void unfold(const uint16_t *to);
-  // The level overlay over a dimmed copy of the picture, into scratch_ (Touch349Ui.cpp).
+  // The level panel on its own, into scratch_ (Touch349Ui.cpp).
   void drawLevelOverlay();
   // Rotates a WIDTH x HEIGHT RGB565 image into the native panel and sends it.
   void push(const uint16_t *landscape);
@@ -140,7 +139,6 @@ class Touch349Board : public Board {
   bool display_on_ = true;
   bool unfold_next_ = true;      // the next picture comes in with the power-on transition (also at boot)
   uint32_t level_until_ms_ = 0;  // brightness overlay on screen until then
-  int level_dir_ = -1;           // BOOT walks the levels down to the dimmest, then back up
 
   uint32_t pwr_down_ms_ = 0;
   BootButton boot_;

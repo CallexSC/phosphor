@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "SettingsUi.h"
+#include "AccessPanel.h"
 #include "DiagnosticsPanel.h"
 #include "Startup.h"
 #include "Saver.h"
@@ -32,7 +33,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, SAVER, DIAGNOSTICS, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, SAVER, DIAGNOSTICS, LOCK_SCREEN, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -60,6 +61,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "DEVICE NAME", "CİHAZ ADI", nullptr, nullptr },
   { "SCREENSAVER", "KORUYUCU", nullptr, nullptr },
   { "DIAGNOSTICS", "TANILAMA", nullptr, nullptr },
+  { "LOCK SCREEN", "KİLİT EKRANI", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -100,8 +102,8 @@ static const HelpPage HELP_PAGES[] = {
     { "21: 10 HANDS, MOST WINS TAKES IT", "KNOCK ONCE: STAND, TWICE: HIT", "RUNNER: TOP JUMPS, BOTTOM DUCKS", "SWIPE SIDEWAYS: BACK TO TILES" },
     { "21: 10 EL, EN ÇOK KAZANAN ALIR", "1 VURUŞ: DUR, 2 VURUŞ: KART", "KOŞU: ÜST ZIPLAR, ALT EĞİLİR", "YANA KAYDIR: KUTULARA DÖN" } },
   { "BUTTONS", "TUŞLAR",
-    { "BOOT: BRIGHTNESS", "WI-FI: SETTINGS > NETWORK", "PWR: SCREEN ON/OFF", "WI-FI VIEW: TAP = MANAGE" },
-    { "BOOT: PARLAKLIK", "WI-FI: AYARLAR > AĞ", "PWR: EKRAN AÇ/KAPA", "WI-FI: DOKUN = YÖNET" } },
+    { "BOOT: LOCK / WAKE", "HOLD BOOT 3 S: BRIGHTNESS", "PWR: SCREEN ON/OFF", "WI-FI VIEW: TAP = MANAGE" },
+    { "BOOT: KİLİT / UYANDIR", "BOOT 3 SN: PARLAKLIK", "PWR: EKRAN AÇ/KAPA", "WI-FI: DOKUN = YÖNET" } },
 };
 static constexpr int HELP_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
 
@@ -153,6 +155,8 @@ void SettingsUi_LoadSaver()
 {
   openPrefs();
   saver::engine.config = saver::Config::decode(prefs.getUInt("saver", 0));
+  displayAccess::ui.options = displayAccess::Options::decode(prefs.getUInt("lockUI",0));
+  displayAccess::ui.activity = millis();
 }
 
 static uint8_t startupOptions;
@@ -433,9 +437,9 @@ static constexpr Category categories[] = {
   {"STORAGE", "DEPOLAMA", 1, {SD_CARD},
    {{"CHECK, MOUNT OR EJECT", "THE SD CARD."},
     {"SD KARTIN DURUMUNA BAKIN,", "KARTI BAĞLAYIN VEYA", "GÜVENLE ÇIKARIN."}}},
-  {"PERSONAL", "KİŞİSEL", 2, {DEVICE_NAME, STARTUP},
-   {{"NAME YOUR DEVICE AND", "CUSTOMIZE STARTUP."},
-    {"CİHAZINIZA AD VERİN VE", "AÇILIŞI ÖZELLEŞTİRİN."}}},
+  {"PERSONAL", "KİŞİSEL", 3, {DEVICE_NAME, STARTUP, LOCK_SCREEN},
+   {{"DEVICE NAME, STARTUP", "AND LOCK SCREEN."},
+    {"CİHAZ ADI, AÇILIŞ VE", "KİLİT EKRANI."}}},
   {"SYSTEM", "SİSTEM", 3, {ABOUT, HELP, DIAGNOSTICS},
    {{"VIEW DEVICE INFORMATION", "AND GET HELP."},
     {"CİHAZ BİLGİLERİNİ VE", "YARDIMI GÖRÜNTÜLEYİN."}}},
@@ -793,6 +797,7 @@ void SettingsUi_Draw()
   drawList();
   if (!inside) return;
   if (diagnostics::page) return diagnostics::draw();
+  if (sel == LOCK_SCREEN) return displayAccess::settingsPanel(saveError);
   if (sel == DIAGNOSTICS) return diagnostics::line(16,itemName(DIAGNOSTICS),L("OPEN >","AÇ >"));
   if (sel == SAVER) return saverUI::draw();
   clip(PX0 - 4, 0, W, H);
@@ -963,6 +968,19 @@ void SettingsUi_Tap(int x, int y)
   if (x < DIV_X + 8 || sel == ITEM_COUNT) return;
   if (diagnostics::page) return;
   if (sel == DIAGNOSTICS) return diagnostics::selectPage(1);
+  if (sel == LOCK_SCREEN) {
+    if (x < 454 || x >= 622 || y < 43 || y >= 155 || (y-4)%39 >= 34) return;
+    auto next = displayAccess::ui.options;
+    switch ((y-4)/39) {
+      case 1: next.automatic = !next.automatic; break;
+      case 2: next.delayIndex = (next.delayIndex+1)%7; break;
+      case 3: next.button = !next.button; break;
+      default: return;
+    }
+    saveError = prefs.putUInt("lockUI",next.encode()) != 4;
+    if (!saveError) displayAccess::ui.options = next;
+    return;
+  }
   if (sel == SAVER) return saverUI::tap(x,y);
   if (sel == WIFI) {
     if (Net_SetupActive()) Net_TogglePortal();

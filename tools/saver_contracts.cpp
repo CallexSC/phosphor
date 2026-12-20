@@ -79,7 +79,7 @@ void Apps_Touch(bool,int,int){++leaks;}
 bool consumeDown,display_on_=true;
 constexpr int LOW=0,PWR_PIN=1;
 int digitalRead(int){return 1;}
-struct Wake {bool touchAllowed(bool,uint32_t){return true;}} wake_;
+struct FakeWake {bool off=false;bool touchAllowed(bool,uint32_t){return true;}} wake_;
 void deliberateWake(){display_on_=true;}
 
 // Deterministic ESP32 and storage inputs for the production sampler.
@@ -140,6 +140,7 @@ void saveFrame(const char *name){
 void capture(const char *name){
   clear();
   drawList();
+  if(sel==LOCK_SCREEN) displayAccess::settingsPanel(saveError);
   if(sel==SAVER) saverUI::draw();
   else if(sel==CLOCK || sel==THEME) panel();
   theme::decorate();
@@ -160,15 +161,74 @@ void checkActivation(bool enabled){
 int main(){
   using namespace saver;
   vfd::begin(pixels);
-  BootButton boot;
-  assert(!boot.poll(true,0) && !boot.poll(false,3) && !boot.poll(false,33));
-  assert(!boot.poll(true,40) && !boot.poll(false,64) && !boot.poll(true,66));
-  assert(!boot.poll(false,80) && boot.poll(false,110)==BootButton::Tap);
-  assert(!boot.poll(true,200) && !boot.poll(true,5199));
-  assert(boot.poll(true,5200)==BootButton::Hold && !boot.poll(true,5250));
-  assert(!boot.poll(false,5300) && !boot.poll(false,5330));
-  assert(!boot.poll(true,UINT32_MAX-10) && !boot.poll(false,15));
-  assert(boot.poll(false,45)==BootButton::Tap);
+  {
+    using namespace displayAccess;
+    BootButton boot;
+    assert(!boot.poll(true,0,Normal) && !boot.poll(false,3,Normal) && !boot.poll(false,33,Normal));
+    assert(!boot.poll(true,40,Normal) && !boot.poll(false,64,Normal) && !boot.poll(true,66,Normal));
+    assert(!boot.poll(false,80,Normal) && !boot.poll(false,110,Normal));
+    assert(!boot.poll(false,380,Normal) && boot.poll(false,381,Normal)==BootButton::Tap);
+    assert(!boot.poll(true,500,Normal) && !boot.poll(true,3499,Normal));
+    assert(boot.poll(true,3500,Normal)==BootButton::Hold && !boot.poll(true,3550,Level));
+    assert(!boot.poll(false,3600,Level) && !boot.poll(false,3630,Level) && !boot.poll(false,4000,Level));
+    assert(!boot.poll(true,UINT32_MAX-10,Dark) && !boot.poll(false,15,Dark));
+    assert(!boot.poll(false,45,Dark) && !boot.poll(true,315,Dark));
+    assert(!boot.poll(false,340,Dark) && boot.poll(false,370,Dark)==BootButton::Double);
+    assert(!boot.poll(true,400,Dark) && !boot.poll(false,450,Dark));
+    assert(!boot.poll(false,480,Dark) && !boot.poll(false,800,Locked));
+    assert(!boot.poll(true,900,Normal) && boot.poll(true,925,Alert,true)==BootButton::Tap);
+    assert(!boot.poll(false,930,Normal) && !boot.poll(false,970,Normal));
+    assert(!boot.poll(true,1010,Normal) && !boot.poll(false,1040,Normal));
+    assert(!boot.poll(false,1440,Normal));
+    assert(ui.button(BootButton::Double,Normal)==Nothing && ui.button(BootButton::Hold,Alert)==Acknowledge);
+    assert(ui.button(BootButton::Hold,Dark)==Wake && ui.button(BootButton::Tap,Level)==Dismiss);
+    assert(!ui.options.automatic && ui.options.delayIndex==3 && ui.options.button);
+    ui.activity=UINT32_MAX-100;
+    ui.options.automatic=true;
+    ui.options.delayIndex=0;
+    assert(!ui.due(29898) && ui.due(29899));
+    accessAction(ui.button(BootButton::Tap,Normal));
+    assert(!display_on_ && ui.locked);
+    poll(true,60,90);poll(true,610,90);poll(false,0,0);
+    assert(!display_on_ && ui.locked && !leaks);
+    ui.options.button=false;
+    accessAction(ui.button(BootButton::Double,Dark));
+    assert(display_on_ && ui.locked && ui.button(BootButton::Double,Locked)==Nothing);
+    poll(true,320,90);poll(true,615,90);poll(false,0,0);
+    poll(true,50,90);poll(true,240,90);poll(false,0,0);
+    assert(ui.locked && ui.position(nowMs+90)==95 && !ui.position(nowMs+180));
+    poll(true,55,90);poll(true,330,3);poll(true,590,90);poll(false,0,0);
+    assert(ui.locked && !leaks);
+    poll(true,55,90);poll(true,590,90);poll(false,0,0);
+    assert(!ui.locked && !leaks && !ui.due(nowMs));
+    ui.options.button=true;
+    accessAction(Sleep);
+    accessAction(ui.button(BootButton::Double,Dark));
+    assert(display_on_ && !ui.locked);
+    accessAction(ui.button(BootButton::Hold,Normal));
+    poll(true,60,100);poll(true,600,100);assert(!writesBright);
+    poll(false,0,0); assert(writesBright==1 && brightness_pct_>95);
+    poll(true,500,30);poll(false,0,0);assert(!ui.level && !leaks);
+    accessAction(Adjust);
+    nowMs+=8000;tick({});assert(!ui.level);
+    auto oldNow=nowMs;
+    engine.current=1;
+    nowMs+=22000;tick({});
+    assert(!display_on_ && ui.locked && !engine.current);
+    for(int i=0;i<2;++i){
+      ringing=i==0;
+      phase=i ? Phase::Done : Phase::Idle;
+      tick({});
+      assert(display_on_ && ui.locked && ui.restoreDark);
+      if(i) accessAction(ui.button(BootButton::Tap,Alert));
+      else {poll(true,100,100);poll(false,0,0);}
+      tick({});
+      assert(!Gadget_Alert() && ui.locked && !display_on_ && !leaks);
+    }
+    accessAction(Unlock);
+    nowMs=oldNow-8000;
+    ui={};
+  }
   assert(diagnostics::loadPercent(750000,1000000)==25);
   assert(diagnostics::loadPercent(1000001,1000000)<0);
   assert(diagnostics::percent({0,0})<0);
@@ -212,7 +272,7 @@ int main(){
       theme::cur=theme::Id(themeId);
       theme::apply();
       bool seen[ITEM_COUNT]={};
-      static_assert(roots==8 && ITEM_COUNT==20);
+      static_assert(roots==8 && ITEM_COUNT==21);
       for(int i=0;i<roots;++i){
         navigate(i,false);
         int scroll=top;
@@ -241,6 +301,29 @@ int main(){
         for(int j=0;j<categories[i].count;++j){
           tapAt(50,ROW_Y+(j+1)*ROW_H);
           assert(sel==categories[i].items[j] && !seen[sel]);
+          if(sel==LOCK_SCREEN){
+            auto &u=displayAccess::ui;
+            snprintf(name,sizeof name,"access-settings-%d",themeId);
+            capture(name);
+            tapAt(530,58);tapAt(530,96);tapAt(530,137);
+            auto saved=displayAccess::Options::decode(prefs.saved);
+            assert(saved.automatic && !saved.button && saved.delayIndex==4);
+            prefs.fail=true;tapAt(530,58);prefs.fail=false;
+            assert(saveError && u.options.automatic);
+            u={};
+            for(int k=0;k<6;k++){
+              u.dragging=true;
+              u.offset=k==4 ? 235 : k==5 ? 490 : 0;
+              displayAccess::lockPanel("PHOSPHOR","20:26",lang?"20 ARA 2026":"20 DEC 2026",83,true,k*240);
+              theme::decorate();
+              snprintf(name,sizeof name,"access-lock-%d-%d",themeId,k);
+              saveFrame(name);
+            }
+            u={};
+            displayAccess::brightness(70);
+            snprintf(name,sizeof name,"access-level-%d",themeId);
+            saveFrame(name);
+          }
           if(sel==DIAGNOSTICS){
             namespace diag=diagnostics;
             assert(diag::page==1 && diag::offset==0);
