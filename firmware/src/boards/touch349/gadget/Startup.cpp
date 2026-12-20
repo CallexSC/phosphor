@@ -1,6 +1,6 @@
 #ifdef BOARD_TOUCH349
 #include "Startup.h"
-#include "RetroScene.h"
+#include "StartupMovie.h"
 #include "../../../core/Assets.h"
 #include "Vfd.h"
 #include "../../../core/Release.h"
@@ -95,26 +95,51 @@ void deck()
 }
 }
 
-// Both approved GIFs repeat 80, 90, 80 ms. Use absolute deadlines so
-// a late display update never shifts all later frames.
-static unsigned frameAt(uint8_t raw, uint32_t ms)
+static moviefile::Movie clip{};
+static moviefile::Dictionary *workspace;
+static int rendered = -1;
+static uint32_t endMs;
+
+static moviefile::Movie lookup(uint8_t raw)
 {
-  if (raw & Static) return style(raw) == Crash ? 26 : 12;
-  unsigned within = ms % 250;
-  return ms / 250 * 3 + (within >= 80) + (within >= 170);
+  uint32_t size = 0;
+  auto *data = assets::find(style(raw) == Crash ? "crash" : "cereal", &size);
+  return {data, size};
 }
 
-static void frameName(char (&name)[16], uint8_t raw, unsigned frame)
+static moviefile::Dictionary *openMovie(moviefile::Movie file)
 {
-  snprintf(name, sizeof(name), "%s%02u", style(raw) == Crash ? "crash" : "cereal", frame);
+  if (!file.data) return nullptr;
+  auto *d = static_cast<moviefile::Dictionary *>(ps_malloc(sizeof(moviefile::Dictionary)));
+  if (d && !file.valid(*d)) { free(d); return nullptr; }
+  return d;
 }
 
 bool available(uint8_t raw)
 {
   if (!movie(raw)) return true;
-  char name[16];
-  frameName(name, raw, frameAt(raw, 0));
-  return assets::find(name, nullptr) != nullptr;
+  auto *d = openMovie(lookup(raw));
+  if (!d) return false;
+  free(d);
+  return true;
+}
+
+static bool mapped()
+{
+  // Assets are immutable until the updater unmaps the partition.
+  return assets::ok();
+}
+
+static int selected(uint32_t ms)
+{
+  return (options & Static) ? clip.still() : clip.frameAt(ms);
+}
+
+bool unchanged()
+{
+  if (!visible || !workspace || firstFramePending || !mapped()) return false;
+  const uint32_t ms = millis() - started;
+  return ms < endMs && selected(ms) == rendered;
 }
 
 uint8_t next(uint8_t raw)
@@ -125,13 +150,22 @@ uint8_t next(uint8_t raw)
   return order[i] | (raw & 12);
 }
 
-static unsigned rendered;
 uint32_t interval() { return movie(options) ? 0 : 50; }
 bool active() { return visible; }
 
 void begin(uint8_t raw, bool preview)
 {
-  if (!custom(raw) || !available(raw)) { cancel(); return; }
+  cancel();
+  if (!custom(raw)) return;
+  endMs = duration(raw);
+  if (movie(raw)) {
+    auto file = lookup(raw);
+    workspace = openMovie(file);
+    if (!workspace) return;
+    clip = file;
+    rendered = -1;
+    if (!(raw & Static)) endMs = clip.duration();
+  }
   options = raw;
   testing = preview;
   if (style(raw) == System) measure();
@@ -142,6 +176,11 @@ void begin(uint8_t raw, bool preview)
 bool cancel()
 {
   if (!visible) return false;
+  if (workspace) {
+    free(workspace);
+    workspace = nullptr;
+    clip = {};
+  }
   visible = firstFramePending = false;
   state.dirty = true;
   return true;
@@ -154,8 +193,8 @@ void tick(bool interrupted)
   if (interrupted || state.mode != expected) { cancel(); return; }
   if (firstFramePending) return;
   const uint32_t ms = millis() - started;
-  if (ms >= duration(options)) cancel();
-  else if (movie(options) && frameAt(options, ms) != rendered) state.dirty = true;
+  if (ms >= endMs || (workspace && !mapped())) cancel();
+  else if (workspace && selected(ms) != rendered) state.dirty = true;
 }
 
 void draw()
@@ -168,14 +207,17 @@ void draw()
     firstFramePending = false;
   }
   const uint32_t ms = now - started;
-  if (movie(options)) {
-    char name[16];
-    rendered = frameAt(options, ms);
-    frameName(name, options, rendered);
-    if (ms >= duration(options) || !RetroFrame_Draw(name, canvas())) {
-      clear();
-      cancel();  // discard partial output and redraw the underlying mode
+  if (workspace) {
+    if (ms < endMs && mapped()) {
+      const int target = selected(ms);
+      if (target == rendered) return;
+      if (clip.draw(target, rendered, *workspace, canvas())) {
+        rendered = target;
+        return;
+      }
     }
+    clear();
+    cancel();
     return;
   }
   clear();

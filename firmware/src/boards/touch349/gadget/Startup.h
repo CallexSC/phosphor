@@ -11,10 +11,10 @@ constexpr bool movie(uint8_t raw) { return style(raw) >= Crash; }
 constexpr bool custom(uint8_t raw) { return movie(raw) || style(raw) == System || style(raw) == Kidd; }
 uint8_t next(uint8_t raw);
 bool available(uint8_t raw);
+bool unchanged();
 uint32_t interval();
 constexpr uint32_t scanEnd = 2000;
 constexpr uint32_t duration(uint8_t raw) {
-  if (movie(raw) && !(raw & Static)) return style(raw) == Crash ? 4330 : 2080;
   return style(raw) == Kidd && !(raw & Static) ? scanEnd + 3000 : 2200;
 }
 enum class Phase { Scan, Deck, Welcome };

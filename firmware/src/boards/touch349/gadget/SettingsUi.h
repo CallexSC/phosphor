@@ -8,6 +8,7 @@
 #include <Arduino.h>
 
 uint8_t SettingsUi_Startup();
+void SettingsUi_StartupFallback();
 void SettingsUi_LoadSaver();
 void SettingsUi_Draw();
 void SettingsUi_Tap(int x, int y);

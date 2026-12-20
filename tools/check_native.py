@@ -54,12 +54,9 @@ with tempfile.TemporaryDirectory() as work:
     ui = body(gadget / "SettingsUi.cpp")
     net = body(core / "net.cpp")
     identity = net[net.index("static bool normalizeName"):net.index("static bool authorized")]
-    retro = body(gadget / "RetroScene.cpp")
     crc = test[test.index("uint32_t esp_crc32_le"):test.index("#define strncasecmp")]
     startup = "\n".join([identity, body(core / "Release.h"), body(gadget / "Startup.h"),
-                         retro[retro.index("namespace art {"):retro.index("using px::rgb")],
-                         retro[retro.index("bool parse("):retro.index("const art::Image *image(")],
-                         retro[retro.index("bool RetroFrame_Draw"):retro.index("bool RetroPicture_Draw")],
+                         body(gadget / "StartupMovie.h"),
                          body(gadget / "Startup.cpp"),
                          ui[ui.index("static uint8_t startupOptions"):ui.index("int SettingsUi_CycleMin()")]])
     fixture = (root / "tools/startup_contracts.cpp").read_text(encoding="utf-8")
@@ -78,6 +75,11 @@ with tempfile.TemporaryDirectory() as work:
             name, offset, size = unpack_from("<24sII", data, 28 + i * 32)
             if name.startswith((b"crash", b"cereal")):
                 Path(work, name.rstrip(b"\0").decode()).write_bytes(data[offset:offset+size])
+    else:
+        from startup_assets import encode
+        for name, count in (("crash", 52), ("cereal", 25)):
+            seq = [((80, 90, 80)[i % 3], bytes([i % 16]) * (640*172)) for i in range(count)]
+            Path(work, name).write_bytes(encode(seq, list(range(16)), count//2))
     subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=30)
     if gifs:
         for name, rgb in sources(gifs):

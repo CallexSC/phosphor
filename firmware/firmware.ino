@@ -165,10 +165,13 @@ void setup()
   readSensors();
 
   uint8_t presentation = SettingsUi_Startup();
-  if (!startup::available(presentation)) presentation = startup::Classic;
   if (startup::style(presentation) == startup::Classic) board().showNotice("Phosphor", "Starting...");
   Net_Begin();
   startup::begin(presentation, false);  // Net_Begin loaded the local identity
+  if (startup::movie(presentation) && !startup::active()) {
+    SettingsUi_StartupFallback();
+    board().showNotice("Phosphor", "Starting...");
+  }
   // Audio starts in its own task: if a codec ever hangs, the screen, HTTP API and OTA keep working.
   if (xTaskCreatePinnedToCore(audioInitTask, "audio_init", 6144, nullptr, 3, nullptr, 0) != pdPASS)
     Diag_Event(DiagEvent::TaskFailed, (int32_t)DiagTask::AudioInit);

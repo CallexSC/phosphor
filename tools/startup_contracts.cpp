@@ -73,48 +73,75 @@ struct {
   int putUChar(const char*,uint8_t v) { if(fail)return 0; saved=v; return 1; }
 } prefs;
 // CRC
+bool failAllocation;
+void *ps_malloc(size_t n) { return failAllocation ? nullptr : malloc(n); }
 namespace assets {
 bool missing;
-int corrupt;
-std::string last;
+bool ok() { return !missing; }
+std::vector<uint8_t> data[2];
 const uint8_t *find(const char *name,uint32_t *size) {
   if(missing)return nullptr;
-  last=name;
-  static std::vector<uint8_t> data;
-  if(std::getenv("PHOSPHOR_TEST_GIFS")) {
+  auto &bytes=data[!strcmp(name,"cereal")];
+  if(bytes.empty()) {
     std::ifstream input(name,std::ios::binary|std::ios::ate);
     assert(input);
-    data.resize(size_t(input.tellg()));
+    bytes.resize(size_t(input.tellg()));
     input.seekg(0);
-    input.read(reinterpret_cast<char*>(data.data()),data.size());
-    if(corrupt)data.resize(data.size()-4);
-  } else {
-    data={128,2,172,0,1,1,16,0,96,3,0,0};
-    data.resize(44);
-    for(int left=640*172;left>0;left-=255) {
-      data.push_back(left>255 ? 255 : left);
-      data.push_back(0);
-    }
+    input.read(reinterpret_cast<char*>(bytes.data()),bytes.size());
   }
-  if(corrupt==2)data[45]=16;
-  if(corrupt==3)data[44]=0;
-  if(corrupt==4)data[data.size()-2]^=1;
-  if(corrupt==5)data[8]^=1;
-  if(corrupt || !std::getenv("PHOSPHOR_TEST_GIFS")) {
-    uint32_t crc=esp_crc32_le(0,data.data(),data.size());
-    data.resize(data.size()+4);
-    memcpy(data.data()+data.size()-4,&crc,4);
-  }
-  if(corrupt==1)data.resize(11);
-  if(corrupt==6)data[12]^=1;
-  if(size)*size=uint32_t(data.size());
-  return data.data();
+  *size=uint32_t(bytes.size());
+  return bytes.data();
 }
 }
 // PRODUCTION
 void movies() {
   using namespace startup;
   for(uint8_t raw : {16,17}) {
+    assert(available(raw));
+    auto &data=assets::data[raw-16];
+    const auto good=data;
+    failAllocation=true;assert(!available(raw));begin(raw,false);assert(!active());
+    failAllocation=false;
+    for(int test=0;test<16;test++) {
+      data=good;
+      switch(test) {
+        case 0:data.resize(11);break;
+        case 1:data.pop_back();break;
+        case 2:data[16]^=1;break;
+        case 3:data[0]^=1;break;
+        case 4:data[4]^=1;break;
+        case 5:data[8]=129;break;
+        case 6:data[10]=255;break;
+        case 7:data[12]^=1;break;
+        case 8:data[48]^=1;break;
+        case 9:memset(data.data()+52,255,4);break;
+        case 10:memset(data.data()+56,0,2);break;
+        case 11:data[58]=1;break;
+        case 12:data[moviefile::u32(data.data()+48)]|=31;break;
+        case 13:data[60]^=1;break;
+        case 14:data[70]=2;break;
+        case 15:memset(data.data()+52,0,4);break;
+      }
+      if(test>=3) {
+        auto crc=esp_crc32_le(0,data.data(),data.size()-4);
+        memcpy(data.data()+data.size()-4,&crc,4);
+      }
+      assert(!available(raw) && !available(raw|Static));
+      begin(raw,true);assert(!active() && !workspace);
+    }
+    data=good;
+    // A valid timing and still change must drive playback without code changes.
+    data[56]+=10;
+    data[68]-=10;
+    data[10]=1;
+    auto crc=esp_crc32_le(0,data.data(),data.size()-4);
+    memcpy(data.data()+data.size()-4,&crc,4);
+    state.mode=Mode::Clock;
+    begin(raw,false);draw();now+=89;tick(false);assert(unchanged());
+    ++now;tick(false);draw();assert(rendered==1);
+    begin(raw|Static,false);draw();assert(rendered==1);cancel();
+    data=good;
+    std::vector<uint32_t> hashes;
     for(bool preview : {false,true}) {
       state.mode=preview ? Mode::Settings : Mode::Clock;
       now=UINT32_MAX-10050;
@@ -124,30 +151,38 @@ void movies() {
       for(unsigned i=0;i<count;++i) {
         char name[16];
         snprintf(name,sizeof(name),"%s%02u",raw==16?"crash":"cereal",i);
-        assert(active() && assets::last==name);
+        assert(active() && rendered==int(i) && unchanged());
+        auto hash=esp_crc32_le(0,reinterpret_cast<uint8_t*>(vfd::pixels),sizeof(vfd::pixels));
+        if(!preview)hashes.push_back(hash);
+        else assert(hashes[i]==hash);
         if(!preview && std::getenv("PHOSPHOR_TEST_GIFS"))
           std::ofstream(std::string(name)+".raw",std::ios::binary).write(
             reinterpret_cast<char*>(vfd::pixels),sizeof(vfd::pixels));
         now+=(i%3==1?89:79);
         state.dirty=false;tick(false);assert(active() && !state.dirty);
-        ++now;tick(false);assert(state.dirty);draw();
+        ++now;tick(false);assert(state.dirty && !unchanged());draw();
       }
       assert(!active());
       begin(raw,preview);assert(cancel());
       begin(raw,preview);tick(true);assert(!active());
       begin(raw,preview);draw();now+=500;draw();begin(raw,preview);draw();
-      assert(assets::last.substr(assets::last.size()-2)=="00");
+      assert(rendered==0);
+      unsigned elapsed=0;
+      for(unsigned i=1;i<count;++i) {
+        elapsed+=(i%3==2 ? 90 : 80);
+        if(i%5 && i!=count-1)continue;
+        now=started+elapsed;tick(false);draw();
+        assert(rendered==int(i) && hashes[i]==esp_crc32_le(0,reinterpret_cast<uint8_t*>(vfd::pixels),sizeof(vfd::pixels)));
+      }
       tick(true);assert(!active());
       begin(raw|Static,preview);draw();now+=2199;tick(false);assert(active());
-      ++now;tick(false);assert(!active());
+      assert(rendered==int(count/2) && unchanged());
+      assert(hashes[count/2]==esp_crc32_le(0,reinterpret_cast<uint8_t*>(vfd::pixels),sizeof(vfd::pixels)));
+      ++now;tick(false);assert(!active() && !workspace);
       assets::missing=true;begin(raw,preview);assert(!active());
       assets::missing=false;begin(raw,preview);draw();
       assets::missing=true;now+=80;draw();assert(!active());assets::missing=false;
-      for(int i=1;i<=6;++i){
-        assets::corrupt=i;begin(raw,preview);draw();assert(!active() && state.dirty);
-        for(auto p:vfd::pixels)assert(!p);
-      }
-      assets::corrupt=0;
+      assert(!workspace);
     }
   }
 }
@@ -262,7 +297,11 @@ int main() {
     startupTap(60);
   }
   startupTap(12); assert(style(SettingsUi_Startup())==Classic);
-  assets::missing=true;assert(next(None)==Classic);assets::missing=false;
+  assets::missing=true;assert(next(None)==Classic);
+  prefs.saved=16|Static|Anonymous;
+  SettingsUi_Startup();startupTap(145);
+  assert(!active() && style(startupOptions)==Classic && prefs.saved==(16|Static|Anonymous));
+  assets::missing=false;
   movies();
   state.mode=Mode::Clock;
   state.name=std::string(64,'x');

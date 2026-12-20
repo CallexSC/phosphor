@@ -163,6 +163,12 @@ uint8_t SettingsUi_Startup()
   return startupOptions;
 }
 
+void SettingsUi_StartupFallback()
+{
+  // Show the effective Classic style without overwriting the saved preference.
+  startupOptions &= startup::Static | startup::Anonymous;
+}
+
 static void startupTap(int y)
 {
   uint8_t value = startupOptions;
@@ -173,7 +179,11 @@ static void startupTap(int y)
     if (startup::movie(value)) return;
     value ^= startup::Anonymous;
   }
-  else return startup::begin(value, true);
+  else {
+    startup::begin(value, true);
+    if (!startup::active()) SettingsUi_StartupFallback();
+    return;
+  }
   startupError = prefs.putUChar("startup", value) != 1;
   if (!startupError) startupOptions = value;
 }

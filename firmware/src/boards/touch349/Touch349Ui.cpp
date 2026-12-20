@@ -259,6 +259,8 @@ static void drawMessagePage()
 void Touch349Board::render(const DateTime &now)
 {
   if (Gadget_Draws(state.mode)) {
+    // Clock ticks and unrelated dirty flags can request a duplicate movie transfer.
+    if (shown_ == canvas_ && !level_until_ms_ && !unfold_next_ && startup::unchanged()) return;
     Gadget_Render(now);
     pushCanvas();
     return;
