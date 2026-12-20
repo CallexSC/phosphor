@@ -1451,3 +1451,33 @@ Host-only opening and settled stills in `.git/round11-previews` from the MSVC sa
 R11.6–8 require design selection. Recommend retaining Classic, System, KIDD and None with their existing preference values and opt-outs. Verify new choices, invalid bytes, write failure, greeting bounds, static mode, both languages, preview, first draw, rollover and cancellation before the two firmware builds. No Round 11 build or archive at this checkpoint.
 
 On Wavy02 after consolidated deployment, check cold boot and Settings preview across themes, motion cadence, legibility, longest name, anonymous and static modes, preference retention, touch skip without click-through, alarm/timer and power interruption, seamless return, audio continuity and runtime memory margins. Earlier checks including §47 and protected qualification remain pending.
+
+## 49. Lab Round 11 — approved assets and R11.5 feasibility checkpoint
+
+Started at 46b33bc on christmas-2026. Only DEVNOTES changed since verified Round 6 source 8456933. Read the A3 handoff from 2048e8d per §39. Updated the operator's untracked On-Wavy plan in place. Retain CLASSIC by default, PHOSPHOR SYSTEM, KIDD MD-349 with Round 6 timing, and NONE/YOK as the opt-out. The operator approved CRASH OVERRIDE and CEREAL KILLER. Preserve startup bytes 0–15 including Static and Anonymous flags.
+
+### Host evidence
+
+Pillow 13.0.0 decoded both supplied 640 × 172 4-bit GIFs. Each uses 16 opaque colours and disposal 1 (retain previous frame). Composite partial updates before converting to the panel palette. Preserve the actual sequence of delays for one pass.
+
+|Source|Bytes|Frames (partial)|80 / 90 ms counts|Duration|SHA-256|
+|---|---:|---:|---:|---:|---|
+|crashoverride_640x172_4bit.gif|71849|52 (46)|35 / 17|4330 ms|a0c56e6db52d054b14c28a52c1fe0fcc2e9aafdda79cf5ee07232ab12c7a5ec1|
+|cerealkiller_640x172_4bit.gif|186473|25 (12)|17 / 8|2080 ms|0231a8ef658b795528a1e6a4f248361f643d97108b2edaddf42a2e21f2b6ff9d|
+
+No GIF decoder found in firmware or vendored libraries. Assets.cpp maps PHPK from flash. RetroScene.cpp reads indexed .img pictures using RGB565 palettes and byte pairs for run length and colour index. Two temporary local tools/pack_assets.py trials included all 76 baseline entries (932532 bytes).
+
+|Trial|Entries|Pack bytes|Increase|Free of 6291456|
+|---|---:|---:|---:|---:|
+|Raw GIFs under short names, storage only|78|1190921|258389|5100535|
+|One .img per composited frame, no timing metadata|153|3941632|3009100|2349824|
+
+For the second trial verified lossless RGB reindexing before RGB565 conversion, full index round trips with runs capped at 255 and byte equality of all packed entries. Temporary packs discarded. No production playback or device measurements. A narrow extension could share picture validation and expand runs directly into the existing canvas, avoiding the 220160-byte PSRAM background cache used by RetroPicture_Draw. No additional framebuffer or device GIF dependency expected. Validate pack offset arithmetic before reading, handle unmapping and reject malformed runs. Keep local conversion opt-in and separate from distributable builds.
+
+### Target conflict and active backlog
+
+The assignment specifies no PSRAM. The earlier Wavy02 report records 8 MB embedded PSRAM (§45), and build.ps1 selects PSRAM=opi. Touch349Board.cpp lines 97–115 require canvas_, scratch_ and anim_ in PSRAM (3 × 640 × 172 × 2 = 660480 bytes plus separate DMA buffers). Allocation failure returns before panel and Gadget initialization. Even one canvas exceeds the Round 6 compiler remainder of 202944 bytes. A PSRAM-free port would require display architecture changes outside Round 11. Confirm the existing PSRAM target or separately scope that port.
+
+The [mainframed/Hackers-Plymouth](https://github.com/mainframed/Hackers-Plymouth) attribution and §48 rights findings apply. No artwork redistribution grant established. Keep inputs, derivatives and any containing builds local pending clearance. No artwork added to Git or build/.
+
+R11.6–8 pending target resolution. Implement shared boot and preview, fallback and interruption handling, then verify timing including delayed draw and rollover, frame fidelity, malformed assets, repeated preview, cleanup, settings and Round 6 regressions. Run both builds and security checks only after host verification. No firmware changes, new dependencies, builds, deployment or provisioning at this checkpoint. Retain §48 physical checks including actual Wavy02 pacing, heap and display quality.
