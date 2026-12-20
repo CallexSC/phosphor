@@ -1397,3 +1397,9 @@ After separately authorized deployment of the development candidate with disposa
 6. Verify brightness, alarm acknowledgement, display wake, battery start, shutdown and Wi-Fi provisioning. Reserve destructive recovery tests for separate approval. No manual lock is expected.
 
 Local candidate only. No push, device operation, enrollment, protected hardware validation or release approval. Round 11 remains outside this assignment.
+
+### Round 6 targeted source review of 65b752e
+
+- **R6-F01** Horizontal navigation is an intentional exception to edge ownership. Touch349Board::trackGesture dispatches a qualifying horizontal swipe before Gadget_EdgeRelease, including from either reserved strip. Otherwise the edge consumes a drag once peak Manhattan travel reaches 20 px, even if it reverses, falls short or loses eligibility. The 34 px vertical volume threshold cannot be reached below that cutoff. Smaller movements remain taps or holds, so a tap on an MD-349 volume key can still adjust gain. See tools/saver_contracts.cpp lines 364–386.
+- **R6-F02** Apps_Tick only synchronizes the page and calls an optional tick. APP_MD349 has no tick. Radio.cpp radioTask continues serviceStorage and pump independently, including SD checks, browsing, decoding, EOF and fault handling. Shortcut return retains the same app. Horizontal exit clears returnPage in goPage. Alarm or timer replacement clears it in saverTick before Apps_Tick resumes. Priority over an active saver instead preserves the underlying page.
+- **Open prompt defect** During Settings over MD-349, the retained app still reports full_screen. Gadget.cpp lines 1305–1307 render the low-battery prompt based on the visible page, but line 1443 tests Apps_FullScreen() directly. If the prompt arrives during the overlay, a tap can reach Settings instead of accepting dimming. Source finding only. No firmware changes, rebuilds or hardware checks in this review.
