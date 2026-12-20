@@ -1351,3 +1351,49 @@ During B01 the operator suggested a bottom-edge upward swipe as a Settings short
 - Independent radio dancer geometry and MM / FF / Random / SLAY options remain deferred as described in §45.
 
 **Status:** Round 5 physical acceptance passed on Wavy02 (28/28). No protected-hardware acceptance or full release qualification is implied. Golden Master approval remains outstanding. The GitHub link change and gesture proposal are not implemented by this documentation update. Today's source changes are ready for the operator's Git push decision; no push is performed by this entry.
+
+## 47. Lab Round 6 — Navigation and everyday usability
+
+Started on christmas-2026 at ddac8de. Only documentation changed after the accepted Round 5 source 9dd16f7. The supplied untracked plan stays outside the commit. Historical A3 handoff from 2048e8d per §39. Source checkpoint 65b752e, version `v2.0.3-74-g65b752e`. No later round started.
+
+### Decisions and limits
+
+- **R6.1–R6.2** SettingsUi About now uses `https://github.com/CallexSC/phosphor` in both locales, including the newer-release layout. Pitch 1 fits the entire address inside the panel. The VFD font displays uppercase. Check legibility on glass. The local settings address remains separate. UpdateCheck.cpp still references the upstream notification manifest and site. Its comparison requires a plain release version and does not install firmware. The current Git-suffixed build is ineligible for that comparison. README badges, issue links, release notes and attestations, docs/index.html installer, source, license and star count refer to upstream. Do not treat those packages as fork builds. Revisit notification branding before a plain tagged release. No changes to attribution, copyright or GPL notices.
+- **R6.3–R6.5** Touch349Board records initial coordinates and maximum Manhattan travel. Gadget reserves y 156–171 for opening and y 0–15 for closing shortcut Settings only. Release needs at least 72 px toward the opposite edge and twice the horizontal displacement. Existing horizontal swipes win. Under 20 px of travel preserves tap/hold. Larger cancelled edge drags are consumed, including returns to origin. This keeps them away from volume and accidental taps. Non-edge vertical input retains its existing handler. The hold test now considers maximum travel, so a drag returning to its origin cannot become a hold.
+- Only physical ring-page contacts qualify. Agenda owns selection, private editing and consent. Running apps including games and tools, temporary displays, startup, active saver/preview, setup, low-battery prompts, alarms, timer completion and MD-349 confirmations are excluded. Fish Tank and other scenes remain eligible in ordinary navigation. Saver wake and startup cancellation still consume the entire contact. Top-edge return checks SettingsUi_Modal plus pending city and time-zone selections. Complete or cancel an editor first. Ordinary Settings entry, scrolling away from the top strip and horizontal navigation keep their existing semantics.
+- Return uses the originating mode. While covering MD-349, Gadget_Tick skips Apps_Tick page synchronization so Md349::enter does not clear the library/storage view or request Open again. Its tick callback is null. Media and SD owners keep running. Horizontal navigation abandons the shortcut, and existing priority transitions, page hiding and explicit media changes still apply. No new persisted preferences, tasks, timers, assets or heap buffers. Added fixed state consists of two modes, two flags and a travel counter.
+- **R6.6 complete, R6.7 deferred** Touch349Board::checkButtons debounces taps over 30 ms. BOOT (GPIO0) at reset is reserved for ROM download recovery. At runtime a tap acknowledges timer/alarm or steps brightness/wakes the display. Holding 5 s triggers Wi-Fi reset, suppressing the tap. Settings also has a two-hold reset path. PWR (GPIO16) is gated until startup release. Tap wakes, acknowledges timer/alarm or toggles display. Holding 3 s shuts down through the battery latch with USB dark-screen and wake guards. Holds fire while pressed. Both buttons are allocated. No safe spare short press, so no manual lock or unlock gesture and no change to automatic saver operation.
+- **R6.8** The original animated sequence was Scan, Deck (MD-349 DIGITAL AUDIO SYSTEM), Welcome (flag). Interpreted the request to remove the middle presentation by its visible title. The 2 s scan now goes directly to 3 s of flag/welcome, including anonymous mode. Static KIDD retains the original standalone deck for 2.2 s. First draw remains time zero. Confirm this interpretation during physical review.
+
+### Host verification
+
+Passed python -B tools/check_native.py (including storage variants, startup, Settings, saver, media, calendar and recovery), check_lab.py, all eight check_regressions.py cases, node tools/check_locations.js, node tools/check_agenda.js, Windows PowerShell tools/check_compiler_log.ps1 and Git whitespace checks. Extended saver_contracts.cpp / saver_fixture.py and startup_contracts.cpp with production gesture recognition, page timing, KIDD phase boundaries, delayed draw, rollover, cancellation, repeated return, short/reversed/diagonal motion, setup during a contact, mock modal and staged guards, conventional entry, saver dismissal and app tick checks. The host fixture substitutes peripherals and records dispatched gestures. It does not measure touch precision, actual gain, SD or playback continuity. Local PHOSPHOR_PREVIEWS output in `.git/round6-previews` includes scan.png, welcome.png and about.png with fixture identity and preview version.
+
+### Firmware evidence
+
+Windows PowerShell 5.1, Arduino CLI 1.6.0, ESP32 3.3.12, Python 3.14.6, esptool 5.7.0. One `.\build.ps1 -SkipLibraryInstall -ProtectedKey 0` followed by one `.\build.ps1 -SkipLibraryInstall`. No compiler warnings. Expected development ordinary NVS warning. Byte deltas against §45.
+
+|Variant|Compiler sketch|Application|OTA free|Static RAM|Assets|Compile / total seconds|
+|---|---:|---:|---:|---:|---:|---:|
+|Protected|2232846 (+652)|2232992 (+656)|2485600|124736 (+16)|932532 (0)|549.16 / 551.55|
+|Development|2229530 (+636)|2229680 (+640)|2488912|124736 (+16)|932532 (0)|521.52 / 523.85|
+
+Both below soft limits. Compiler RAM remainder 202944 bytes. Runtime heap, DMA, PSRAM, task stacks and storage occupancy remain unmeasured. Both passed check_artifacts.py, check_crash_privacy.py and check_storage_elf.py. Verified storage flags, version and fork URL in binaries, project panic ownership and absence of SDK dump writers, partition digest, application at 0x10000, two 4718592-byte OTA slots, full and merged image equality (16777216 bytes) and separate assets at 0x910000. All 76 asset entries and payloads outside the version field, bootloader, partition table and boot selector match §45. Development remains in build/. Verified archive copies and all manifest entries.
+
+|Local archive under .git|SHA-256 of SHA256SUMS|
+|---|---|
+|round6-protected-65b752e|342879921DD32A6AF48E5D3B5805DCEFB78528C61623C0104F0B1A4971A3B8ED|
+|round6-development-65b752e|7342B5C3929A4DAD1B0431737DD1D576C92DF341E61EDE06ADB5EECB520791B6|
+
+### Wavy02 acceptance pending
+
+After separately authorized deployment of the development candidate with disposable lab data, repeat the §46 checks and record these observations.
+
+1. Verify About version, fork address and local hostname in four themes and both languages. Check all 19 Settings entries, persistence, category summaries, Back and scroll restoration.
+2. Check animated and static KIDD at boot and in preview, name opt-out, cancellation, timer/alarm interruption and transition without a blank interval.
+3. Repeat bottom-up and top-down gestures on Clock, Fish Tank, Radio and MD-349. Try short, slow, reversed, diagonal and horizontal drags, taps, holds and near-edge starts. Check unchanged gain, track, library position and controls. Verify ordinary volume swipes outside the edge.
+4. Check conventional Settings scrolling, shortcut return, horizontal exits, password/name and time editors, staged location changes, SD confirmations, Agenda, games, setup and low-battery prompts. No unintended exit or activation.
+5. Exercise saver timeout, rotation, gyro, dismissal and preview with background streams and SD playback. Check remount/removal, alarms, notifications and repeated transitions while monitoring resource margins.
+6. Verify brightness, alarm acknowledgement, display wake, battery start, shutdown and Wi-Fi provisioning. Reserve destructive recovery tests for separate approval. No manual lock is expected.
+
+Local candidate only. No push, device operation, enrollment, protected hardware validation or release approval. Round 11 remains outside this assignment.
