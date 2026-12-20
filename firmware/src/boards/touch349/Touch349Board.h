@@ -153,6 +153,7 @@ class Touch349Board : public Board {
 
   uint32_t last_poll_ms_ = 0;
   bool skip_contact_ = false;
+  int touch_travel_ = 0;
   bool touching_ = false;
   int touch_x0_ = 0, touch_y0_ = 0, touch_x_ = 0, touch_y_ = 0;
   uint32_t touch_down_ms_ = 0;

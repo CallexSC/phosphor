@@ -8,15 +8,14 @@ constexpr uint8_t Static = 4, Anonymous = 8;
 constexpr uint8_t checked(uint8_t raw) { return raw < 16 ? raw : 0; }
 constexpr Style style(uint8_t raw) { return Style(checked(raw) & 3); }
 constexpr bool custom(uint8_t raw) { return style(raw) == System || style(raw) == Kidd; }
-constexpr uint32_t scanEnd = 2000, deckEnd = 5000;
+constexpr uint32_t scanEnd = 2000;
 constexpr uint32_t duration(uint8_t raw) {
-  return style(raw) == Kidd && !(raw & Static) ? 8000 : 2200;
+  return style(raw) == Kidd && !(raw & Static) ? scanEnd + 3000 : 2200;
 }
 enum class Phase { Scan, Deck, Welcome };
 constexpr Phase phase(uint8_t raw, uint32_t ms)
 {
-  return raw & Static ? Phase::Deck : ms < scanEnd ? Phase::Scan :
-         ms < deckEnd ? Phase::Deck : Phase::Welcome;
+  return raw & Static ? Phase::Deck : ms < scanEnd ? Phase::Scan : Phase::Welcome;
 }
 void begin(uint8_t raw, bool preview);
 bool cancel();

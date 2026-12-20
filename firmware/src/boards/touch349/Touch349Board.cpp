@@ -635,11 +635,13 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
     touch_x0_ = touch_x_ = x;
     touch_y0_ = touch_y_ = y;
     touch_down_ms_ = now_ms;
+    touch_travel_ = 0;
     // Consume the whole skipping contact, including a possible hold.
     skip_contact_ = Gadget_Contact(true) || startup::cancel();
     long_sent_ = skip_contact_;
     down_used_ = long_sent_;
     if (!down_used_) {
+      Gadget_EdgeBegin(y);
       Apps_Touch(true, x, y);
       down_used_ = Gadget_TouchDown(x, y);
     }
@@ -647,7 +649,8 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
     touch_x_ = x;
     touch_y_ = y;
     int moved = abs(x - touch_x0_) + abs(y - touch_y0_);
-    if (!long_sent_ && moved < 20 && now_ms - touch_down_ms_ >= LONG_PRESS_MS) {
+    if (moved > touch_travel_) touch_travel_ = moved;
+    if (!long_sent_ && touch_travel_ < 20 && now_ms - touch_down_ms_ >= LONG_PRESS_MS) {
       long_sent_ = true;
       Gadget_Gesture(Gesture::LongPress, touch_x0_, touch_y0_);
     }
@@ -659,6 +662,8 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
       // already acted (the hold, or the app at touch-down)
     } else if (abs(dx) >= SWIPE_MIN_PX && abs(dx) > abs(dy) * 6 / 5) {
       Gadget_Gesture(dx < 0 ? Gesture::SwipeLeft : Gesture::SwipeRight, touch_x0_, touch_y0_);
+    } else if (Gadget_EdgeRelease(dx, dy, touch_travel_)) {
+      // The edge owns cancelled vertical drags too.
     } else if (abs(dy) >= VSWIPE_MIN_PX && abs(dy) > abs(dx)) {
       Gadget_Gesture(dy < 0 ? Gesture::SwipeUp : Gesture::SwipeDown, touch_x0_, touch_y0_);
     } else {

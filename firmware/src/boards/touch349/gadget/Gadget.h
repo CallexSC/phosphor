@@ -2,7 +2,7 @@
 
 // The retro desk gadget on the 3.49 bar (design/retro, direction A): its own pages, swiped left/right, each drawn in
 // the VFD look: clock + alarm, radio, weather, aquarium, snow globe, countdown and a few ambient scenes.
-// Vertical swipes change the volume everywhere. The board feeds it gestures and button presses.
+// The board reserves eligible edge contacts before dispatching ordinary volume swipes.
 
 #include <Arduino.h>
 #include "../../../core/Board.h"
@@ -23,6 +23,8 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical = true);
 // then sends no tap, swipe or vertical swipe for this touch, only a LongPress if the finger stays.
 void Gadget_Notice();
 bool Gadget_Contact(bool down);  // true consumes the entire wake contact
+void Gadget_EdgeBegin(int y);
+bool Gadget_EdgeRelease(int dx, int dy, int travel);
 bool Gadget_TouchDown(int x, int y);
 // The pages of the swipe ring, for the settings: index 0..Gadget_PageCount()-1 in ring order (a page without content,
 // like Play before it has an app, is not listed). Clock and Settings can never be hidden.

@@ -85,10 +85,9 @@ void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait)
     now = first+1000; tick(false); draw(); assert(vfd::litBars == 30);
     now = first+1999; tick(false); draw(); assert(vfd::litBars == 60);
     for (unsigned t : {2000u,4999u}) {
-      now = first+t; tick(false); draw(); assert(saw("DIGITAL AUDIO SYSTEM"));
+      now = first+t; tick(false); draw();
+      assert(saw("WELCOME ABOARD") && saw("K I D D") && !saw("MD-349") && !saw("DIGITAL AUDIO SYSTEM"));
     }
-    now = first+5000; tick(false); draw();
-    assert(saw("WELCOME ABOARD") && saw("K I D D") && !saw("MD-349"));
   } else if (raw == System) {
     assert(saw("PHOSPHOR SYSTEM") && saw("123 MHz") && !saw("INTERNAL HEAP") && !saw(FW_VERSION));
     now = first+120; tick(false); draw();
@@ -98,7 +97,7 @@ void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait)
   } else {
     assert(saw("INTERNAL HEAP") && saw(FW_VERSION));
   }
-  unsigned end = raw == Kidd ? 8000 : 2200;
+  unsigned end = raw == Kidd ? 5000 : 2200;
   now = first+end-1; tick(false); assert(active()); draw();
   now = first+end; tick(false); assert(!active());
 }
@@ -141,7 +140,7 @@ int main() {
   now++; assert(!*Net_NameProposal());
   assert(!Net_SaveName(" -Desk_  --42! ") && prefs.stored=="desk-42" && state.name=="desk-42");
   state.mode=Mode::Settings;
-  begin(Kidd,true); draw(); now+=5000; draw(); assert(saw("desk-42")); cancel();
+  begin(Kidd,true); draw(); now+=2000; draw(); assert(saw("desk-42")); cancel();
   assert(!Net_SaveName("abcdefghijklmnopqrstuvwxyz0123456789") && state.name.size()==31);
   for (unsigned wait : {0u,850u,2300u,10000u}) {
     for (bool preview : {false,true}) {
@@ -152,10 +151,10 @@ int main() {
   checkFirstFrame(Kidd,false,UINT32_MAX-849,850); // first draw exactly at zero
   checkFirstFrame(Kidd,true,UINT32_MAX-900,850); // wraps during the sweep
   checkCancellation();
-  for (unsigned t : {1999u,2000u,5000u,7999u}) {
+  for (unsigned t : {1999u,2000u,4999u}) {
     state.mode=Mode::Clock;
     begin(Kidd|Anonymous,false); draw(); now+=t; tick(false); assert(active()); draw();
-    if(t>=5000) assert(saw("K I D D") && !saw("WELCOME"));
+    if(t>=2000) assert(saw("K I D D") && !saw("WELCOME"));
     tick(true); assert(!active());
   }
   for (int i=0;i<256;++i) {

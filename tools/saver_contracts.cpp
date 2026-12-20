@@ -38,22 +38,23 @@ struct Board {int displayOn(){return 1;} void setDisplayOn(bool){}};
 Board& board(){static Board b;return b;}
 bool Net_SetupActive(){return setup;}
 bool SettingsUi_Modal(){return modal;}
+bool staged;
+bool SettingsUi_CanReturn(){return !modal && !staged;}
 namespace player { bool modal(){return ::modal;} }
-namespace startup { bool active(){return false;} }
+int appTicks;
 bool Radio_On(){return true;}
 int Radio_Station(){return 0;}
 void Radio_Play(int){assert(false);}
 void Radio_RampVolume(int){assert(false);}
 bool pageInRing(int){return true;}
 int SettingsUi_CycleMin(){return 1;}
-int leaks, stirs;
+int leaks, stirs, lastGesture, touch_travel_;
 void Snowglobe_Stir(float){++stirs;}
 void resetPanel(){}
-namespace startup { bool cancel(){return false;} }
 bool touching_, skip_contact_, long_sent_, down_used_;
 int touch_x0_,touch_y0_,touch_x_,touch_y_;
 uint32_t touch_down_ms_;
-constexpr int LONG_PRESS_MS=650,SWIPE_MIN_PX=50,VSWIPE_MIN_PX=40;
+constexpr int LONG_PRESS_MS=650,SWIPE_MIN_PX=50,VSWIPE_MIN_PX=34;
 void Apps_Touch(bool,int,int){++leaks;}
 bool consumeDown,display_on_=true;
 bool bannerOn(){return false;}
@@ -65,16 +66,19 @@ void deliberateWake(){display_on_=true;}
 // PRODUCTION
 
 uint16_t pixels[W*H];
+void saveFrame(const char *name){
+  std::string path=std::string(settings::tr()?"tr-":"")+name+".raw";
+  auto f=fopen(path.c_str(),"wb");
+  assert(f && fwrite(pixels,sizeof pixels,1,f)==1);
+  fclose(f);
+}
 void capture(const char *name){
   clear();
   drawList();
   if(sel==SAVER) saverUI::draw();
   else if(sel==CLOCK || sel==THEME) panel();
   theme::decorate();
-  std::string path=std::string(settings::tr()?"tr-":"")+name+".raw";
-  auto f=fopen(path.c_str(),"wb");
-  assert(f && fwrite(pixels,sizeof pixels,1,f)==1);
-  fclose(f);
+  saveFrame(name);
 }
 
 // Compare the actual first button with the expected localized rendering.
@@ -344,7 +348,61 @@ int main(){
     pageTick();
     assert(state.mode!=Mode::Clock);
   }
+  engine={};
+  phase=Phase::Idle;
+  ringing=priorityOverlay=banner_prompt=setup=modal=consumeDown=false;
+  state.mode_until_ms=0;
+  auto drag=[](int y,int dy,int dx=0){
+    lastGesture=-1;
+    poll(true,300,y);
+    poll(true,300+dx,y+dy);
+    poll(false,300+dx,y+dy);
+    return lastGesture;
+  };
+  for(Mode m:{Mode::Clock,Mode::Aquarium,Mode::Radio,Mode::Md349}){
+    state.mode=m;
+    assert(drag(155,-80)==int(Gesture::SwipeUp));
+    assert(drag(40,80)==int(Gesture::SwipeDown));
+    assert(drag(156,-71)==-1 && state.mode==m);
+    assert(drag(156,-72,37)==-1 && state.mode==m);
+    assert(drag(160,-10,100)==int(Gesture::SwipeRight));
+    poll(true,300,160); poll(true,300,50); poll(true,300,160);
+    lastGesture=-1; poll(false,300,160); assert(lastGesture==-1);
+    modal=true;
+    assert(drag(160,-110)==-1 && state.mode==m);
+    modal=false;
+    poll(true,300,160); setup=true; pageTick(); setup=false;
+    poll(true,300,40); poll(false,300,40); assert(state.mode==m);
+    for(int repeat=0;repeat<2;++repeat){
+      assert(drag(156,-72,36)==-1 && state.mode==Mode::Settings && returnPage==m);
+      appTicks=0;
+      pageTick();
+      assert(appTicks==(m==Mode::Md349 ? 0 : 1));
+      assert(drag(16,90)==int(Gesture::SwipeDown));
+      staged=true;
+      assert(drag(15,100)==-1 && state.mode==Mode::Settings);
+      staged=false;
+      assert(drag(15,71)==-1 && state.mode==Mode::Settings);
+      assert(drag(15,72)==-1 && state.mode==m);
+    }
+  }
+  state.mode=Mode::Settings;
+  assert(drag(0,100)==int(Gesture::SwipeDown));
+  for(Mode m:{Mode::App,Mode::Agenda,Mode::Info}){
+    state.mode=m;
+    assert(drag(160,-100)==int(Gesture::SwipeUp) && state.mode==m);
+  }
+  state.mode=Mode::Aquarium;
+  SaverPreview();
+  assert(drag(160,-100)==-1 && !engine.current && state.mode==Mode::Aquarium);
   settings::turkish=false;
+  state.name="LAB";
+  startup::begin(startup::Kidd,false);
+  startup::draw();
+  nowMs+=1000; startup::draw(); saveFrame("scan");
+  nowMs+=1000; startup::draw(); saveFrame("welcome");
+  assert(drag(160,-100)==-1 && !startup::active() && state.mode==Mode::Aquarium);
+  clear(); about(); saveFrame("about");
   sample.valid=true;
   sample.sky=Sky::Clear;
   sample.temp=12; sample.wind=7; sample.humidity=70;

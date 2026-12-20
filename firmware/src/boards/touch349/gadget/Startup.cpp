@@ -81,14 +81,14 @@ void flag()
   else text("K I D D", 28, 44, 5, LIT_INK);
 }
 
-void deck(uint32_t ms)
+void deck()
 {
   text("K I D D", 18, 12, 3, LIT_INK);
   text("MD-349", 514, 12, 3, LIT_INK);
-  for (int i=0; i<60; ++i) rect(20+10*i, 43, 8, 4, (options & Static) || i<=int(ms/10) ? LIT : DIM);
+  for (int i=0; i<60; ++i) rect(20+10*i, 43, 8, 4, LIT);
   center("DIGITAL AUDIO SYSTEM", 62, 3, LIT_INK);
   center("INFORMATION IS FREE", 100, 2, LIT_INK);
-  if ((options & Static) && !(options & Anonymous) && state.name.length()) welcome(139, 2);
+  if (!(options & Anonymous) && state.name.length()) welcome(139, 2);
   else center(FW_VERSION, 142, 2, DIM_INK);
 }
 }
@@ -140,7 +140,7 @@ void draw()
         rect(20+10*i, 86-h, 7, 2*h, i*scanEnd < ms*60u ? LIT : GHOST);
       }
       break;
-    case Phase::Deck: deck(ms >= scanEnd ? ms-scanEnd : 0); break;
+    case Phase::Deck: deck(); break;
     case Phase::Welcome: {
       flag();
       if (!(options & Anonymous)) {

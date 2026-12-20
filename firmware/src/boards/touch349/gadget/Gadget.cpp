@@ -105,6 +105,9 @@ static bool alarm_on = false;
 static int alarm_h = 7, alarm_m = 30;
 saver::Engine saver::engine;
 static bool touching, priorityOverlay;
+static Mode returnPage = Mode::Settings; // Settings itself means ordinary navigation
+static Mode edgeOrigin;
+static bool edgeOwned, edgeAllowed;
 static uint32_t last_touch_ms, last_cycle_ms;
 
 const char *SaverName(uint8_t id)
@@ -1041,8 +1044,50 @@ static Mode presentation(Mode m)
   return saver::engine.current ? saver::page(saver::engine.current) : m;
 }
 
+static bool edgeReady()
+{
+  return !ringing && phase != Phase::Done && !priorityOverlay && !banner_prompt &&
+         !state.mode_until_ms && !startup::active() && !Net_SetupActive() &&
+         !saver::engine.current && !player::modal() && board().displayOn();
+}
+
+void Gadget_EdgeBegin(int y)
+{
+  edgeOwned = false;
+  edgeOrigin = state.mode;
+  if (edgeOrigin == Mode::Settings) {
+    edgeOwned = returnPage != Mode::Settings && y < 16;
+    edgeAllowed = edgeOwned && edgeReady() && SettingsUi_CanReturn();
+    return;
+  }
+  // Only ring pages. Agenda owns vertical scrolling and private editing.
+  if (y < H-16 || edgeOrigin == Mode::Agenda || ringing || phase == Phase::Done) return;
+  for (auto &p : PAGES) if (p.mode == edgeOrigin) {
+    edgeOwned = true;
+    edgeAllowed = edgeReady();
+    break;
+  }
+}
+
+bool Gadget_EdgeRelease(int dx, int dy, int travel)
+{
+  if (!edgeOwned || travel < 20) return false;
+  if (!edgeAllowed || edgeOrigin != state.mode || !edgeReady()) return true;
+  bool closing = edgeOrigin == Mode::Settings;
+  if (closing && !SettingsUi_CanReturn()) return true;
+  // A short, diagonal or reversed edge drag never falls through to volume or tap.
+  if ((closing ? dy : -dy) >= 72 && abs(dy) >= 2*abs(dx)) {
+    state.mode = closing ? returnPage : Mode::Settings;
+    returnPage = closing ? Mode::Settings : edgeOrigin;
+    state.dirty = true;
+  }
+  return true;
+}
+
 static void saverTick()
 {
+  if (state.mode != Mode::Settings) returnPage = Mode::Settings;
+  if (touching && edgeOwned && (state.mode != edgeOrigin || !edgeReady())) edgeAllowed = false;
   bool priority = ringing || phase == Phase::Done;
   if (!priority && priorityOverlay) {
     priorityOverlay = false;
@@ -1192,7 +1237,9 @@ void Gadget_Tick(const DateTime &now)
   startup::tick(ringing || phase == Phase::Done || Net_SetupActive() || banner_prompt);
   saverTick();
   if (!saver::engine.current && !priorityOverlay && phase != Phase::Done && !touching) autoPage();
-  Apps_Tick();
+  // Keep the MD-349 page alive underneath Settings. Its enter/leave callbacks
+  // reset navigation. Playback and SD work have independent owners.
+  if (returnPage != Mode::Md349) Apps_Tick();
   Study_Tick();
   Motion_Update();
 }
@@ -1304,6 +1351,7 @@ static void goPage(int dir, bool physical)
     idx = (idx + dir + PAGE_COUNT) % PAGE_COUNT;
   } while (!pageInRing(idx) || (!physical && Apps_Page(PAGES[idx].mode)));
   Mode next = PAGES[idx].mode;
+  returnPage = Mode::Settings;
   state.mode = next;
   state.mode_until_ms = 0;
   state.dirty = true;
@@ -1573,6 +1621,7 @@ String Gadget_Command(const String &name, const String &arg)
     }
   } else if (name == "menu") {
     // settings page at item N (help page after a dot: "8.3"), for screenshots
+    returnPage = Mode::Settings;
     SettingsUi_Select(arg.toInt(), arg.indexOf('.') > 0 ? arg.substring(arg.indexOf('.') + 1).toInt() : 0);
     state.mode = Mode::Settings;
   } else if (name == "snow") {

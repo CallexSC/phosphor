@@ -14,6 +14,8 @@ void SettingsUi_Tap(int x, int y);
 void SettingsUi_Step(int dir);  // +1 = next item, -1 = previous
 void SettingsUi_Select(int item, int help_page = 0);  // HTTP /cmd menu: for screenshots
 void SettingsUi_Hold();         // long press: on the Wi-Fi view, "change Wi-Fi" (asks to hold again within 5 s)
+// Edge dismissal must leave staged location choices and editors intact.
+bool SettingsUi_CanReturn();
 bool SettingsUi_Modal();
 bool SettingsUi_Busy();         // something changes on its own (a lookup, a note): redraw often
 void SettingsUi_Tick();         // main loop: discard stale previews and collect explicit IP lookup results

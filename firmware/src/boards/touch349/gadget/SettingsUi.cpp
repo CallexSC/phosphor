@@ -836,14 +836,15 @@ void SettingsUi_Draw()
   } else if (sel == ABOUT) {
     String host = String(Net_Hostname()) + ".local/settings";
     String news = String(L("NEW: ", "YENİ: ")) + UpdateCheck_Newer();
-    const char *p[4] = { "PHOSPHOR " FW_VERSION, L("MORE ON YOUR PHONE:", "TELEFONDAN DAHA FAZLASI:"), host.c_str(),
-                         "github.com/melihkoray/phosphor" };
+    const char *p[3] = { "PHOSPHOR " FW_VERSION, L("MORE ON YOUR PHONE:", "TELEFONDAN DAHA FAZLASI:"), host.c_str() };
     if (*UpdateCheck_Newer()) {  // a newer release is out: say so, with where to get it (the device never installs it)
       p[1] = news.c_str();
       p[2] = UpdateCheck_Site();
-      p[3] = host.c_str();
     }
-    drawLines(PHOSPHOR_LABEL, p, 4, true);
+    drawLines(PHOSPHOR_LABEL, p, 3, true);
+    if (*UpdateCheck_Newer()) text(host.c_str(), PX0, 120, 1, DIM_INK);
+    // Keep the full fork URL inside the 400 px panel in every theme.
+    text("https://github.com/CallexSC/phosphor", PX0, 136, 1, LIT_INK);
     text(PHOSPHOR_CONFIG, PX0, 32, 1, DIM_INK);
   } else {
     drawValue();
@@ -862,6 +863,11 @@ bool SettingsUi_Modal()
 {
   return wifiui::active() || wifiConfirming() || manual::editing || manual::forgetting ||
          manual::confirming || player::modal() || look == Look::Running || choosing;
+}
+
+bool SettingsUi_CanReturn()
+{
+  return !SettingsUi_Modal() && zoneIndex < 0 && city_idx < 0;
 }
 
 static void resetPanel()
