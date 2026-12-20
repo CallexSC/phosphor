@@ -1395,6 +1395,7 @@ After separately authorized deployment of the development candidate with disposa
 4. Check conventional Settings scrolling, shortcut return, horizontal exits, password/name and time editors, staged location changes, SD confirmations, Agenda, games, setup and low-battery prompts. No unintended exit or activation.
 5. Exercise saver timeout, rotation, gyro, dismissal and preview with background streams and SD playback. Check remount/removal, alarms, notifications and repeated transitions while monitoring resource margins.
 6. Verify brightness, alarm acknowledgement, display wake, battery start, shutdown and Wi-Fi provisioning. Reserve destructive recovery tests for separate approval. No manual lock is expected.
+7. On corrected development candidate `v2.0.3-77-g8456933`, play a track and note the MD-349 library position. Open shortcut Settings before the low-battery question appears. With the prompt visible, tap over an actionable row. Expect prompt dismissal, temporary 20% dim request and no row activation. Confirm the next tap works normally. Swipe back and check library position, uninterrupted sound, track progress and SD access. Check charging clears the temporary dim. Across separate prompt cycles check ordinary Clock acknowledgement, timeout without dimming and no hidden acknowledgement in full-screen MD-349 or Lamp.
 
 Local candidate only. No push, device operation, enrollment, protected hardware validation or release approval. Round 11 remains outside this assignment.
 
@@ -1403,3 +1404,25 @@ Local candidate only. No push, device operation, enrollment, protected hardware 
 - **R6-F01** Horizontal navigation is an intentional exception to edge ownership. Touch349Board::trackGesture dispatches a qualifying horizontal swipe before Gadget_EdgeRelease, including from either reserved strip. Otherwise the edge consumes a drag once peak Manhattan travel reaches 20 px, even if it reverses, falls short or loses eligibility. The 34 px vertical volume threshold cannot be reached below that cutoff. Smaller movements remain taps or holds, so a tap on an MD-349 volume key can still adjust gain. See tools/saver_contracts.cpp lines 364–386.
 - **R6-F02** Apps_Tick only synchronizes the page and calls an optional tick. APP_MD349 has no tick. Radio.cpp radioTask continues serviceStorage and pump independently, including SD checks, browsing, decoding, EOF and fault handling. Shortcut return retains the same app. Horizontal exit clears returnPage in goPage. Alarm or timer replacement clears it in saverTick before Apps_Tick resumes. Priority over an active saver instead preserves the underlying page.
 - **Open prompt defect** During Settings over MD-349, the retained app still reports full_screen. Gadget.cpp lines 1305–1307 render the low-battery prompt based on the visible page, but line 1443 tests Apps_FullScreen() directly. If the prompt arrives during the overlay, a tap can reach Settings instead of accepting dimming. Source finding only. No firmware changes, rebuilds or hardware checks in this review.
+
+### Low-battery prompt correction following e7a820f
+
+Source `8456933`, firmware `v2.0.3-77-g8456933`. Gadget.cpp now shares fullScreenApp(mode) between banner rendering and tap routing. Only Mode::App and app pages consult Apps_FullScreen(). A retained MD-349 under Settings therefore cannot veto the prompt tap. The existing acknowledgement clears the prompt, requests temporary dimming and returns before Settings dispatch. Eligibility, expiry, priority ordering, edge arbitration and global app semantics are unchanged. Reviewed adjacent touch-down, saver, startup, alarm/timer, Wi-Fi, private app and synthetic input guards. No other retained full-screen mismatch found. No new state, allocation or service changes.
+
+Extended tools/saver_fixture.py and tools/saver_contracts.cpp. The new acknowledgement assertion failed against the original handler and passed after the correction. Production dimTick, touch routing, Apps_Tick, syncPage and MD-349 lifecycle callbacks exercised with simulated peripherals. Verified first tap consumption, second tap dispatch, temporary 20% request, charging reset, Clock, hidden prompts on MD-349 and a full-screen menu app, timeout and return with library flag and index preserved, without extra Open or storage resets. A temporary combined run using the media fixture exercised serviceStorage and pump at five checkpoints across entry, prompt, tap and return. The simulated audio loop advanced with no extra stops and ready storage. Physical audio and display behavior remain pending.
+
+Passed check_native.py including both storage paths, check_lab.py, all eight check_regressions.py cases, check_locations.js, check_agenda.js, check_compiler_log.ps1 and Git whitespace checks. No preview exports. Exactly one native Windows PowerShell build each with `.\build.ps1 -SkipLibraryInstall -ProtectedKey 0` followed by `.\build.ps1 -SkipLibraryInstall`. No compiler warnings. Expected ordinary NVS development warning. Deltas in bytes against 65b752e.
+
+|Variant|Sketch|Application|OTA free|Static RAM|Assets|Compile / total seconds|
+|---|---:|---:|---:|---:|---:|---:|
+|Protected|2232930 (+84)|2233072 (+80)|2485520 (−80)|124736 (0)|932532 (0)|544.35 / 546.70|
+|Development|2229614 (+84)|2229760 (+80)|2488832 (−80)|124736 (0)|932532 (0)|522.50 / 524.95|
+
+Both passed check_artifacts.py, check_crash_privacy.py and check_storage_elf.py including panic ownership and absence of SDK dump writers. Verified storage flags, firmware identity, partition digest, both 4718592-byte OTA slots, application offset and merged/full equality at 16777216 bytes. Boot components, partitions and all 76 asset payloads match 65b752e. All measured resources remain below soft limits. Runtime margins remain unmeasured. Development left in build/. Verified archive copies and manifest entries.
+
+|Local directory under .git|SHA-256 of SHA256SUMS|
+|---|---|
+|round6-protected-8456933|0515B922425580E2A8676FD42FCE9C249DDEBB7837C19B35D7AE428E38D55A9C|
+|round6-development-8456933|1394B6DB8A34DCB516525166357C20FD9FA24583ADCA27A364E765286E086029|
+
+Source and compile correction complete. §47 Wavy02 checks including item 7 remain pending. No deployment, provisioning, push, release approval or subsequent round.
