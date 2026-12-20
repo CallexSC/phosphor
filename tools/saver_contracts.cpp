@@ -42,7 +42,8 @@ bool nightWindow(int,int&,int&){return false;}
 }
 struct Board {
   int dim=-1;
-  int displayOn(){return 1;}
+  bool lit=true;
+  int displayOn(){return lit;}
   void setDisplayOn(bool){}
   void setDim(int pct){dim=pct;}
   int dimLevel(){return dim;}
@@ -81,6 +82,52 @@ int digitalRead(int){return 1;}
 struct Wake {bool touchAllowed(bool,uint32_t){return true;}} wake_;
 void deliberateWake(){display_on_=true;}
 
+// Deterministic ESP32 and storage inputs for the production sampler.
+#define CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER 1
+#define CONFIG_FREERTOS_SMP 0
+constexpr int ESP_OK=0, MALLOC_CAP_INTERNAL=1, MALLOC_CAP_SPIRAM=2, MALLOC_CAP_8BIT=4;
+namespace diagnostics { int reads; }
+struct {
+  const char *getChipModel(){return "ESP32-S3";}
+  int getChipRevision(){return 2;}
+  int getCpuFreqMHz(){return 240;}
+} ESP;
+int esp_reset_reason(){++diagnostics::reads;return 1;}
+uint64_t esp_timer_get_time(){++diagnostics::reads;return uint64_t(nowMs)*1000;}
+uint32_t ulTaskGetIdleRunTimeCounterForCore(int i){return nowMs*(i?880u:710u);}
+float temperatureRead(){return 42.5f;}
+struct multi_heap_info_t {uint32_t total_free_bytes, minimum_free_bytes, largest_free_block;};
+void heap_caps_get_info(multi_heap_info_t *out,uint32_t caps){
+  ++diagnostics::reads;
+  assert(caps==5 || caps==6);
+  *out=caps==5 ? multi_heap_info_t{101200,79000,45056}:multi_heap_info_t{7241728,6955000,6815744};
+}
+uint32_t heap_caps_get_total_size(uint32_t caps){return caps==5?197600:8388608;}
+bool esp_psram_is_initialized(){return true;}
+uint32_t esp_psram_get_size(){return 8388608;}
+int esp_flash_get_physical_size(void*,uint32_t *n){*n=16777216;return ESP_OK;}
+struct esp_partition_pos_t {uint32_t address,size;};
+struct esp_image_metadata_t {uint32_t image_len;};
+struct Partition {uint32_t address,size; const char *label;};
+const Partition *esp_ota_get_running_partition(){
+  static Partition active{65536,4718592,"app0"};
+  return &active;
+}
+int esp_image_get_metadata(const esp_partition_pos_t *p,esp_image_metadata_t *m){
+  assert(p->address==65536);m->image_len=2231760;return ESP_OK;
+}
+int fsReads;
+int esp_littlefs_info(const char *label,uint32_t *total,uint32_t *used){
+  assert(!strcmp(label,"ffat"));++fsReads;*total=917504;*used=61440;return ESP_OK;
+}
+namespace assets {void usage(uint32_t &u,uint32_t &t){u=1275184;t=6291456;}}
+namespace media {enum class State {NoCard,Mounted,Ready,Empty,Ejecting};}
+namespace player {
+struct Snapshot {media::State card; struct {uint32_t capacity,available;} details;};
+media::State status=media::State::NoCard;
+Snapshot snapshot(){++diagnostics::reads;return {status,{32000,17000}};}
+}
+
 // PRODUCTION
 
 uint16_t pixels[W*H];
@@ -113,6 +160,18 @@ void checkActivation(bool enabled){
 int main(){
   using namespace saver;
   vfd::begin(pixels);
+  BootButton boot;
+  assert(!boot.poll(true,0) && !boot.poll(false,3) && !boot.poll(false,33));
+  assert(!boot.poll(true,40) && !boot.poll(false,64) && !boot.poll(true,66));
+  assert(!boot.poll(false,80) && boot.poll(false,110)==BootButton::Tap);
+  assert(!boot.poll(true,200) && !boot.poll(true,5199));
+  assert(boot.poll(true,5200)==BootButton::Hold && !boot.poll(true,5250));
+  assert(!boot.poll(false,5300) && !boot.poll(false,5330));
+  assert(!boot.poll(true,UINT32_MAX-10) && !boot.poll(false,15));
+  assert(boot.poll(false,45)==BootButton::Tap);
+  assert(diagnostics::loadPercent(750000,1000000)==25);
+  assert(diagnostics::loadPercent(1000001,1000000)<0);
+  assert(diagnostics::percent({0,0})<0);
   Engine e;
   assert(!e.tick(0,false,esp_random) && !e.tick(3600000,false,esp_random));
   e.config.enabled=true;
@@ -153,7 +212,7 @@ int main(){
       theme::cur=theme::Id(themeId);
       theme::apply();
       bool seen[ITEM_COUNT]={};
-      static_assert(roots==8 && ITEM_COUNT==19);
+      static_assert(roots==8 && ITEM_COUNT==20);
       for(int i=0;i<roots;++i){
         navigate(i,false);
         int scroll=top;
@@ -182,6 +241,53 @@ int main(){
         for(int j=0;j<categories[i].count;++j){
           tapAt(50,ROW_Y+(j+1)*ROW_H);
           assert(sel==categories[i].items[j] && !seen[sel]);
+          if(sel==DIAGNOSTICS){
+            namespace diag=diagnostics;
+            assert(diag::page==1 && diag::offset==0);
+            auto &d=diag::data;
+            int priorFs=fsReads;
+            for(int k=1;k<=5;++k){
+              tapAt(50,ROW_Y+(k-diag::offset)*ROW_H);
+              assert(diag::page==k);
+              int before=diag::reads;
+              clear(); drawList(); diag::draw(); diag::draw();
+              assert(diag::reads==before+1);
+              if(k==1){
+                assert(d.load[0]==-1 && d.load[1]==-1);
+                nowMs+=1000; clear(); drawList(); diag::draw();
+                assert(diag::reads==before+2 && d.load[0]==29 && d.load[1]==12);
+              }
+              if(k==2) assert(d.heap.used==96400);
+              if(k==3) assert(d.heap.used==1146880 && d.physical==8388608);
+              theme::decorate();
+              snprintf(name,sizeof name,"diagnostic-%d-%d",themeId,k);
+              saveFrame(name);
+              if(k==4){
+                auto *v=d.volumes;
+                assert(v[0].used==2231760 && v[1].used==1275184 && v[2].used==61440);
+                assert(!v[3].total);
+                player::status=media::State::Ready;
+                nowMs+=1000; diag::draw();
+                assert(v[3].total==32000 && v[3].used==15000);
+                player::status=media::State::Ejecting;
+                nowMs+=1000; diag::draw();
+                assert(!v[3].total && fsReads==priorFs+1);
+                player::status=media::State::NoCard;
+              }
+            }
+            int reads=diag::reads;
+            board().lit=false;
+            diag::draw();
+            assert(!diag::fresh && diag::reads==reads);
+            board().lit=true;
+            tapAt(50,ROW_Y);
+            diag::draw();
+            assert(diag::reads==reads);
+            assert(!diag::page && inside && row==j+1 && root==i && top==scroll);
+            brightnessPanel(70);
+            snprintf(name,sizeof name,"brightness-%d",themeId);
+            saveFrame(name);
+          }
           seen[sel]=true;
           assert(textWidth(itemName(Item(sel)),2)<DIV_X-LIST_X-20);
         }
@@ -468,9 +574,8 @@ int main(){
   assert(drag(160,-100)==-1 && !engine.current && state.mode==Mode::Aquarium);
   settings::turkish=false;
   state.name="LAB";
-  startup::begin(startup::Kidd,false);
+  startup::begin(startup::System,false);
   startup::draw();
-  nowMs+=1000; startup::draw(); saveFrame("scan");
   nowMs+=1000; startup::draw(); saveFrame("welcome");
   assert(drag(160,-100)==-1 && !startup::active() && state.mode==Mode::Aquarium);
   clear(); about(); saveFrame("about");

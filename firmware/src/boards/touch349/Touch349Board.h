@@ -1,4 +1,5 @@
 #pragma once
+#include "BootButton.h"
 #include "WakeGuard.h"
 
 // Waveshare ESP32-S3-Touch-LCD-3.49: 3.49" 172x640 IPS bar, AXS15231B over QSPI with capacitive touch on the same chip,
@@ -104,7 +105,7 @@ class Touch349Board : public Board {
   void collapse(const uint16_t *from);
   void unfold(const uint16_t *to);
   // The level overlay over a dimmed copy of the picture, into scratch_ (Touch349Ui.cpp).
-  void drawLevelOverlay(const uint16_t *under);
+  void drawLevelOverlay();
   // Rotates a WIDTH x HEIGHT RGB565 image into the native panel and sends it.
   void push(const uint16_t *landscape);
   void pushAnim(const uint16_t *frame);  // push at the squeeze animation's fixed pace
@@ -142,11 +143,10 @@ class Touch349Board : public Board {
   int level_dir_ = -1;           // BOOT walks the levels down to the dimmest, then back up
 
   uint32_t pwr_down_ms_ = 0;
-  uint32_t boot_down_ms_ = 0;
+  BootButton boot_;
   WakeGuard wake_;
   void deliberateWake();
   bool pwr_held_ = false;   // long press already acted, ignore the release
-  bool boot_held_ = false;
   bool pwr_armed_ = false;  // PWR still down from switching the board on: wait for its release first
 
   SemaphoreHandle_t expander_mx_ = nullptr;

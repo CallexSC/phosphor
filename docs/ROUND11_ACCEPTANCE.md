@@ -1,6 +1,6 @@
 # Round 11 · Wavy02 startup presentations
 
-The operator confirmed the 8 MiB PSRAM configuration. Retain the Round 6 PSRAM and DMA buffers. Round 11 remains unaccepted pending corrective review and physical testing. Use 193208b for the correction and keep dd2f542 as the independent RLE regression reference.
+The operator confirmed the 8 MiB PSRAM configuration. Retain the Round 6 PSRAM and DMA buffers. On Wavy02 the operator installed the corrected application and assets (v2.0.3-83-g193208b), independently read back and SHA-256 verified both writes and retained a verified pre-flash backup outside Git. Crash Override and Cereal Killer passed primary visual and playback acceptance with extremely smooth playback and no observed lag. Extended PSRAM allocation and recovery testing remains open. See [Round 12](ROUND12_ACCEPTANCE.md) for the new checks and superseding KIDD retirement. Use 193208b for the correction and keep dd2f542 as the independent RLE regression reference.
 
 ## Local test assets
 
@@ -25,7 +25,9 @@ foreach ($variant in 'protected','development') {
 
 The firmware image and assets are separate. The corrected pack has 78 entries, including two PLZ1 movies. Round 6 and the old 153-entry pack lack these entries. The corrected firmware skips missing choices and uses Classic at boot without rewriting the saved preference. Use matching local artifacts only after separate installation authorization. Protected firmware requires an enrolled device. No enrollment is part of this test.
 
-## Physical checks still open
+## Round 11 procedure and remaining extended checks
+
+The KIDD steps below apply only to historical Round 11 firmware.
 
 1. Record device revision, version, asset pack and free, minimum and largest internal, DMA and PSRAM blocks. Compare stack margins and allocation failures at boot, after repeated previews and during background audio.
 2. Verify a fresh preference starts Classic. Cycle Classic, Phosphor System, KIDD MD-349, None/Yok, Crash Override and Cereal Killer in both languages. Verify save and reboot, including old animation and greeting flags. Confirm KIDD transitions from scan to welcome at 2 s and ends at 5 s. Verify System and KIDD greeting controls after returning from a movie.

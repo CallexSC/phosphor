@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "SettingsUi.h"
+#include "DiagnosticsPanel.h"
 #include "Startup.h"
 #include "Saver.h"
 #include "../../../core/Release.h"
@@ -31,7 +32,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, SAVER, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, SAVER, DIAGNOSTICS, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -58,6 +59,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "STARTUP", "AÇILIŞ", nullptr, nullptr },
   { "DEVICE NAME", "CİHAZ ADI", nullptr, nullptr },
   { "SCREENSAVER", "KORUYUCU", nullptr, nullptr },
+  { "DIAGNOSTICS", "TANILAMA", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -325,6 +327,7 @@ static String cityLine(const char *name, float lat, float lon)
 
 void SettingsUi_Tick()
 {
+  if (state.mode != Mode::Settings || !board().displayOn()) diagnostics::fresh = false;
   wifiui::tick(state.mode == Mode::Settings && (sel == WIFI || sel == DEVICE_NAME) && board().displayOn());
   if (city_idx >= 0 && (cityVersion != settings::version() || state.mode != Mode::Settings || sel != CITY))
     city_idx = -1;
@@ -433,7 +436,7 @@ static constexpr Category categories[] = {
   {"PERSONAL", "KİŞİSEL", 2, {DEVICE_NAME, STARTUP},
    {{"NAME YOUR DEVICE AND", "CUSTOMIZE STARTUP."},
     {"CİHAZINIZA AD VERİN VE", "AÇILIŞI ÖZELLEŞTİRİN."}}},
-  {"SYSTEM", "SİSTEM", 2, {ABOUT, HELP},
+  {"SYSTEM", "SİSTEM", 3, {ABOUT, HELP, DIAGNOSTICS},
    {{"VIEW DEVICE INFORMATION", "AND GET HELP."},
     {"CİHAZ BİLGİLERİNİ VE", "YARDIMI GÖRÜNTÜLEYİN."}}},
 };
@@ -443,6 +446,7 @@ static bool inside, choosing, saveError;
 
 static void navigate(int index, bool enter)
 {
+  diagnostics::selectPage(0);
   choosing = saveError = false;
   if (!inside) {
     root = constrain(index, 0, roots-1);
@@ -456,6 +460,7 @@ static void navigate(int index, bool enter)
   row = constrain(index, 0, int(categories[root].count));
   if (!row) inside = false;
   sel = row ? categories[root].items[row-1] : ITEM_COUNT;
+  if (sel == DIAGNOSTICS && enter) diagnostics::selectPage(1);
 }
 
 static const char *itemName(Item id) { return L(ITEMS[id].en, ITEMS[id].tr); }
@@ -463,15 +468,20 @@ static const char *itemName(Item id) { return L(ITEMS[id].en, ITEMS[id].tr); }
 static void drawList()
 {
   const auto &cat = categories[root];
-  for (int r = 0; r < (inside ? cat.count+1 : ROWS); r++) {
+  bool diag = diagnostics::page != 0;
+  int rows = inside && !diag ? cat.count+1 : ROWS;
+  for (int r = 0; r < rows; r++) {
     int i = top + r, y = ROW_Y + r * ROW_H;
-    const char *name = inside ? (r ? itemName(cat.items[r-1]) : L("< BACK", "< GERİ"))
-                              : L(categories[i].en, categories[i].tr);
-    bool focus = inside ? r == row : i == root;
+    int id = diag ? (r ? diagnostics::offset+r : 0) : inside ? r : i;
+    const char *name = diag ? diagnostics::name(id)
+                      : inside ? (r ? itemName(cat.items[r-1]) : L("< BACK", "< GERİ"))
+                      : L(categories[i].en, categories[i].tr);
+    bool focus = id == (diag ? diagnostics::page : inside ? row : root);
     if (focus) sprite(ARROW, 7, LIST_X, y, 2, HOT, true);
     text(name, LIST_X + 18, y, 2, focus ? LIT_INK : DIM_INK);
   }
   rect(DIV_X, 12, 1, H - 24, GHOST);
+  if (diag) rect(DIV_X-1, 42+24*diagnostics::offset, 3, 94, DIM);
   if (!inside) rect(DIV_X-1, 12+(H-24)*top/roots, 3, (H-24)*ROWS/roots, DIM);
   if (!inside) {
     text(L(cat.en, cat.tr), PX0, 15, 2, HOT_INK);
@@ -782,6 +792,8 @@ void SettingsUi_Draw()
   clear();
   drawList();
   if (!inside) return;
+  if (diagnostics::page) return diagnostics::draw();
+  if (sel == DIAGNOSTICS) return diagnostics::line(16,itemName(DIAGNOSTICS),L("OPEN >","AÇ >"));
   if (sel == SAVER) return saverUI::draw();
   clip(PX0 - 4, 0, W, H);
   if (sel == HELP) {
@@ -822,7 +834,7 @@ void SettingsUi_Draw()
   } else if (sel == SD_CARD) {
     player::drawStorage();
   } else if (sel == STARTUP) {
-    const char *names[] = {"CLASSIC", "PHOSPHOR SYSTEM", "KIDD MD-349", L("NONE", "YOK"),
+    const char *names[] = {"CLASSIC", "PHOSPHOR SYSTEM", nullptr, L("NONE", "YOK"),
                            "CRASH OVERRIDE", "CEREAL KILLER"};
     text(L("STYLE >", "TÜR >"), PX0, 15, 2, DIM_INK);
     text(names[startup::style(startupOptions)], PX0+120, 15, 2, LIT_INK);
@@ -860,7 +872,9 @@ void SettingsUi_Draw()
     drawLines(PHOSPHOR_LABEL, p, 3, true);
     if (*UpdateCheck_Newer()) text(host.c_str(), PX0, 120, 1, DIM_INK);
     // Keep the full fork URL inside the 400 px panel in every theme.
-    text("https://github.com/CallexSC/phosphor", PX0, 136, 1, LIT_INK);
+    constexpr char url[] = "https://github.com/CallexSC/phosphor";
+    text("https://", PX0, 143, 1, DIM_INK);
+    text(url+8, PX0+56, 138, 2, LIT_INK);
     text(PHOSPHOR_CONFIG, PX0, 32, 1, DIM_INK);
   } else {
     drawValue();
@@ -899,6 +913,7 @@ void SettingsUi_Step(int dir)
 {
   if (wifiui::active()) return wifiui::step(dir);
   resetPanel();
+  if (diagnostics::page) return diagnostics::selectPage(diagnostics::page + dir);
   navigate((inside ? row : root) + dir, false);
 }
 
@@ -939,12 +954,15 @@ void SettingsUi_Tap(int x, int y)
   if (wifiui::active()) return wifiui::tap(x, y);
   if (x < DIV_X) {
     int r = constrain((y - ROW_Y + ROW_H / 4) / ROW_H, 0, ROWS - 1);
+    if (diagnostics::page) return diagnostics::selectPage(r ? r+diagnostics::offset : 0);
     if (inside && r > categories[root].count) return;
     resetPanel();
     navigate(inside ? r : top+r, true);
     return;
   }
   if (x < DIV_X + 8 || sel == ITEM_COUNT) return;
+  if (diagnostics::page) return;
+  if (sel == DIAGNOSTICS) return diagnostics::selectPage(1);
   if (sel == SAVER) return saverUI::tap(x,y);
   if (sel == WIFI) {
     if (Net_SetupActive()) Net_TogglePortal();

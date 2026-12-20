@@ -1,7 +1,7 @@
 #ifdef BOARD_TOUCH349
 
-// Pages drawn on the 640x172 strip itself with U8g2: clock, system info, text message, setup, notices, and the
-// brightness overlay. Pushed images are full RGB565 pictures and go to the panel untouched (the overlay
+// Pages drawn on the 640x172 strip itself with U8g2: clock, system info, text message, setup and notices.
+// The brightness overlay uses the themed VFD renderer. Pushed images are full RGB565 pictures and go to the panel untouched (the overlay
 // is drawn over a copy).
 
 #include "Touch349Board.h"
@@ -9,6 +9,7 @@
 
 #include "gadget/Settings.h"
 #include "gadget/Startup.h"
+#include "gadget/Vfd.h"
 
 static constexpr int W = Touch349Board::WIDTH;
 static constexpr int H = Touch349Board::HEIGHT;
@@ -282,52 +283,24 @@ void Touch349Board::render(const DateTime &now)
   pushCanvas();
 }
 
-// Brightness overlay, in a lamp language: the picture sinks into the bar's ground (a trace of it stays),
-// then one line across the middle: the label, five segments (lit ones amber up to the level, the rest dark slots) and
-// the level. Each color is a U8g2 layer painted onto the copy.
-void Touch349Board::drawLevelOverlay(const uint16_t *under)
+static void brightnessPanel(int pct)
 {
-  const int n = W * H;
-  for (int i = 0; i < n; i++) {
-    scratch_[i] = mix565(under[i], BG, 236);
-  }
-
-  const int seg_w = 60, seg_h = 26, gap = 8, value_gap = 28;
-  const int meter_w = LEVEL_COUNT * seg_w + (LEVEL_COUNT - 1) * gap;
-  u8g2 = page_.u8g2();
-  u8g2->setFont(u8g2_font_helvB24_te);
-  const int value_w = u8g2->getUTF8Width("%100");  // a fixed slot, so the meter never shifts between levels
-  const int left = (W - (meter_w + value_gap + value_w)) / 2;
-  const int top = 84;
-  int lit = 0;
-  for (int v : LEVELS) {
-    lit += brightness_pct_ >= v;
-  }
-  lit = max(lit, 1);
-
-  u8g2->clearBuffer();
-  for (int k = lit; k < LEVEL_COUNT; k++) {
-    u8g2->drawRFrame(left + k * (seg_w + gap), top, seg_w, seg_h, 3);
-  }
-  page_.paint(scratch_, RULE);
-
-  u8g2->clearBuffer();
-  for (int k = 0; k < lit; k++) {
-    u8g2->drawRBox(left + k * (seg_w + gap), top, seg_w, seg_h, 3);
-  }
-  page_.paint(scratch_, AMBER);
-
-  u8g2->clearBuffer();
-  u8g2->setFont(u8g2_font_helvB10_te);
-  u8g2->drawUTF8(left, top - 14, "PARLAKLIK");
-  page_.paint(scratch_, DIM);
-
+  vfd::clear();
+  vfd::frame(78,30,484,112,vfd::DIM);
+  vfd::text(L("BRIGHTNESS","PARLAKLIK"),104,52,3,vfd::LIT_INK);
   char value[8];
-  snprintf(value, sizeof(value), "%%%d", brightness_pct_);
-  u8g2->clearBuffer();
-  u8g2->setFont(u8g2_font_helvB24_te);
-  u8g2->drawUTF8(left + meter_w + value_gap, top + seg_h - 1, value);  // baseline on the segments' bottom edge
-  page_.paint(scratch_, INK);
+  snprintf(value,sizeof value,L("%d%%","%%%d"),pct);
+  vfd::text(value,536-vfd::textWidth(value,3),52,3,vfd::HOT_INK);
+  for (int i=0;i<36;++i)
+    vfd::rect(105+i*12,95,9,23,i*100 < pct*36 ? vfd::LIT : vfd::GHOST);
+}
+
+void Touch349Board::drawLevelOverlay()
+{
+  auto *saved = vfd::canvas();
+  vfd::begin(scratch_);
+  brightnessPanel(brightness_pct_);
+  vfd::begin(saved);
 }
 
 void Touch349Board::showSetup(const char *)

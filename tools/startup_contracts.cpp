@@ -97,10 +97,18 @@ const uint8_t *find(const char *name,uint32_t *size) {
 void movies() {
   using namespace startup;
   for(uint8_t raw : {16,17}) {
+    auto before=counts();
     assert(available(raw));
+    assert(counts().allocated==before.allocated+1 && counts().released==before.released+1);
+    for(int i=0;i<10;++i){
+      begin(raw,true);
+      assert(counts().allocated-counts().released==1);
+      assert(cancel() && counts().allocated==counts().released);
+    }
     auto &data=assets::data[raw-16];
     const auto good=data;
     failAllocation=true;assert(!available(raw));begin(raw,false);assert(!active());
+    assert(counts().failed==before.failed+2);
     failAllocation=false;
     for(int test=0;test<16;test++) {
       data=good;
@@ -128,6 +136,7 @@ void movies() {
       }
       assert(!available(raw) && !available(raw|Static));
       begin(raw,true);assert(!active() && !workspace);
+      assert(counts().invalid==before.invalid+3*(test+1) && counts().allocated==counts().released);
     }
     data=good;
     // A valid timing and still change must drive playback without code changes.
@@ -187,7 +196,7 @@ void movies() {
   }
 }
 bool saw(const char *s) { return vfd::screen.find(s)!=std::string::npos; }
-// Inspect production drawing calls, including the unlit sweep at elapsed zero.
+// Inspect production drawing calls, including the first row at elapsed zero.
 void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait) {
   using namespace startup;
   state.mode = preview ? Mode::Settings : Mode::Clock;
@@ -198,26 +207,14 @@ void checkFirstFrame(uint8_t raw, bool preview, uint32_t request, uint32_t wait)
   assert(active());
   draw();
   const uint32_t first = now;
-  if (raw == Kidd) {
-    assert(vfd::ghostBars == 60 && !vfd::litBars && vfd::screen.empty());
-    now = first+1; tick(false); draw();
-    assert(vfd::litBars == 1 && vfd::ghostBars == 59);
-    now = first+1000; tick(false); draw(); assert(vfd::litBars == 30);
-    now = first+1999; tick(false); draw(); assert(vfd::litBars == 60);
-    for (unsigned t : {2000u,4999u}) {
-      now = first+t; tick(false); draw();
-      assert(saw("WELCOME ABOARD") && saw("K I D D") && !saw("MD-349") && !saw("DIGITAL AUDIO SYSTEM"));
-    }
-  } else if (raw == System) {
+  if (raw == System) {
     assert(saw("PHOSPHOR SYSTEM") && saw("123 MHz") && !saw("INTERNAL HEAP") && !saw(FW_VERSION));
     now = first+120; tick(false); draw();
     assert(saw("INTERNAL HEAP") && !saw("PSRAM HEAP"));
-  } else if (raw == (Kidd|Static)) {
-    assert(saw("DIGITAL AUDIO SYSTEM"));
   } else {
     assert(saw("INTERNAL HEAP") && saw(FW_VERSION));
   }
-  unsigned end = raw == Kidd ? 5000 : 2200;
+  unsigned end = 2200;
   now = first+end-1; tick(false); assert(active()); draw();
   now = first+end; tick(false); assert(!active());
 }
@@ -227,7 +224,7 @@ void checkCancellation() {
   for (bool rendered : {false,true}) {
     for (bool preview : {false,true}) {
       state.mode = preview ? Mode::Settings : Mode::Clock;
-      begin(Kidd,preview);
+      begin(System,preview);
       if (rendered) draw();
       int frames = vfd::frames;
       assert(cancel() && !cancel()); // touch, display-off or shutdown
@@ -236,11 +233,11 @@ void checkCancellation() {
       if (rendered) draw();
       tick(true); // alarm, timer, setup or priority prompt
       assert(!active());
-      begin(Kidd,preview);
+      begin(System,preview);
       if (rendered) draw();
       state.mode = preview ? Mode::Clock : Mode::Settings;
       tick(false); assert(!active());
-      checkFirstFrame(Kidd,preview,now,10000);
+      checkFirstFrame(System,preview,now,10000);
     }
   }
 }
@@ -260,35 +257,29 @@ int main() {
   now++; assert(!*Net_NameProposal());
   assert(!Net_SaveName(" -Desk_  --42! ") && prefs.stored=="desk-42" && state.name=="desk-42");
   state.mode=Mode::Settings;
-  begin(Kidd,true); draw(); now+=2000; draw(); assert(saw("desk-42")); cancel();
+  begin(System,true); draw(); now+=2000; draw(); assert(saw("desk-42")); cancel();
   assert(!Net_SaveName("abcdefghijklmnopqrstuvwxyz0123456789") && state.name.size()==31);
   for (unsigned wait : {0u,850u,2300u,10000u}) {
     for (bool preview : {false,true}) {
-      for (int raw : {int(Kidd),int(System),Kidd|Static,System|Static})
+      for (int raw : {int(System),System|Static})
         checkFirstFrame(raw,preview,17,wait);
     }
   }
-  checkFirstFrame(Kidd,false,UINT32_MAX-849,850); // first draw exactly at zero
-  checkFirstFrame(Kidd,true,UINT32_MAX-900,850); // wraps during the sweep
+  checkFirstFrame(System,false,UINT32_MAX-849,850); // first draw exactly at zero
+  checkFirstFrame(System,true,UINT32_MAX-900,850); // wraps during presentation
   checkCancellation();
-  for (unsigned t : {1999u,2000u,4999u}) {
-    state.mode=Mode::Clock;
-    begin(Kidd|Anonymous,false); draw(); now+=t; tick(false); assert(active()); draw();
-    if(t>=2000) assert(saw("K I D D") && !saw("WELCOME"));
-    tick(true); assert(!active());
-  }
   for (int i=0;i<256;++i) {
     prefs.saved=i;
-    assert(SettingsUi_Startup()==(i<16 || (i<32 && i%4<2) ? i : 0));
+    assert(SettingsUi_Startup()==(i<16 && i%4==2 ? i&12 : i<16 || (i<32 && i%4<2) ? i : 0));
   }
   startupTap(12); assert(SettingsUi_Startup()==System);
   startupTap(60); startupTap(100); assert(SettingsUi_Startup()==(System|Static|Anonymous));
   prefs.fail=true; startupTap(12); assert(startupError && style(startupOptions)==System);
-  prefs.fail=false; startupTap(12); assert(style(SettingsUi_Startup())==Kidd);
+  prefs.fail=false;
   state.mode=Mode::Settings;
-  startupTap(145); assert(active()); draw(); assert(saw("INFORMATION IS FREE"));
+  startupTap(145); assert(active()); draw(); assert(saw("PHOSPHOR SYSTEM"));
   assert(cancel() && !cancel());
-  begin(Kidd,true);begin(255,true);assert(!active());
+  begin(System,true);begin(255,true);assert(!active());
   startupTap(12); assert(style(SettingsUi_Startup())==None);
   for(auto choice : {Crash,Cereal}) {
     startupTap(12);assert(style(SettingsUi_Startup())==choice);
@@ -303,6 +294,8 @@ int main() {
   assert(!active() && style(startupOptions)==Classic && prefs.saved==(16|Static|Anonymous));
   assets::missing=false;
   movies();
+  auto c=counts();
+  assert(c.allocated && c.allocated==c.released && c.failed && c.invalid);
   state.mode=Mode::Clock;
   state.name=std::string(64,'x');
   for(int value=0;value<16;++value) {
@@ -311,18 +304,18 @@ int main() {
     assert(active()==custom(value));
     if(!active())continue;
     auto start=now;
-    for(unsigned t=0;t<duration(value);t+=50) {
+    for(unsigned t=0;t<2200u;t+=50) {
       now=start+t;tick(false);assert(active());draw();
       if(value & Anonymous)assert(!saw("xxx"));
     }
     if(!(value & Anonymous))assert(saw("xxx..."));
-    now=start+duration(value);tick(false);assert(!active());
+    now=start+2200u;tick(false);assert(!active());
   }
   state.name.clear();
   begin(System|Static,false);draw();assert(saw("N/A") && !saw("WELCOME"));
   hardware=true;begin(System|Static,false);draw();
   assert(saw("16384 KiB") && saw("8192 KiB") && saw("123 MHz") && saw(FW_VERSION));
   tick(true);assert(!active());
-  begin(Kidd,false);state.mode=Mode::Settings;tick(false);assert(!active());
+  begin(System,false);state.mode=Mode::Settings;tick(false);assert(!active());
   puts("Startup timing, text bounds, optional memory, skip, preview and settings passed.");
 }

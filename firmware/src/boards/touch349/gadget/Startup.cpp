@@ -59,44 +59,19 @@ void systemScreen(uint32_t ms)
   if ((options & Static) || ms >= 650) welcome(147, 2);
 }
 
-void flag()
-{
-  // Crossed bones behind a stepped skull, with a cut-out eye patch.
-  for (int d : {-1,1}) {
-    for (int i=-53; i<=53; ++i) rect(318+i, 58+d*i*2/3, 5, 6, LIT);
-    for (int x : {-54,54}) {
-      rect(311+x, 55+d*x*2/3, 18, 9, LIT);
-      rect(316+x, 51+d*x*2/3, 8, 17, LIT);
-    }
-  }
-  rect(284, 28, 72, 53, BG);
-  rect(300, 18, 40, 8, LIT);
-  rect(291, 25, 58, 12, LIT);
-  rect(286, 35, 68, 34, LIT);
-  rect(295, 68, 50, 11, LIT);
-  for (int i=0; i<5; ++i) rect(301+8*i, 78, 6, 11, LIT);
-  rect(295, 46, 18, 13, BG);
-  rect(326, 42, 20, 18, BG);
-  for (int i=0; i<60; ++i) rect(290+i, 29+i/3, 2, 4, BG);
-  rect(316, 63, 8, 7, BG);
-  if (options & Anonymous) center("K I D D", 108, 5, LIT_INK);
-  else text("K I D D", 28, 44, 5, LIT_INK);
-}
-
-void deck()
-{
-  text("K I D D", 18, 12, 3, LIT_INK);
-  text("MD-349", 514, 12, 3, LIT_INK);
-  for (int i=0; i<60; ++i) rect(20+10*i, 43, 8, 4, LIT);
-  center("DIGITAL AUDIO SYSTEM", 62, 3, LIT_INK);
-  center("INFORMATION IS FREE", 100, 2, LIT_INK);
-  if (!(options & Anonymous) && state.name.length()) welcome(139, 2);
-  else center(FW_VERSION, 142, 2, DIM_INK);
-}
 }
 
 static moviefile::Movie clip{};
 static moviefile::Dictionary *workspace;
+static Counts stats{};
+Counts counts() { return stats; }
+
+static void releaseMovie(moviefile::Dictionary *d)
+{
+  free(d);
+  ++stats.released;
+}
+
 static int rendered = -1;
 static uint32_t endMs;
 
@@ -109,9 +84,11 @@ static moviefile::Movie lookup(uint8_t raw)
 
 static moviefile::Dictionary *openMovie(moviefile::Movie file)
 {
-  if (!file.data) return nullptr;
+  if (!file.data) { ++stats.invalid; return nullptr; }
   auto *d = static_cast<moviefile::Dictionary *>(ps_malloc(sizeof(moviefile::Dictionary)));
-  if (d && !file.valid(*d)) { free(d); return nullptr; }
+  if (!d) { ++stats.failed; return nullptr; }
+  ++stats.allocated;
+  if (!file.valid(*d)) { ++stats.invalid; releaseMovie(d); return nullptr; }
   return d;
 }
 
@@ -120,7 +97,7 @@ bool available(uint8_t raw)
   if (!movie(raw)) return true;
   auto *d = openMovie(lookup(raw));
   if (!d) return false;
-  free(d);
+  releaseMovie(d);
   return true;
 }
 
@@ -144,8 +121,9 @@ bool unchanged()
 
 uint8_t next(uint8_t raw)
 {
-  constexpr uint8_t order[] = {Classic, System, Kidd, None, 16, 17};
-  unsigned i = style(raw);
+  constexpr uint8_t order[] = {Classic, System, None, 16, 17};
+  unsigned i = 0;
+  while (style(order[i]) != style(raw)) ++i;
   do { i = (i + 1) % sizeof(order); } while (!available(order[i] | (raw & 12)));
   return order[i] | (raw & 12);
 }
@@ -157,7 +135,7 @@ void begin(uint8_t raw, bool preview)
 {
   cancel();
   if (!custom(raw)) return;
-  endMs = duration(raw);
+  endMs = 2200;
   if (movie(raw)) {
     auto file = lookup(raw);
     workspace = openMovie(file);
@@ -177,7 +155,7 @@ bool cancel()
 {
   if (!visible) return false;
   if (workspace) {
-    free(workspace);
+    releaseMovie(workspace);
     workspace = nullptr;
     clip = {};
   }
@@ -221,27 +199,7 @@ void draw()
     return;
   }
   clear();
-  if (style(options) == System) return systemScreen(ms);
-  switch (phase(options, ms)) {
-    case Phase::Scan:
-      for (int i=0; i<60; ++i) {
-        int h = 8 + (i*37)%50;
-        rect(20+10*i, 86-h, 7, 2*h, i*scanEnd < ms*60u ? LIT : GHOST);
-      }
-      break;
-    case Phase::Deck: deck(); break;
-    case Phase::Welcome: {
-      flag();
-      if (!(options & Anonymous)) {
-        char line[56];
-        snprintf(line, sizeof(line), "WELCOME ABOARD, %.31s%s",
-                 state.name.length() ? state.name.c_str() : "K I D D", state.name.length()>31 ? "..." : "");
-        center(line, 107, 3, LIT_INK);
-      }
-      center(FW_VERSION, 151, 2, DIM_INK);
-      break;
-    }
-  }
+  systemScreen(ms);
 }
 }
 #endif

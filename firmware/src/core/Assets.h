@@ -13,6 +13,7 @@ namespace assets {
 
 bool begin();                     // maps the pack; false when there is none (old partition table, nothing written)
 bool ok();
+void usage(uint32_t &used, uint32_t &total);
 const char *version();            // the pack's version string, "" without a pack
 const uint8_t *find(const char *name, uint32_t *size = nullptr);  // nullptr when missing
 

@@ -74,6 +74,12 @@ bool begin()
 
 bool ok() { return mapped; }
 
+void usage(uint32_t &used, uint32_t &total)
+{
+  total = mapped ? part->size : 0;
+  used = mapped ? reinterpret_cast<const Header *>(base)->total : 0;
+}
+
 const char *version()
 {
   static char v[17];

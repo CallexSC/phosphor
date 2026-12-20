@@ -68,7 +68,6 @@
 
 #define BUTTON_DEBOUNCE_MS 30
 #define POWER_OFF_HOLD_MS 3000
-#define WIFI_RESET_HOLD_MS 5000
 #define LEVEL_SHOW_MS 1500
 
 Touch349Board::Touch349Board()
@@ -494,7 +493,7 @@ void Touch349Board::show(const uint16_t *landscape)
   if (Net_SetupActive() || wifiui::active() || Apps_Private()) shown_private_ = true;
   const uint16_t *out = landscape;
   if (level_until_ms_ && scratch_) {
-    drawLevelOverlay(landscape);
+    drawLevelOverlay();
     out = scratch_;
   }
   if (!display_on_) {
@@ -704,32 +703,18 @@ void Touch349Board::checkButtons(uint32_t now_ms)
   }
 
   if (wake_.off && !wake_.touchAllowed(pwr, now_ms)) {
-    boot_down_ms_ = 0;
+    boot_ = {};
     return;
   }
-  bool boot = digitalRead(BOOT_PIN) == LOW;
-  if (boot) {
-    if (!boot_down_ms_) {
-      boot_down_ms_ = now_ms;
-      boot_held_ = false;
-    }
-    if (!boot_held_ && now_ms - boot_down_ms_ >= WIFI_RESET_HOLD_MS) {
-      boot_held_ = true;
-      deliberateWake();
-      showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Settings > Network > Wi-Fi", "Ayarlar > Ağ > Wi-Fi"));
-      delay(1500);
-      Net_ResetWifi();
-    }
-  } else if (boot_down_ms_) {
-    bool tap = !boot_held_ && now_ms - boot_down_ms_ > BUTTON_DEBOUNCE_MS;
-    boot_down_ms_ = 0;
-    if (tap && Gadget_ButtonPressed()) {
-      // stopped the alarm
-    } else if (tap && display_on_) {
-      stepBrightness();
-    } else if (tap) {
-      deliberateWake();
-    }
+  auto event = boot_.poll(digitalRead(BOOT_PIN) == LOW, now_ms);
+  if (event == BootButton::Hold) {
+    deliberateWake();
+    showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Settings > Network > Wi-Fi", "Ayarlar > Ağ > Wi-Fi"));
+    delay(1500);
+    Net_ResetWifi();
+  } else if (event == BootButton::Tap && !Gadget_ButtonPressed()) {
+    if (display_on_) stepBrightness();
+    else deliberateWake();
   }
 }
 

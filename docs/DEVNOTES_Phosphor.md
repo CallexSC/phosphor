@@ -1566,3 +1566,51 @@ Both passed check_artifacts.py including local payload regeneration, check_crash
 |round11-development-193208b|AFCC61C709714D210855B9E0D9C070D6CF7A5703EDBF43796816D51CCC305C74|
 
 Development left in build/. Operator plan updated in place and left untracked. Pending corrective review, physical frame pacing, validation latency, overlays, audio continuity, memory recovery, prior acceptance gates and artwork clearance. No deployment, provisioning, push, release or subsequent round.
+
+## 52. Lab Round 12 — Diagnostics and physical acceptance corrections
+
+Started at 3f51722 on christmas-2026. Used the historical A3 handoff at 2048e8d (removed by 8764125). Updated the operator plan in place, keeping it untracked. Preserved three pre-existing review diff deletions and prior archives. Only Round 12 is in scope. See [Round 12 acceptance](ROUND12_ACCEPTANCE.md) and [updated Round 11 record](ROUND11_ACCEPTANCE.md).
+
+### Physical evidence before Round 12
+
+Wavy02 has the corrected Round 11 v2.0.3-83-g193208b application and assets. Operator reports independent SHA-256 readback for both writes, verified pre-flash backup outside Git and 8 MiB PSRAM confirmed by esptool. Crash Override and Cereal Killer looked excellent and ran extremely smoothly without observed lag. Primary movie playback passed. Repeated allocation and recovery checks were impractical without diagnostics.
+
+Round 6 lower-edge entry and upper-edge return passed, including radio and MD-349 playback. Volume gestures remained usable with familiarization. The new GitHub destination was small. Some short BOOT presses had no apparent effect, longer presses sometimes showed an inconsistent, apparently Turkish brightness overlay in English, and KIDD retained the unwanted stage while dropping both intended stages. Retirement supersedes restoration.
+
+### R12.1–7 — Diagnostics
+
+- SettingsUi and DiagnosticsPanel add Settings → System → Diagnostics. The shared five-row list keeps BACK fixed above four scrolling rows. Select Storage to reveal System, RAM to reveal CPU or step by swipe. BACK restores the originating System row and viewport. Edge gestures and audio ownership are unchanged. Only panel draws sample, at most once per second per continuous selection using existing Settings refreshes. Hidden and dark screens invalidate the baseline. System values cache until re-entry.
+- Confirmed qio_opi SDK runtime statistics, 32-bit ESP timer counters and linked ulTaskGetIdleRunTimeCounterForCore. CPU load is the scheduled non-idle fraction from unsigned idle-time deltas per core over elapsed microseconds. It has scheduler accounting granularity and cannot separate interrupt cost. First, invalid and excessively delayed intervals show N/A or YOK. No new task, spin probe, SDK change or artificial load. temperatureRead reports internal chip Celsius and uses the core's lazy sensor initialization (10–50 C expected range). Failed reads show unavailable. Uptime uses the 64-bit timer. System shows the raw ESP reset reason and chip revision codes, physical flash, running slot, configuration and Git version.
+- Read byte-addressable INTERNAL and SPIRAM heaps separately. Used is total less free, including overhead. Minimum is the capability aggregate of regional low watermarks. Physical PSRAM is reported separately. Heap snapshots can vary with concurrent allocations. Startup counts all successful dictionary allocations and frees including selection probes, failures to allocate, and missing or invalid assets. Live is allocated less released. Counters stay in RAM for this boot. The panel supports before/after inspection only.
+- Active application length comes from esp_image_get_metadata and the running partition, cached after success. Assets.cpp reads mapped header total and partition size. The ffat label hosts LittleFS. Read filesystem totals via esp_littlefs_info once on entry, then re-enter to refresh. Use the existing player snapshot for cached SD capacity and available MiB, with unavailable for missing, transitioning or stale unusable states. Removal is only visible after the owner notices. No diagnostic mounts, directory walks, media commands or storage writes. Values truncate to KiB or published whole MiB, so rounded totals may differ by one unit.
+- Link map shows 88 B for Data and 16 B for decoder counters, included in static RAM. Navigation, timers, idle baselines, image cache and BOOT state are fixed-size. Stack temporaries include an 80-byte formatting buffer, metadata, heap info and player snapshot as applicable. No new framebuffer, task stack or application-owned heap allocation. SDK temperature driver lifetime, filesystem scratch space, actual stack peak, heap, DMA and PSRAM margins remain hardware measurements. Existing transient movie dictionary stays at 20480 B.
+
+### R12.8–12 — Input and presentation
+
+- GPIO0 is polled by Touch349Board::keyDown via checkButtons. The gadget returns no generic key press. GPIO0 at reset is ROM recovery. Previously the first sampled release ended a press, even on bounce, and sampled durations ≤30 ms vanished. BootButton accepts ≥20 ms sampled low with 30 ms stable release and explicit state across timer rollover. A still-down five-second hold retains the existing destructive Wi-Fi reset, suppressing the tap. Shorter holds are taps. A tap first acknowledges timer/alarm, otherwise steps brightness when lit or wakes when dark. Existing shutdown guards, PWR and Settings reset path remain. Poll gaps can still miss a complete press. Hardware cause and reliable human timing need verification. Manual locking stays deferred.
+- Touch349Ui had a literal PARLAKLIK and Turkish percent order in an independent U8g2 overlay. Reuse themed VFD drawing on the existing scratch canvas and restore the original canvas. SettingsUi doubles the pitch of github.com/CallexSC/phosphor, retaining the full scheme and destination. Upstream links untouched.
+- Startup removes KIDD-only graphics and timing. No dedicated asset files existed. Legacy low bits 2 map to Classic on read, preserving flags without forced NVS writes. Classic 0, System 1, None 3 and movies 16/17 keep their stored codes. Existing fallback, movie decoder, source artwork, MD-349 player and shared visuals remain. No replacement design.
+
+### R12.13 — Verification
+
+Passed native MSVC tests with synthetic and local movie fixtures, all 77 RGB565 frames, ten extra start/cancel cycles per movie, validation and allocation failure counts, all preference bytes, BOOT bounce/hold/rollover, five-panel navigation and restoration, screen-off sampling, CPU deltas, heap separation, unavailable/ejecting SD, filesystem caching, edge gestures and player lifecycle. The expanded host fixture initially reversed the heap API arguments. Corrected the stub against esp_heap_caps.h and reran both suites. Firmware used the correct signature throughout. Production rendering with simulated readings produced 40 category and eight brightness previews in .git/round12-previews. Inspected both languages, all themes, fixed BACK, clipping, labels, bars and About. Physical readability remains open.
+
+Also passed check_lab.py, all eight check_regressions.py tests, check_locations.js, check_agenda.js, check_compiler_log.ps1 and Git whitespace checks. Ordinary pack separately verified at 76 entries and 932532 B without either local movie. No artwork or generated binaries committed.
+
+### Build and archive evidence
+
+One successful Windows PowerShell build per configuration, protected first, using the [Round 11 commands](ROUND11_ACCEPTANCE.md). Precommit version v2.0.3-84-g3f51722. Deltas from matching §51 variants. No compiler warnings. Expected development ordinary NVS and local artwork notices.
+
+| Variant | Sketch B | Application B | OTA free B | Static RAM B | Compile / total s |
+|---|---:|---:|---:|---:|---:|
+| Protected | 2231398 (−3580) | 2231552 (−3568) | 2487040 | 124920 (+152) | 548.35 / 555.14 |
+| Development | 2228066 (−3552) | 2228208 (−3552) | 2490384 | 124920 (+152) | 514.52 / 521.34 |
+
+Both leave 202760 B compiler RAM remainder. 78 assets, 1275184 B (unchanged, 20.27%, 5016272 B free). SHA-256 1119750d3b4afc56d1a6c55c2e0c974e1ca9dfaaec2a0af024f8a9c5ec8a0e3c. Both passed check_artifacts.py with local regeneration, check_storage_elf.py and check_crash_privacy.py. Verified board, OPI and codec flags, application placement, partition digest, protected padding, storage mode, project panic integration, absence of SDK flash/UART/ELF writers and merged/full equality at 16777216 B. Rechecked all 19 files per local archive.
+
+| Directory under .git | SHA-256 of SHA256SUMS |
+|---|---|
+| round12-protected-3f51722 | 47EA42ACEE027D97E7C855B0F603FFB0B30A9DCCC2579A7FF9BEA6DFAC88B0F3 |
+| round12-development-3f51722 | 096A8F96019E46649D7A85D111E218F6A4CBD3BAF64EB0631D0AE867FD04D6F5 |
+
+Development remains in build/. Wavy02 acceptance, protected hardware qualification, runtime margins and artwork clearance remain open. No flashing, OTA, provisioning, push, release, redistribution or subsequent round. Stop before Round 8.
