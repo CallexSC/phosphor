@@ -100,8 +100,8 @@ static const HelpPage HELP_PAGES[] = {
     { "21: 10 HANDS, MOST WINS TAKES IT", "KNOCK ONCE: STAND, TWICE: HIT", "RUNNER: TOP JUMPS, BOTTOM DUCKS", "SWIPE SIDEWAYS: BACK TO TILES" },
     { "21: 10 EL, EN ÇOK KAZANAN ALIR", "1 VURUŞ: DUR, 2 VURUŞ: KART", "KOŞU: ÜST ZIPLAR, ALT EĞİLİR", "YANA KAYDIR: KUTULARA DÖN" } },
   { "BUTTONS", "TUŞLAR",
-    { "BOOT: BRIGHTNESS", "HOLD BOOT 5 S: NEW WI-FI", "PWR: SCREEN ON/OFF", "WI-FI VIEW: TAP = MANAGE" },
-    { "BOOT: PARLAKLIK", "BOOT 5 SN BASILI: YENİ WI-FI", "PWR: EKRAN AÇ/KAPA", "WI-FI: BASILI TUT = YENİ AĞ" } },
+    { "BOOT: BRIGHTNESS", "WI-FI: SETTINGS > NETWORK", "PWR: SCREEN ON/OFF", "WI-FI VIEW: TAP = MANAGE" },
+    { "BOOT: PARLAKLIK", "WI-FI: AYARLAR > AĞ", "PWR: EKRAN AÇ/KAPA", "WI-FI: DOKUN = YÖNET" } },
 };
 static constexpr int HELP_COUNT = sizeof(HELP_PAGES) / sizeof(HELP_PAGES[0]);
 
@@ -917,7 +917,7 @@ void SettingsUi_Step(int dir)
   navigate((inside ? row : root) + dir, false);
 }
 
-// Same path as holding BOOT for 5 s: notice, then forget the network and restart offline.
+// Settings reset: notice, then forget the network and restart offline.
 void SettingsUi_Hold()
 {
   if (sel != WIFI || wifiui::active()) return;

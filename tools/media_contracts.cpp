@@ -224,6 +224,8 @@ int main(){
   music::Header oversized{0x31444850,1,256,1,10001,0,0,0};
   oversized.crc=music::hash(&oversized,28);CHECK(!music::valid(oversized,32+10001*256));
   media::boot(true);booted();
+  radioOwns=true;tick();CHECK(!spaceCalls);
+  radioOwns=false;tick();tick();CHECK(spaceCalls==1 && snapshot().details.capacity);
   pagination();
   add("0:/","Music",AM_DIR);
   add("0:/","Phosphor",AM_DIR);
@@ -296,9 +298,10 @@ int main(){
   CHECK(!media::fresh(0));
   request(Action::Root);tick();act(Action::Toggle);request(Action::Toggle);tick();
   CHECK(descriptors);card(Storage::Eject);CHECK(!descriptors);
+  auto mountedFree = freeBytes >> 20;
   card(Storage::Mount);act(Action::Rebuild);
   CHECK(media::details().tracks==10000 && media::details().indexed);
-  CHECK(snapshot().details.available==freeBytes>>20);
+  CHECK(snapshot().details.available==mountedFree);
   int queries=spaceCalls;
   for(int i=0;i<10;++i){snapshot();media::details();}
   CHECK(spaceCalls==queries);
@@ -315,16 +318,18 @@ int main(){
   readonly=true;act(Action::Rebuild);CHECK(prior==files && snapshot().count==3);readonly=false;
   request(Action::Rebuild);for(int i=0;i<700;++i)tick();
   act(Action::Root);CHECK(!descriptors && snapshot().count==3);
-  CHECK(snapshot().details.available==freeBytes>>20);
+  CHECK(snapshot().details.available==mountedFree);
   request(Action::Rebuild);for(int i=0;i<700;++i)tick();
   full=true;settle();full=false;
   CHECK(!descriptors && media::details().problem);
-  CHECK(!snapshot().details.available);
+  CHECK(snapshot().details.available==mountedFree);
   CHECK(files.at("0:/Phosphor/Library/music.idx")==prior.begin()->second);
   request(Action::Update);
   for(int i=0;i<700;++i)tick();
   CHECK(descriptors);card(Storage::Eject);CHECK(!descriptors);
-  card(Storage::Mount);
+  CHECK(!media::details().capacity);
+  full=true;card(Storage::Mount);full=false;
+  CHECK(snapshot().details.capacity && !snapshot().details.available);
   CHECK(snapshot().details.indexed && media::details().tracks==10000);
   act(Action::Close);
   request(Action::Open);
@@ -339,6 +344,7 @@ int main(){
   act(Action::Update);CHECK(files.size()==2 && files.at("0:/Phosphor/Library/music.b")[12]==2);
   files["0:/Phosphor/Library/music.b"][55]^=1;
   card(Storage::Mount);
+  CHECK(snapshot().details.available==freeBytes>>20);
   CHECK(snapshot().details.indexed && media::details().tracks==10000);
   act(Action::Close);
   request(Action::Open);

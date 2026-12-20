@@ -30,6 +30,7 @@ bool directory(int index);
 bool fresh(int index);
 bool advance(int &index, bool loop, bool shuffle);
 void boot(bool v2);
+bool captureSpace();
 void open(bool remount);
 void eject();
 void remount();

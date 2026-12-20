@@ -1,4 +1,5 @@
 #pragma once
+#include "StorageRevision.h"
 #include <stdint.h>
 #include <string.h>
 #include <errno.h>
@@ -121,6 +122,7 @@ struct Store {
   bool publishBook(const Book &book, int dest)
   {
     constexpr const char *tmp = "/fs/agenda.tmp";
+    storageRevision::Write change;
     FILE *f = fopen(tmp, "wb");
     if (!f) return false;
     bool ok = fwrite(&book, 1, sizeof(book), f) == sizeof(book) && !fflush(f) && !fsync(fileno(f));

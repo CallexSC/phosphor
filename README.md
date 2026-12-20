@@ -147,7 +147,7 @@ Settings are stored on the board and survive restarts and updates (a reinstall w
 **Touch:** swipe left for the next page, right for the previous one, up or down for the volume; taps work the page's
 own buttons. Hold on the clock to switch the alarm on or off, hold on a timer to reset it. **Settings > Help** on the
 board lists every gesture. Back buttons: PWR turns the screen off and on (hold 3 s on battery to power off), BOOT
-changes brightness (hold 5 s to forget Wi-Fi and open the setup again), RESET restarts.
+changes brightness, RESET restarts.
 
 <img src="docs/img/buttons.jpg" width="600" alt="The back edge of the board: the BOOT, PWR and RESET buttons on the left, the speaker in the middle">
 
@@ -155,10 +155,9 @@ changes brightness (hold 5 s to forget Wi-Fi and open the setup again), RESET re
 
 - **No "USB JTAG/serial debug unit" in the port list:** try another cable (many only charge) or USB port. Still
   nothing: hold BOOT while plugging the cable in.
-- **The board does not join your Wi-Fi:** most often a mistyped password (phones capitalise the first letter); hold
-  BOOT for 5 seconds and try again. The ESP32 also only works with 2.4 GHz: pick the non-5G network if there are two.
-- **The setup Wi-Fi or page is gone:** hold BOOT for 5 seconds. The board forgets the saved Wi-Fi and opens the setup
-  again until you finish it. (After a restart with a failing saved Wi-Fi it opens by itself, but only for 3 minutes.)
+- **The board does not join your Wi-Fi:** most often a mistyped password (phones capitalise the first letter). Reconnect from
+  Settings → Network → Wi-Fi. The ESP32 also only works with 2.4 GHz: pick the non-5G network if there are two.
+- **The setup Wi-Fi or page is gone:** open Settings → Network → Wi-Fi and explicitly start setup.
 - **The setup page does not open, or the browser shows normal websites:** the phone is on mobile data. Turn it off,
   stay joined to `Phosphor-Setup-…` ("no internet" is normal) and type `http://192.168.4.1` in the browser.
 - **Forgot the device name:** **Settings > Wi-Fi** on the board shows the IP address and a QR code for the settings

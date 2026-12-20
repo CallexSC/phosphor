@@ -1,5 +1,6 @@
 #ifdef BOARD_TOUCH349
 
+#include "StorageRevision.h"
 #include "Settings.h"
 #include "Location.h"
 #include <LittleFS.h>
@@ -200,6 +201,7 @@ static bool replaceSettings(const String &body)
 {
   constexpr const char *tmp = "/fs/settings.tmp";
   if (!body.length() || body.length() > 32768) return false;
+  storageRevision::Write change;
   FILE *f = fopen(tmp, "wb");
   if (!f) return false;
   bool ok = fwrite(body.c_str(), 1, body.length(), f) == body.length() && !fflush(f) && !fsync(fileno(f));

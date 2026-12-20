@@ -12,6 +12,10 @@ def source(path):
 
 
 class Contracts(unittest.TestCase):
+    def test_boot_cannot_reset_wifi(self):
+        self.assertNotIn("Net_ResetWifi", source(Path("firmware/firmware.ino")))
+        self.assertNotIn("Net_ResetWifi", source(gadget.parent / "Touch349Board.cpp"))
+
     def test_agenda(self):
         screen = source(gadget / "Agenda.cpp")
         controls = re.findall(r"(?:prev|next|edit)\{(\d+), (\d+)\}", screen)

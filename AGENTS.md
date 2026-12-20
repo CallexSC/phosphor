@@ -1,5 +1,7 @@
 # Phosphor — repository agent instructions
 
+The current user handoff supersedes historical handoffs and replaces their reading requirement. Never retrieve deleted handoffs unless explicitly requested.
+
 Before changing any file or implementing any milestone, read the root `CODEX.md` in full. Follow it as the project execution contract. Read `docs/DEVNOTES_Phosphor.md` and `docs/HANDOFF_PROMPT_A3.md` in full at session start and before each milestone; reread them after interruption or context compaction before further edits, and before milestone completion. If the handoff is supplied under its original misspelled filename `HANDOFF_PROPMPT_A3.md`, use that file instead. Do not silently substitute remembered context for these documents.
 
 - Work on the existing `christmas-2026` branch; inspect actual HEAD and working tree first. Protect user changes.

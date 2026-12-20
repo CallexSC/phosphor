@@ -246,6 +246,7 @@ int main(){
             assert(diag::page==1 && diag::offset==0);
             auto &d=diag::data;
             int priorFs=fsReads;
+            ++storageRevision::value();
             for(int k=1;k<=5;++k){
               tapAt(50,ROW_Y+(k-diag::offset)*ROW_H);
               assert(diag::page==k);
@@ -284,7 +285,15 @@ int main(){
             diag::draw();
             assert(diag::reads==reads);
             assert(!diag::page && inside && row==j+1 && root==i && top==scroll);
-            brightnessPanel(70);
+            auto *base=vfd::canvas();
+            vfd::clip(1,2,3,4);
+            {
+              vfd::ScopedCanvas target(base);
+              assert(vfd::cx0==0 && vfd::cx1==640);
+              brightnessPanel(70);
+            }
+            assert(vfd::canvas()==base && vfd::cx0==1 && vfd::cy0==2 && vfd::cx1==3 && vfd::cy1==4);
+            vfd::noClip();
             snprintf(name,sizeof name,"brightness-%d",themeId);
             saveFrame(name);
           }

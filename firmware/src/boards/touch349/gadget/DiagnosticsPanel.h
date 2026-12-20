@@ -1,4 +1,5 @@
 #pragma once
+#include "StorageRevision.h"
 #include <cmath>
 #include <esp_image_format.h>
 #include <esp_ota_ops.h>
@@ -85,22 +86,25 @@ static void sample()
     if (page == Psram) data.physical = esp_psram_is_initialized() ? esp_psram_get_size() : 0;
   } else if (page == Storage) {
     auto *v = data.volumes;
-    if (!fresh) {
-      static Volume app{};
+    static bool captured;
+    static uint32_t revision = UINT32_MAX;
+    if (!captured) {
+      captured = true;
       const auto *p = esp_ota_get_running_partition();
-      if (p && !app.total) {
+      if (p) {
         esp_partition_pos_t pos{p->address,p->size};
         esp_image_metadata_t meta{};
         if (esp_image_get_metadata(&pos,&meta)==ESP_OK && meta.image_len)
-          app = {meta.image_len,p->size};
+          v[0] = {meta.image_len,p->size};
       }
-      v[0] = app;
+      assets::usage(v[1].used,v[1].total);
+    }
+    if (revision != storageRevision::value()) {
+      revision = storageRevision::value();
       size_t used, total;
       v[2] = {};
       if (esp_littlefs_info("ffat",&total,&used)==ESP_OK) v[2] = {used,total};
     }
-    v[1] = {};
-    assets::usage(v[1].used,v[1].total);
     auto view = player::snapshot();
     using media::State;
     auto d = view.details;
@@ -165,7 +169,7 @@ static void draw()
     line(144,L("UPTIME","SÜRE"),b);
   } else if (page == Storage) {
     text(L("USED / TOTAL / FREE","DOLU / TOPLAM / BOŞ"),226,10,2,HOT_INK);
-    const char *labels[] = {"APP",L("ASSETS","VARLIK"),"FFAT FS","MICROSD"};
+    const char *labels[] = {"APP",L("ASSETS","VARLIK"),"FFAT FS",L("SD AT MOUNT","SD BAĞLANINCA")};
     for (int i=0;i<4;++i) {
       auto v=d.volumes[i];
       int y=36+i*34, pct=percent(v);

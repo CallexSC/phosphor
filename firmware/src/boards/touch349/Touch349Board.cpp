@@ -672,7 +672,7 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
   touching_ = down;
 }
 
-// PWR: tap = screen off/on, hold = power off. BOOT: tap = next brightness level (or wake), hold = Wi-Fi reset.
+// PWR: tap = screen off/on, hold = power off. BOOT: tap = next brightness level (or wake).
 // Both act on release, so a hold never also counts as a tap. A PWR press still down from switching the board on is
 // ignored until it is let go.
 void Touch349Board::checkButtons(uint32_t now_ms)
@@ -707,12 +707,7 @@ void Touch349Board::checkButtons(uint32_t now_ms)
     return;
   }
   auto event = boot_.poll(digitalRead(BOOT_PIN) == LOW, now_ms);
-  if (event == BootButton::Hold) {
-    deliberateWake();
-    showNotice(L("Resetting Wi-Fi", "Wi-Fi sıfırlanıyor"), L("Settings > Network > Wi-Fi", "Ayarlar > Ağ > Wi-Fi"));
-    delay(1500);
-    Net_ResetWifi();
-  } else if (event == BootButton::Tap && !Gadget_ButtonPressed()) {
+  if (event == BootButton::Tap && !Gadget_ButtonPressed()) {
     if (display_on_) stepBrightness();
     else deliberateWake();
   }

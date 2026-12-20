@@ -204,6 +204,9 @@ void serviceStorage(Audio &audio)
   uint32_t epoch = requestedEpoch;
   portEXIT_CRITICAL(&lock);
   if (action == Storage::Idle) {
+    // FAT can count clusters. Let queued radio startup run first and
+    // defer this mount's one sample while streaming.
+    if (!Radio_On() && media::captureSpace()) publish();
     if (!entered && !Radio_On() && media::state() == media::State::Mounted && !media::healthy()) {
       media::fail();
       publish();
@@ -216,6 +219,7 @@ void serviceStorage(Audio &audio)
     if (action == Storage::Eject) media::eject();
     else if (entered) media::open(true);
     else media::remount();
+    if (!Radio_On()) media::captureSpace();
   }
   publish();
   portENTER_CRITICAL(&lock);

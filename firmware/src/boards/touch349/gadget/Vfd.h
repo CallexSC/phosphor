@@ -58,6 +58,16 @@ const Style &style();
 
 void begin(uint16_t *canvas);
 uint16_t *canvas();
+
+class ScopedCanvas {
+  uint16_t *saved;
+  int left, top, right, bottom;
+public:
+  explicit ScopedCanvas(uint16_t *target);
+  ~ScopedCanvas();
+  ScopedCanvas(const ScopedCanvas &) = delete;
+  ScopedCanvas &operator=(const ScopedCanvas &) = delete;
+};
 void clear(uint16_t color = BG);
 // Drawing is clipped to this box (default: the whole screen).
 void clip(int x0, int y0, int x1, int y1);

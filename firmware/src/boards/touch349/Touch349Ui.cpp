@@ -1,8 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 // Pages drawn on the 640x172 strip itself with U8g2: clock, system info, text message, setup and notices.
-// The brightness overlay uses the themed VFD renderer. Pushed images are full RGB565 pictures and go to the panel untouched (the overlay
-// is drawn over a copy).
+// The brightness overlay uses the themed VFD renderer. Pushed images are full RGB565 pictures and go to the panel untouched.
 
 #include "Touch349Board.h"
 #include "../../core/net.h"
@@ -170,7 +169,7 @@ static void drawInfoPage(const DateTime &now)
   snprintf(text, sizeof(text), settings::tr() ? "%lu dk" : "%lu min", (unsigned long)(millis() / 60000));
   row(L("Uptime", "Açık süre"), text);
 
-  u8g2->drawUTF8(MARGIN, 160, L("Tap: next page · PWR: screen on/off · BOOT: brightness, hold 5 s: reset Wi-Fi", "Dokun: sonraki sayfa · PWR: ekran aç/kapa · BOOT: parlaklık, 5 sn: Wi-Fi sıfırla"));
+  u8g2->drawUTF8(MARGIN, 160, L("Tap: next page · PWR: screen on/off · BOOT: brightness", "Dokun: sonraki sayfa · PWR: ekran aç/kapa · BOOT: parlaklık"));
 }
 
 // Word-wraps text for the current font. Returns the line count, or -1 if it needs more than max_lines.
@@ -297,10 +296,8 @@ static void brightnessPanel(int pct)
 
 void Touch349Board::drawLevelOverlay()
 {
-  auto *saved = vfd::canvas();
-  vfd::begin(scratch_);
+  vfd::ScopedCanvas target(scratch_);
   brightnessPanel(brightness_pct_);
-  vfd::begin(saved);
 }
 
 void Touch349Board::showSetup(const char *)

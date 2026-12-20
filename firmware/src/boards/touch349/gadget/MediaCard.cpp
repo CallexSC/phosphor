@@ -25,12 +25,11 @@ struct Catalog {
   bool foreign[2];
   int active, slot, page, examined, folders, skipped, cursor, librarySize;
   int candidates, rank;
-  bool spaceDirty, foundIndex;
+  bool foundIndex;
   uint32_t epoch, rolling, serial, previousChecksum, previousSkipped;
   Header header;
   Record entries[Page], pivot, item, sample;
   char folder[Path], drive[Path+3];
-  uint64_t capacity, available;
 };
 Catalog *work;
 static_assert(sizeof(Catalog) <= 32768);
@@ -41,6 +40,8 @@ uint32_t epoch;
 State current = State::Checking;
 uint32_t checked;
 esp_err_t probeError;
+uint64_t mountTotal, mountFree;
+bool spacePending;
 
 class CardFS final : public fs::FS {
  public:
@@ -92,6 +93,8 @@ void discard()
 
 bool unmount()
 {
+  mountTotal = mountFree = 0;
+  spacePending = false;
   discard();
   if (locked) return false;
   if (!card) return true;
@@ -132,6 +135,7 @@ void mount()
   volume().mounted(true);
   checked = millis();
   probeError = ESP_OK;
+  spacePending = true;
   report(State::Mounted);
 }
 
@@ -151,21 +155,11 @@ bool enterDir()
   return true;
 }
 
-bool refreshSpace()
-{
-  auto &w = *work;
-  w.spaceDirty = false;
-  if (esp_vfs_fat_info(root,&w.capacity,&w.available) == ESP_OK) return true;
-  w.capacity = w.available = 0;
-  return false;
-}
-
 void browse(bool reverse = false, bool bounded = false)
 {
   cancel();
   if (locked) return report(State::Locked);
   auto &w = *work;
-  if (w.spaceDirty) refreshSpace();
   w.reverse = reverse;
   w.bounded = bounded;
   w.indexed = w.more = false;
@@ -255,9 +249,10 @@ void mutate()
 {
   auto &w = *work;
   if (!healthy(true)) return fail();
-  if (!refreshSpace() ||
-      w.available < Limit*sizeof(Record)+131072 || w.serial == UINT32_MAX) return fallback();
-  w.spaceDirty = true;
+  // Index writes need a current safety check, independent of displayed statistics.
+  uint64_t bytes, freeNow;
+  if (esp_vfs_fat_info(root,&bytes,&freeNow) != ESP_OK ||
+      freeNow < Limit*sizeof(Record)+131072 || w.serial == UINT32_MAX) return fallback();
   for (const char *dir : {"/Phosphor","/Phosphor/Library"}) {
     FRESULT r = f_mkdir(drive(dir));
     if (r != FR_OK && r != FR_EXIST) return fallback();
@@ -281,7 +276,6 @@ void mutate()
 void verified()
 {
   auto &w = *work;
-  if (w.spaceDirty) refreshSpace();
   w.validated = true;
   if (w.rebuilding || w.updating) return mutate();
   if (w.active < 0) return fallback(w.foundIndex);
@@ -496,6 +490,15 @@ void step(int &index)
 }
 }
 
+bool captureSpace()
+{
+  if (!spacePending) return false;
+  spacePending = false;
+  if (esp_vfs_fat_info(root,&mountTotal,&mountFree) != ESP_OK || mountFree > mountTotal)
+    mountTotal = mountFree = 0;
+  return true;
+}
+
 void boot(bool v2)
 {
   supported = v2;
@@ -559,7 +562,6 @@ void open(bool remount)
   if (!work) return fail();
   work->epoch = epoch;
   work->active = -1;
-  refreshSpace();
   beginIndex(false,false);
 }
 
@@ -676,9 +678,9 @@ Details details()
     d.problem = w.problem;
     d.tracks = w.job == Catalog::Walk ? w.header.count :
                w.job == Catalog::Verify || w.job == Catalog::Check ? w.cursor : w.librarySize;
-    d.capacity = w.capacity >> 20;
-    d.available = w.available >> 20;
   }
+  d.capacity = mountTotal >> 20;
+  d.available = mountFree >> 20;
   return d;
 }
 

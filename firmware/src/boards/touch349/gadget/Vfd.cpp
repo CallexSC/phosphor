@@ -36,6 +36,19 @@ void clip(int x0, int y0, int x1, int y1)
 
 void noClip() { clip(0, 0, W, H); }
 
+ScopedCanvas::ScopedCanvas(uint16_t *target)
+  : saved(buf), left(cx0), top(cy0), right(cx1), bottom(cy1)
+{
+  begin(target);
+  noClip();
+}
+
+ScopedCanvas::~ScopedCanvas()
+{
+  begin(saved);
+  clip(left,top,right,bottom);
+}
+
 void clear(uint16_t color)
 {
   for (int i = 0; i < W * H; i++) {

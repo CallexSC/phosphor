@@ -2,7 +2,7 @@
 // shared code; the hardware is one Board subclass (src/boards/touch349). Build with BOARD_TOUCH349 defined (build.sh does).
 //
 // The bar handles its own touch and back buttons (Touch349Board): swipe left/right = page, swipe up/down = volume,
-// PWR = screen off/on (hold 3 s: power off on battery), BOOT = brightness (hold 5 s: forget Wi-Fi), RESET = restart.
+// PWR = screen off/on (hold 3 s: power off on battery), BOOT = brightness, RESET = restart.
 
 #include "src/core/state.h"
 #include "src/core/Board.h"
@@ -26,7 +26,6 @@ Board &board()
 }
 
 #define SENSOR_INTERVAL_MS 5000
-#define LONG_PRESS_MS 5000
 #define VOLUME_HOLD_MS 1000
 #define DOUBLE_TAP_MS 400
 
@@ -102,24 +101,16 @@ static void toggleTheme()
 static void handleKey()
 {
   static uint32_t down_ms = 0, tap_ms = 0;
-  static bool long_done = false;
   bool down = board().keyDown();
   uint32_t now = millis();
   if (down && !down_ms) {
     down_ms = now;
-    long_done = false;
-  }
-  if (down && !long_done && now - down_ms > LONG_PRESS_MS) {
-    long_done = true;
-    board().showNotice("Resetting Wi-Fi", "Settings > Network > Wi-Fi");
-    delay(1500);
-    Net_ResetWifi();
   }
   if (!down && down_ms) {
     uint32_t held = now - down_ms;
     down_ms = 0;
-    if (long_done || held <= 30) {
-      // Wi-Fi reset already handled, or contact bounce
+    if (held <= 30) {
+      // Contact bounce
     } else if (held >= VOLUME_HOLD_MS) {
       tap_ms = 0;
       if (Audio_Ready()) {

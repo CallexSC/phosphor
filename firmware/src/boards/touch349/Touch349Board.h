@@ -9,7 +9,7 @@
 //
 // The bar runs as the retro desk gadget (gadget/Gadget.h): swipe left/right = page, swipe up/down = volume, taps act on
 // the page. The two buttons on the back are the board's own: PWR (GPIO16) tap = screen off/on, hold 3 s = power off on
-// battery; BOOT (GPIO0) tap = next brightness step, hold 5 s = Wi-Fi reset; RESET restarts. Either button first stops a
+// battery; BOOT (GPIO0) tap = next brightness step; RESET restarts. Either button first stops a
 // ringing alarm. Touch never resets Wi-Fi: a palm resting on the glass must not wipe the setup.
 
 #include "gadget/Settings.h"
@@ -34,7 +34,7 @@ class Touch349Board : public Board {
  public:
   static constexpr int WIDTH = 640;
   static constexpr int HEIGHT = 172;
-  // BOOT steps through these; the overlay lights one segment per step.
+  // BOOT steps through these; the overlay lights a proportional bar.
   static constexpr int LEVELS[] = { 10, 25, 45, 70, 100 };
   static constexpr int LEVEL_COUNT = sizeof(LEVELS) / sizeof(LEVELS[0]);
   // Bar palette from DESIGN.md (OKLCH converted), RGB565.

@@ -74,7 +74,7 @@ def run_saver(root, work, args, body):
         part("../BootButton.h"),
         part("../Touch349Ui.cpp", "static void brightnessPanel", "void Touch349Board::drawLevelOverlay"),
         # ESP32 size_t is 32 bits. Only peripheral reads are simulated.
-        part("DiagnosticsPanel.h").replace("size_t used, total", "uint32_t used, total"),
+        part("StorageRevision.h"), part("DiagnosticsPanel.h").replace("size_t used, total", "uint32_t used, total"),
         ui("static constexpr int LIST_X", "// A line of text"),
         ui("static void drawLines", "namespace manual"),
         'const char *Net_Hostname(){return "lab";} const char *UpdateCheck_Newer(){return "";}',

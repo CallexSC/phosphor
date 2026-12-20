@@ -351,7 +351,7 @@ footer p { margin: 0; }
       <h3>Troubleshooting</h3>
       <figure class="buttons">
         <img src="img/buttons.jpg" width="1000" height="481" alt="The back edge of the board: the BOOT, PWR and RESET buttons on the left, the speaker in the middle" loading="lazy">
-        <figcaption>The buttons are on the back edge. Most fixes below start with <b>BOOT</b>.</figcaption>
+        <figcaption>The buttons are on the back edge.</figcaption>
       </figure>
       <dl>
         <dt>No "USB JTAG/serial debug unit" in the port list</dt>
@@ -360,14 +360,12 @@ footer p { margin: 0; }
           the new entry is the board.</dd>
 
         <dt>The board does not join my Wi-Fi</dt>
-        <dd>Most often a mistyped password: phones capitalise the first letter. Hold <b>BOOT</b> for 5 seconds and try again.
+        <dd>Most often a mistyped password: phones capitalise the first letter. Reconnect from Settings → Network → Wi-Fi.
           The ESP32 also only works with <b>2.4 GHz</b> Wi-Fi: if your router has a separate 5 GHz network (often named
           "…-5G"), pick the other one.</dd>
 
         <dt>The setup Wi-Fi or setup page is gone</dt>
-        <dd>Hold <b>BOOT</b> on the back for 5 seconds. The board forgets the saved Wi-Fi and shows
-          <code>Phosphor-Setup-…</code> again, until you finish the setup. (When a saved Wi-Fi fails, the board also opens the
-          setup by itself after a restart, but only for 3 minutes.)</dd>
+        <dd>Start setup explicitly from Settings → Network → Wi-Fi.</dd>
 
         <dt>The setup page does not open, or the browser shows normal websites</dt>
         <dd>The phone is using mobile data instead of the board's Wi-Fi. Turn off mobile data, check you are joined to
@@ -376,7 +374,7 @@ footer p { margin: 0; }
 
         <dt>I forgot the device name</dt>
         <dd>Open your router's list of connected devices: the board shows up under its name (and its IP address works too:
-          <code>http://192.168.x.x/settings</code>). Or hold <b>BOOT</b> for 5 seconds and set up the Wi-Fi again.</dd>
+          <code>http://192.168.x.x/settings</code>).</dd>
 
         <dt><code>desk.local</code> does not open</dt>
         <dd>The phone must be on the same Wi-Fi as the board. Some Android phones cannot open <code>.local</code> addresses:

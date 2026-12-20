@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 
-// Accept a release only after a stable high. Never fire a destructive
+// Accept a release only after a stable high. Never fire a
 // hold on a release sample, or let a completed hold also produce a tap.
 struct BootButton {
   enum Event { None, Tap, Hold };

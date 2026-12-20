@@ -149,8 +149,9 @@ void catalog(const player::View &v, Ink ink)
 {
   const auto &d = v.details;
   char line[80];
-  snprintf(line,sizeof(line),"%s  PAGE %d   %lu/%lu MIB FREE",d.indexed ? "LIBRARY" : "FOLDERS",
+  snprintf(line,sizeof(line),"%s  PAGE %d   %lu/%lu MIB FREE AT MOUNT",d.indexed ? "LIBRARY" : "FOLDERS",
            d.page+1,(unsigned long)d.available,(unsigned long)d.capacity);
+  if (!d.capacity) snprintf(line,sizeof(line),"PAGE %d   SPACE N/A",d.page+1);
   text(line,12,9,2,ink);
   snprintf(line,sizeof(line),"%s%d TRACKS  %d DIR  %d SKIP",d.problem ? "CHECK INDEX  " : "",
            d.tracks,d.folders,d.skipped);
