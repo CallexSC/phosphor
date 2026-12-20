@@ -1481,3 +1481,37 @@ The assignment specifies no PSRAM. The earlier Wavy02 report records 8 MB embedd
 The [mainframed/Hackers-Plymouth](https://github.com/mainframed/Hackers-Plymouth) attribution and §48 rights findings apply. No artwork redistribution grant established. Keep inputs, derivatives and any containing builds local pending clearance. No artwork added to Git or build/.
 
 R11.6–8 pending target resolution. Implement shared boot and preview, fallback and interruption handling, then verify timing including delayed draw and rollover, frame fidelity, malformed assets, repeated preview, cleanup, settings and Round 6 regressions. Run both builds and security checks only after host verification. No firmware changes, new dependencies, builds, deployment or provisioning at this checkpoint. Retain §48 physical checks including actual Wavy02 pacing, heap and display quality.
+
+## 50. Lab Round 11 — local startup integration
+
+The operator resolved §49 (094950f) by confirming 8 MiB PSRAM and preserving the Round 6 build and buffer strategy. Source and tests dd2f542 on christmas-2026, firmware v2.0.3-81-gdd2f542. R11.5–8 source and compile checks complete. See [local reproduction and physical acceptance](ROUND11_ACCEPTANCE.md). The supplied On-Wavy plan remains untracked by design.
+
+### Playback and verification
+
+The explicit build.ps1 -LocalStartupGifs option passes the approved directory to pack_assets.py. startup_assets.py pins both source hashes, checks timing and disposal, composites frames with host Pillow and verifies exact reindexing before RGB565 conversion. Each full picture includes a CRC32 trailer. Default packaging at equal version matched the Round 6 pack byte for byte. No artwork in Git. Keep these builds local pending artwork clearance per §49.
+
+RetroScene.cpp shares the .img parser and expands checked unit-scale runs straight into the existing VFD canvas. Assets.cpp guards entry offset overflow. No new firmware dependency, task, heap allocation, retained mapped pointer or framebuffer. The existing mapping covers a larger flash range. Development ELF entry instructions reserve 128 bytes for startup::draw and 64 for RetroFrame_Draw, excluding callees. These are individual stack frames. Peak stack, mapping overhead, DMA and heap margins remain unmeasured.
+
+Startup.cpp and Gadget.cpp use one playback path with unsigned elapsed time anchored at first draw. Mark dirty at source frame boundaries. If rendering stalls, resume at the current frame to preserve overall duration. Cancel on completion, skip, priority change, mode exit or invalid frame. Missing opening asset at boot selects the existing Classic notice in firmware.ino. A failed decode clears partial pixels and requests the underlying UI. No temporary decoder state needs freeing.
+
+SettingsUi.cpp retains the old cycle through NONE/YOK then offers CRASH OVERRIDE and CEREAL KILLER when present. New stored base values 16 and 17 preserve flags 4 and 8. No migration or default change. The supplied art has no greeting overlay, so hide that control while retaining its preference. Animation off shows zero-based frame 26 or 12 for 2200 ms. Existing KIDD, System and Classic behavior preserved.
+
+Passed check_native.py with synthetic inputs and separately with both approved GIFs. The latter used the production startup and RLE drawing code against a host canvas with fixture peripherals. All 77 frames matched source at RGB565 precision. Local stills in .git/round11-local. Tested all preference bytes, write failure, repeated previews, delayed draw, rollover, every deadline, static mode, cancellation, priority interruption, missing frames, malformed headers, runs, indices and CRC failure. Round 6 Settings, prompt, MD-349 and saver checks passed. Also passed check_lab.py, eight check_regressions.py tests, check_locations.js, check_agenda.js, check_compiler_log.ps1 and whitespace checks.
+
+### Local builds
+
+One Windows PowerShell build per variant with -SkipLibraryInstall and -LocalStartupGifs, protected first with -ProtectedKey 0. No compiler warnings. Expected local artwork and ordinary development NVS warnings. Byte deltas against §47 source 8456933.
+
+|Variant|Sketch|Application|OTA free|Static RAM|Compile / total seconds|
+|---|---:|---:|---:|---:|---:|
+|Protected|2233882 (+952)|2234032 (+960)|2484560|124736 (0)|549.87 / 553.74|
+|Development|2230526 (+912)|2230672 (+912)|2487920|124736 (0)|530.89 / 534.89|
+
+Both packs contain 153 items, 3941938 bytes (+3009406), 2349518 free of 6291456. SHA-256 fd4e14882957cbd788f41ecea0f61c3d0622e7dbc768e8a46e498b644a5f3f60. All measured resources below soft thresholds. Both passed check_artifacts.py with local inputs, check_crash_privacy.py and check_storage_elf.py. Verified identity, application placement, partitions and digest, protected padding, all payloads, merged/full equality at 16777216 bytes, storage modes and project dump ownership with SDK flash, UART and ELF writers absent.
+
+|Local directory under .git (19 verified files each)|SHA-256 of SHA256SUMS|
+|---|---|
+|round11-protected-dd2f542|815846271DDC1D679983C1B779AD4DBDB8B2C81826070D8E08197A32B87F60F6|
+|round11-development-dd2f542|768351F746234FAD6547371FBB5C070E25E66A89E6725B7484956CE2ED9034D4|
+
+Development left in build/. Active backlog includes Wavy02 timing, fidelity, interruptions, persistence, audio and memory under load, §47 prompt acceptance, artwork rights and separate protected qualification. No deployment, provisioning, release, push or subsequent round.
