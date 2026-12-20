@@ -1426,3 +1426,28 @@ Both passed check_artifacts.py, check_crash_privacy.py and check_storage_elf.py 
 |round6-development-8456933|1394B6DB8A34DCB516525166357C20FD9FA24583ADCA27A364E765286E086029|
 
 Source and compile correction complete. §47 Wavy02 checks including item 7 remain pending. No deployment, provisioning, push, release approval or subsequent round.
+
+## 48. Lab Round 11 — startup design review
+
+Started on christmas-2026 at 86aa257 with the untracked On-Wavy plan preserved. Historical A3 handoff from 2048e8d per §39. Firmware remains at 8456933 during design review.
+
+### R11.1–5 feasibility
+
+Reviewed [Hackers-Plymouth](https://github.com/mainframed/Hackers-Plymouth/tree/4ef388e1e9384cd3c48f7515c719f458a65ab118), README, recursive file inventory, first PNG headers, generate.sh and Lord Nikon playback script. The author describes video-derived sequences converted with FFmpeg and pngquant. No LICENSE or COPYING file or explicit redistribution grant found. Exclude third-party images, video and scripts. The generator scales to height and the player centers frames.
+
+|Theme|PNGs|PNG bytes|First frame|Width at 172 px high|
+|---|---:|---:|---|---:|
+|Acid Burn|47|13,315,331|3200 × 1800|306|
+|Cereal Killer|36|30,414,728|3200 × 1800|306|
+|Crash Override|37|14,418,530|2403 × 1800|230|
+|Lord Nikon|31|13,730,597|3200 × 1800|306|
+
+Each original set exceeds the 6 MiB asset partition. Even 31 full-panel raw RGB565 frames would take 6,824,960 bytes. Fitting to width would crop vertically. Proposed original 640 × 172 compositions use the existing 220,160-byte canvas, theme inks, bounded integer drawing and elapsed time. No additional frame buffer, decoder, task, heap allocation or asset pack growth expected. Code size and device frame cost remain unmeasured.
+
+Host-only opening and settled stills in `.git/round11-previews` from the MSVC saver fixture with a temporary drawing routine using production Vfd.cpp and Startup.cpp helpers, fixture name LAB. Tunnel expands nested perspective frames into a centered title and greeting. Optic pairs a pixel iris with a typed title and optional greeting. These demonstrate layout only. Existing tools/startup_contracts.cpp passed separately for baseline timing, delayed first draw, wrap, interruption, settings and preview.
+
+### Approval and remaining acceptance
+
+R11.6–8 require design selection. Recommend retaining Classic, System, KIDD and None with their existing preference values and opt-outs. Verify new choices, invalid bytes, write failure, greeting bounds, static mode, both languages, preview, first draw, rollover and cancellation before the two firmware builds. No Round 11 build or archive at this checkpoint.
+
+On Wavy02 after consolidated deployment, check cold boot and Settings preview across themes, motion cadence, legibility, longest name, anonymous and static modes, preference retention, touch skip without click-through, alarm/timer and power interruption, seamless return, audio continuity and runtime memory margins. Earlier checks including §47 and protected qualification remain pending.
