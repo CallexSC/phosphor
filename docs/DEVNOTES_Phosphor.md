@@ -1515,3 +1515,54 @@ Both packs contain 153 items, 3941938 bytes (+3009406), 2349518 free of 6291456.
 |round11-development-dd2f542|768351F746234FAD6547371FBB5C070E25E66A89E6725B7484956CE2ED9034D4|
 
 Development left in build/. Active backlog includes Wavy02 timing, fidelity, interruptions, persistence, audio and memory under load, §47 prompt acceptance, artwork rights and separate protected qualification. No deployment, provisioning, release, push or subsequent round.
+
+## 51. Round 11 corrective optimization — R11-F01 through F05
+
+Started at 4625dc4 on christmas-2026 with only the operator's untracked implementation plan. Historical A3 handoff from 2048e8d per §39. Preserve dd2f542 and its archives for comparison. Corrective source and tests 193208b. Round 11 remains unaccepted pending review and [Wavy02 checks](ROUND11_ACCEPTANCE.md).
+
+### Phase A measurements
+
+Host trials used the §49 GIFs, each with 16 distinct opaque colours across the entire animation, still 16 at panel precision. Pack growth includes the PHPK directory and alignment. The trial representations below use a 48-byte header with palette, 12 bytes per frame and a four-byte CRC per movie. Native GIFs retain their own metadata. The old RLE pack is the actual §50 reference. Only PLZ1 was implemented for playback.
+
+|Representation|Crash bytes|Cereal bytes|Pack growth|Total pack|
+|---|---:|---:|---:|---:|
+|Original independent .img RLE|2534020|472870|3009406|3941938|
+|Native GIF storage trial|71849|186473|258389|1190921|
+|4-bit run minus one plus 4-bit colour|1437777|351733|1789577|2722109|
+|Independent nibble-packed zlib level 9|293205|206258|499529|1432061|
+|Every fourth frame full, other frames XOR then zlib|93932|269529|363528|1296060|
+|Smaller of full or XOR zlib with same key interval|93201|179820|273085|1205617|
+|Selected adaptive LZW|149411|193176|342652|1275184|
+
+The raw GIFs meet the ideal storage goal. No native decoder is present. A streaming GIF implementation would need container parsing, compositing, a dictionary and handling of partial updates. Seeking to the static still or recovering after a stall can require replay from the beginning. An external decoder adds licensing and maintenance review. Simple RLE misses the acceptable target. Independent DEFLATE fits the acceptable range. Adaptive DEFLATE saves another 69567 bytes over PLZ1, but the SDK miniz interface uses a 32768-byte history window or full output (55040 bytes packed). XOR reconstruction also needs prior indices or conversion back from RGB565. The selected single codec avoids a second image buffer and bounds reconstruction to four frames. Rejected decoder binary costs and device throughput were not measured.
+
+### Implementation and review
+
+- **F01–02.** tools/startup_assets.py verifies source hashes, composites using Pillow, stores palette and per-frame elapsed durations, and picks a full or shorter retain-pixel delta per frame. Force a key at least every fourth frame. Crash has 39 deltas and Cereal 6. StartupMovie.h reads versioned PLZ1 dimensions, count, still index, total duration, offsets, lengths, delays and key flags. LSB-first codes grow from 5 to 12 bits with implicit dictionary reset. This is a private frame stream, not GIF bitstream compatibility. Startup.cpp keeps the existing absolute first-draw clock and static display period. RetroScene no longer contains the old startup decoder.
+- **F03.** Selection and begin require a complete immutable mapped file and successful PSRAM allocation. Check size up to 512 KiB per movie, CRC32, dimensions, 1–128 entries, exact non-overlapping contiguous payloads, durations, key depth, codes and exact pixel counts. Validation counts phrase lengths without rendering. Rendering expands backwards within each phrase using the same checked code reader. Code prefixes refer only to earlier entries. CRC detects corruption and provides no authentication. Static and animated modes share validation. Settings and firmware fall back to Classic without overwriting NVS. On unmap the active presentation stops. The pack maps once during Gadget_Begin and remains unmapped after update until restart.
+- **F04.** Zero interval already disables periodic animation in firmware.ino. Clock second changes and dirty flags can independently call render. Touch349Ui now suppresses an unchanged movie when the main canvas is already shown and no overlay or unfold requires transfer. Overlay drawing uses scratch_. Frame deadlines still set dirty. Reuse the canvas for consecutive deltas and rebuild from the nearest required key when skipping. No additional task or blocking wait. Validation and PSRAM access costs during background audio require physical measurement.
+- **F05.** Operator-confirmed 8 MiB Wavy02 with earlier boot evidence in §45. FQBN PSRAM=opi selects BOARD_HAS_PSRAM and qio_opi. The selected SDK header defines CONFIG_SPIRAM_MODE_OCT and 80 MHz. The generic sdkconfig copy lists quad mode, so check the actual compile include path. No board changes. Keep the three 220160-byte PSRAM buffers and internal DMA buffers. One transient ps_malloc dictionary uses 4096 entries each of uint16 length, uint16 prefix and uint8 suffix (20480 bytes). Release after availability checks, failed validation, interruption, cancellation, restart or completion. No extra full framebuffer, firmware library or persistent heap allocation. Runtime margins remain open.
+
+### Host evidence
+
+Passed check_native.py with generated synthetic movies and separately with the local source files. All 77 production frames matched at RGB565 precision. Checked preview hashes, static and skipped targets, rollover, delayed draw, repeated starts, priority and touch cancellation, unchanged-frame decisions, changed still and timing metadata, allocation failure, unmapping, missing and truncated files, CRC, offsets, lengths, code and metadata corruption, preference compatibility and Round 6 regressions. Ordinary 76-item packaging matched the 932532-byte Round 6 pack at equal version. Passed check_lab.py, all eight check_regressions.py cases, check_locations.js, check_agenda.js, check_compiler_log.ps1 and Git whitespace checks. No supplied or generated art in Git. Local-only conditions in §§49–50 continue.
+
+### Local firmware evidence
+
+v2.0.3-83-g193208b. Exactly one Windows PowerShell build per configuration using the [acceptance checklist commands](ROUND11_ACCEPTANCE.md), protected first. No compiler warnings. Expected local-only artwork notices and development ordinary NVS warning. Deltas from dd2f542.
+
+|Variant|Sketch|Application|OTA free|Static RAM|Compile / total seconds|
+|---|---:|---:|---:|---:|---:|
+|Protected|2234978 (+1096)|2235120 (+1088)|2483472|124768 (+32)|532.54 / 539.54|
+|Development|2231618 (+1092)|2231760 (+1088)|2486832|124768 (+32)|525.33 / 532.24|
+
+Both packs contain 78 entries. Movie files total 342587 bytes plus 65 bytes directory and alignment. The 342652-byte increase over Round 6 meets the preferred 384 KiB goal. Total 1275184 bytes (20.27%), free 5016272 bytes, recovered 2666754 bytes versus §50. SHA-256 dff7fa564a414b756b95e2532b0f8c2b71181681bfbf3f21984cbc39b034d6c5. All measured resources below soft limits.
+
+Both passed check_artifacts.py including local payload regeneration, check_crash_privacy.py and check_storage_elf.py. Verified storage modes, identity, selected PSRAM flags, partition layout and digest, application placement, merged/full equality at 16777216 bytes, protected padding, project panic ownership and absence of SDK flash, UART and ELF dump writers. Verified 19 files per archive against each SHA256SUMS.
+
+|Local directory under .git|SHA-256 of SHA256SUMS|
+|---|---|
+|round11-protected-193208b|45D1F859CFB98B15B8696863DB4556D8D344A8130B5CF21C5C97297823A1105A|
+|round11-development-193208b|AFCC61C709714D210855B9E0D9C070D6CF7A5703EDBF43796816D51CCC305C74|
+
+Development left in build/. Operator plan updated in place and left untracked. Pending corrective review, physical frame pacing, validation latency, overlays, audio continuity, memory recovery, prior acceptance gates and artwork clearance. No deployment, provisioning, push, release or subsequent round.
