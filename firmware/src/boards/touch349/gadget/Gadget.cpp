@@ -1044,6 +1044,12 @@ static Mode presentation(Mode m)
   return saver::engine.current ? saver::page(saver::engine.current) : m;
 }
 
+// Shortcut Settings can retain MD-349 without displaying it.
+static bool fullScreenApp(Mode mode)
+{
+  return (mode == Mode::App || Apps_Page(mode)) && Apps_FullScreen();
+}
+
 static bool edgeReady()
 {
   return !ringing && phase != Phase::Done && !priorityOverlay && !banner_prompt &&
@@ -1302,7 +1308,7 @@ void Gadget_Render(const DateTime &now)
     frame(140, 62, 360, 46, DIM);
     drawVolumeBar(158, 78);
   }
-  bool full = (visible == Mode::App || Apps_Page(visible)) && Apps_FullScreen();  // the lamp is one color all over
+  bool full = fullScreenApp(visible);  // the lamp is one color all over
   if (visible != Mode::Hourglass && !full) theme::decorate();
   if (!saver::engine.current && bannerOn() && !ringing && !full) ClockFaces_Banner(banner);  // the hourglass stands alone on black, no machine border
   if (visible == Mode::Radio && radio_world) RadioFaces_Border();
@@ -1440,7 +1446,7 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
     return;
   }
   if (startup::cancel()) return;
-  if (banner_prompt && bannerOn() && !Apps_FullScreen() && g == Gesture::Tap) {  // yes to "dim the screen?"
+  if (banner_prompt && bannerOn() && !fullScreenApp(state.mode) && g == Gesture::Tap) {  // yes to "dim the screen?"
     banner_prompt = false;
     banner_until_ms = 0;
     lowbatt_dim = true;

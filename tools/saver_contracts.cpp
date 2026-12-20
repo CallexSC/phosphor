@@ -32,16 +32,35 @@ constexpr uint32_t EGG_RING_MS=30000;
 enum class ToneSource {TimerEnd};
 void Radio_Beep(ToneSource,int,int,int,int){}
 Phase phase=Phase::Idle;
-bool ringing, banner_prompt, setup, modal, radio_by_alarm;
+bool ringing, setup, modal, radio_by_alarm;
 uint32_t ring_start_ms,ring_beep_ms;
-struct Board {int displayOn(){return 1;} void setDisplayOn(bool){}};
+struct DateTime {int hour,minute,second;};
+namespace settings {
+constexpr int NIGHT_DIM_PCT=5;
+int nightMode(){return 0;}
+bool nightWindow(int,int&,int&){return false;}
+}
+struct Board {
+  int dim=-1;
+  int displayOn(){return 1;}
+  void setDisplayOn(bool){}
+  void setDim(int pct){dim=pct;}
+  int dimLevel(){return dim;}
+};
 Board& board(){static Board b;return b;}
 bool Net_SetupActive(){return setup;}
 bool SettingsUi_Modal(){return modal;}
 bool staged;
 bool SettingsUi_CanReturn(){return !modal && !staged;}
-namespace player { bool modal(){return ::modal;} }
-int appTicks;
+namespace player {
+enum class Action {Open};
+enum class Storage {Idle};
+int requests, resets;
+void request(Action){++requests;}
+void resetStorageUI(){++resets;}
+bool modal(){return ::modal;}
+}
+int settingsTaps;
 bool Radio_On(){return true;}
 int Radio_Station(){return 0;}
 void Radio_Play(int){assert(false);}
@@ -57,7 +76,6 @@ uint32_t touch_down_ms_;
 constexpr int LONG_PRESS_MS=650,SWIPE_MIN_PX=50,VSWIPE_MIN_PX=34;
 void Apps_Touch(bool,int,int){++leaks;}
 bool consumeDown,display_on_=true;
-bool bannerOn(){return false;}
 constexpr int LOW=0,PWR_PIN=1;
 int digitalRead(int){return 1;}
 struct Wake {bool touchAllowed(bool,uint32_t){return true;}} wake_;
@@ -361,6 +379,7 @@ int main(){
   };
   for(Mode m:{Mode::Clock,Mode::Aquarium,Mode::Radio,Mode::Md349}){
     state.mode=m;
+    pageTick();
     assert(drag(155,-80)==int(Gesture::SwipeUp));
     assert(drag(40,80)==int(Gesture::SwipeDown));
     assert(drag(156,-71)==-1 && state.mode==m);
@@ -375,9 +394,8 @@ int main(){
     poll(true,300,40); poll(false,300,40); assert(state.mode==m);
     for(int repeat=0;repeat<2;++repeat){
       assert(drag(156,-72,36)==-1 && state.mode==Mode::Settings && returnPage==m);
-      appTicks=0;
       pageTick();
-      assert(appTicks==(m==Mode::Md349 ? 0 : 1));
+      assert(cur==(m==Mode::Md349 ? &APP_MD349 : nullptr));
       assert(drag(16,90)==int(Gesture::SwipeDown));
       staged=true;
       assert(drag(15,100)==-1 && state.mode==Mode::Settings);
@@ -386,6 +404,59 @@ int main(){
       assert(drag(15,72)==-1 && state.mode==m);
     }
   }
+  // The actual MD-349 registration, lifecycle and dimming paths run against
+  // a board spy. Tap an actionable Settings row beneath the prompt.
+  nowMs=60000;
+  state.batt_v=3.5f;
+  state.batt_pct=19;
+  state.mode=Mode::Md349;
+  pageTick();
+  assert(cur==&APP_MD349 && Apps_FullScreen());
+  md::libraryPage=true;
+  md::lastIndex=7;
+  int requests=player::requests, resets=player::resets;
+  assert(drag(160,-100)==-1 && state.mode==Mode::Settings);
+  pageTick();
+  assert(Apps_FullScreen() && returnPage==Mode::Md349);
+  dimTick({12,0,1});
+  assert(banner_prompt && bannerOn() && !lowbatt_armed && board().dim==-1);
+  auto tapRow=[](){poll(true,50,ROW_Y);poll(false,50,ROW_Y);};
+  int taps=settingsTaps;
+  tapRow();
+  assert(!banner_prompt && !bannerOn() && lowbatt_dim && board().dim==20);
+  assert(settingsTaps==taps && state.mode==Mode::Settings);
+  tapRow(); // A subsequent tap on the same row belongs to Settings again.
+  assert(settingsTaps==taps+1);
+  assert(drag(10,100)==-1 && state.mode==Mode::Md349);
+  pageTick();
+  assert(cur==&APP_MD349 && md::libraryPage && md::lastIndex==7);
+  assert(player::requests==requests && player::resets==resets);
+  state.charging=true;
+  dimTick({12,0,2});
+  assert(!lowbatt_dim && lowbatt_armed && board().dim==-1);
+  state.charging=false;
+  dimTick({12,0,3});
+  tapRow(); // MD-349 itself is full screen and hides the prompt.
+  assert(banner_prompt && !lowbatt_dim && board().dim==-1);
+  const App lamp={"lamp","Lamp","Lamp",nullptr,false,true};
+  finish();
+  cur=&lamp;
+  state.mode=Mode::App;
+  tapRow();
+  assert(banner_prompt && !lowbatt_dim && board().dim==-1);
+  nowMs+=LOW_BATT_PROMPT_MS;
+  assert(!bannerOn());
+  banner_prompt=false;
+  state.mode=Mode::Clock;
+  pageTick();
+  assert(!cur);
+  state.charging=true;
+  dimTick({12,0,4});
+  state.charging=false;
+  dimTick({12,0,5});
+  assert(banner_prompt && bannerOn());
+  tapRow();
+  assert(!banner_prompt && lowbatt_dim && board().dim==20);
   state.mode=Mode::Settings;
   assert(drag(0,100)==int(Gesture::SwipeDown));
   for(Mode m:{Mode::App,Mode::Agenda,Mode::Info}){
@@ -412,5 +483,5 @@ int main(){
   fclose(f);
   sample.valid=false;
   drawWeather();
-  puts("Settings, saver pools, timing, contact, Snow motion and RGB565 previews passed.");
+  puts("Settings, battery prompt, MD-349 lifecycle, saver pools, timing, contact and Snow motion passed.");
 }
