@@ -165,6 +165,7 @@ void setup()
   readSensors();
 
   uint8_t presentation = SettingsUi_Startup();
+  if (!startup::available(presentation)) presentation = startup::Classic;
   if (startup::style(presentation) == startup::Classic) board().showNotice("Phosphor", "Starting...");
   Net_Begin();
   startup::begin(presentation, false);  // Net_Begin loaded the local identity

@@ -1317,7 +1317,7 @@ void Gadget_Render(const DateTime &now)
 static uint32_t frameMsBase(Mode m);
 uint32_t Gadget_FrameMs(Mode m)
 {
-  if (startup::active()) return 50;
+  if (startup::active()) return startup::interval();
   uint32_t ms = frameMsBase(presentation(m));
   if (banner_until_ms && (!ms || ms > 100)) ms = 100;  // so the banner leaves on time
   return ms;

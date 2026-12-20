@@ -1,5 +1,7 @@
 #ifdef BOARD_TOUCH349
 #include "Startup.h"
+#include "RetroScene.h"
+#include "../../../core/Assets.h"
 #include "Vfd.h"
 #include "../../../core/Release.h"
 #include "../../../core/state.h"
@@ -93,11 +95,43 @@ void deck()
 }
 }
 
+// Both approved GIFs repeat 80, 90, 80 ms. Use absolute deadlines so
+// a late display update never shifts all later frames.
+static unsigned frameAt(uint8_t raw, uint32_t ms)
+{
+  if (raw & Static) return style(raw) == Crash ? 26 : 12;
+  unsigned within = ms % 250;
+  return ms / 250 * 3 + (within >= 80) + (within >= 170);
+}
+
+static void frameName(char (&name)[16], uint8_t raw, unsigned frame)
+{
+  snprintf(name, sizeof(name), "%s%02u", style(raw) == Crash ? "crash" : "cereal", frame);
+}
+
+bool available(uint8_t raw)
+{
+  if (!movie(raw)) return true;
+  char name[16];
+  frameName(name, raw, frameAt(raw, 0));
+  return assets::find(name, nullptr) != nullptr;
+}
+
+uint8_t next(uint8_t raw)
+{
+  constexpr uint8_t order[] = {Classic, System, Kidd, None, 16, 17};
+  unsigned i = style(raw);
+  do { i = (i + 1) % sizeof(order); } while (!available(order[i] | (raw & 12)));
+  return order[i] | (raw & 12);
+}
+
+static unsigned rendered;
+uint32_t interval() { return movie(options) ? 0 : 50; }
 bool active() { return visible; }
 
 void begin(uint8_t raw, bool preview)
 {
-  if (!custom(raw)) { cancel(); return; }
+  if (!custom(raw) || !available(raw)) { cancel(); return; }
   options = raw;
   testing = preview;
   if (style(raw) == System) measure();
@@ -117,8 +151,11 @@ void tick(bool interrupted)
 {
   if (!visible) return;
   const Mode expected = testing ? Mode::Settings : Mode::Clock;
-  if (interrupted || state.mode != expected ||
-      (!firstFramePending && millis() - started >= duration(options))) cancel();
+  if (interrupted || state.mode != expected) { cancel(); return; }
+  if (firstFramePending) return;
+  const uint32_t ms = millis() - started;
+  if (ms >= duration(options)) cancel();
+  else if (movie(options) && frameAt(options, ms) != rendered) state.dirty = true;
 }
 
 void draw()
@@ -131,6 +168,16 @@ void draw()
     firstFramePending = false;
   }
   const uint32_t ms = now - started;
+  if (movie(options)) {
+    char name[16];
+    rendered = frameAt(options, ms);
+    frameName(name, options, rendered);
+    if (ms >= duration(options) || !RetroFrame_Draw(name, canvas())) {
+      clear();
+      cancel();  // discard partial output and redraw the underlying mode
+    }
+    return;
+  }
   clear();
   if (style(options) == System) return systemScreen(ms);
   switch (phase(options, ms)) {

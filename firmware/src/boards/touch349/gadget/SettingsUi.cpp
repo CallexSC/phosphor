@@ -166,10 +166,13 @@ uint8_t SettingsUi_Startup()
 static void startupTap(int y)
 {
   uint8_t value = startupOptions;
-  if (y < 44) value = (value & 12) | ((value+1) & 3);
+  if (y < 44) value = startup::next(value);
   else if (!startup::custom(value)) return;
   else if (y < 86) value ^= startup::Static;
-  else if (y < 128) value ^= startup::Anonymous;
+  else if (y < 128) {
+    if (startup::movie(value)) return;
+    value ^= startup::Anonymous;
+  }
   else return startup::begin(value, true);
   startupError = prefs.putUChar("startup", value) != 1;
   if (!startupError) startupOptions = value;
@@ -809,15 +812,18 @@ void SettingsUi_Draw()
   } else if (sel == SD_CARD) {
     player::drawStorage();
   } else if (sel == STARTUP) {
-    const char *names[] = {"CLASSIC", "PHOSPHOR SYSTEM", "KIDD MD-349", L("NONE", "YOK")};
+    const char *names[] = {"CLASSIC", "PHOSPHOR SYSTEM", "KIDD MD-349", L("NONE", "YOK"),
+                           "CRASH OVERRIDE", "CEREAL KILLER"};
     text(L("STYLE >", "TÜR >"), PX0, 15, 2, DIM_INK);
     text(names[startup::style(startupOptions)], PX0+120, 15, 2, LIT_INK);
     if (startup::custom(startupOptions)) {
       text(L("ANIMATION", "ANİMASYON"), PX0, 56, 2, DIM_INK);
-      text(L("GREETING", "KARŞILAMA"), PX0, 98, 2, DIM_INK);
       const char *off = L("OFF", "KAPALI"), *on = L("ON", "AÇIK");
       text(startupOptions & startup::Static ? off : on, PX0+240, 56, 2, LIT_INK);
-      text(startupOptions & startup::Anonymous ? off : on, PX0+240, 98, 2, LIT_INK);
+      if (!startup::movie(startupOptions)) {
+        text(L("GREETING", "KARŞILAMA"), PX0, 98, 2, DIM_INK);
+        text(startupOptions & startup::Anonymous ? off : on, PX0+240, 98, 2, LIT_INK);
+      }
       frame(PX0, 128, 180, 34, HOT);
       text(L("PREVIEW", "ÖNİZLE"), PX0+24, 138, 2, HOT_INK);
     } else text(L("TAP STYLE TO CHANGE", "TÜRE DOKUN"), PX0, 68, 2, DIM_INK);

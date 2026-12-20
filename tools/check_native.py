@@ -54,13 +54,44 @@ with tempfile.TemporaryDirectory() as work:
     ui = body(gadget / "SettingsUi.cpp")
     net = body(core / "net.cpp")
     identity = net[net.index("static bool normalizeName"):net.index("static bool authorized")]
+    retro = body(gadget / "RetroScene.cpp")
+    crc = test[test.index("uint32_t esp_crc32_le"):test.index("#define strncasecmp")]
     startup = "\n".join([identity, body(core / "Release.h"), body(gadget / "Startup.h"),
+                         retro[retro.index("namespace art {"):retro.index("using px::rgb")],
+                         retro[retro.index("bool parse("):retro.index("const art::Image *image(")],
+                         retro[retro.index("bool RetroFrame_Draw"):retro.index("bool RetroPicture_Draw")],
                          body(gadget / "Startup.cpp"),
                          ui[ui.index("static uint8_t startupOptions"):ui.index("int SettingsUi_CycleMin()")]])
     fixture = (root / "tools/startup_contracts.cpp").read_text(encoding="utf-8")
-    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", startup), encoding="utf-8")
+    Path(work, "test.cpp").write_text(fixture.replace("// CRC", crc).replace("// PRODUCTION", startup), encoding="utf-8")
     subprocess.run(args, cwd=work, check=True)
-    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+    gifs = os.getenv("PHOSPHOR_TEST_GIFS")
+    if gifs:
+        from startup_assets import sources
+        from PIL import Image
+        import sys
+        from struct import unpack_from
+        pack = Path(work, "local.bin")
+        subprocess.run([sys.executable, "-B", root / "tools/pack_assets.py", root / "assets", pack, "test", gifs], check=True)
+        data = pack.read_bytes()
+        for i in range(unpack_from("<H", data, 6)[0]):
+            name, offset, size = unpack_from("<24sII", data, 28 + i * 32)
+            if name.startswith((b"crash", b"cereal")):
+                Path(work, name.rstrip(b"\0").decode()).write_bytes(data[offset:offset+size])
+    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=30)
+    if gifs:
+        for name, rgb in sources(gifs):
+            output = Path(work, name + ".raw").read_bytes()
+            expected = Image.frombytes("RGB", rgb.size, output, "raw", "BGR;16")
+            # Compare at panel precision, independent of indexed encoding.
+            if any((a >> bits) != (b >> bits) for a, b, bits in
+                   zip(rgb.tobytes(), expected.tobytes(), (3, 2, 3) * (640 * 172))):
+                raise ValueError(name)
+            if name in ("crash26", "cereal12"):
+                previews = root / ".git/round11-local"
+                previews.mkdir(exist_ok=True)
+                expected.save(previews / (name + ".png"))
+        print("All 77 production frames match source RGB565")
     # Exercise the actual RGB565 renderer and input paths with deterministic peripherals.
     from saver_fixture import run_saver
     run_saver(root, work, args, body)
@@ -77,7 +108,6 @@ with tempfile.TemporaryDirectory() as work:
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", lab), encoding="utf-8")
     subprocess.run(args, cwd=work, check=True)
     subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
-    crc = test[test.index("uint32_t esp_crc32_le"):test.index("#define strncasecmp")]
     media = crc + body(root / "libraries/ESP32-audioI2S/src/LocalDecode.h") + "\n".join(body(gadget / n) for n in
         ("MusicIndex.h", "MediaCard.h", "MediaCard.cpp", "LocalPlayer.h", "LocalPlayer.cpp"))
     fixture = (root / "tools/media_contracts.cpp").read_text(encoding="utf-8")

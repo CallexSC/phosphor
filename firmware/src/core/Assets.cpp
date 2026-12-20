@@ -90,7 +90,7 @@ const uint8_t *find(const char *name, uint32_t *size)
   const Entry *e = (const Entry *)(base + sizeof(Header));
   for (int i = 0; i < h->count; i++) {
     if (!strncmp(e[i].name, name, sizeof(e[i].name))) {
-      if (e[i].offset + e[i].size > h->total) return nullptr;
+      if (e[i].offset > h->total || e[i].size > h->total - e[i].offset) return nullptr;
       if (size) *size = e[i].size;
       return base + e[i].offset;
     }

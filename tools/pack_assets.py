@@ -33,6 +33,14 @@ for path in files:
     with open(path, 'rb') as f:
         entries.append((name, f.read()))
 
+if len(sys.argv) > 4:
+    from startup_assets import frames
+    for name, blob in frames(sys.argv[4]):
+        if name in seen:
+            sys.exit(f'duplicate startup asset {name}')
+        seen.add(name)
+        entries.append((name, blob))
+
 head = 4 + 2 + 2 + 4 + 16
 offset = head + len(entries) * 32
 table, data = b'', b''

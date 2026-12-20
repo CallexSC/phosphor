@@ -46,14 +46,20 @@ magic, fmt, count, total, version = unpack_from("<4sHHI16s", data)
 require((magic, fmt, total) == (b"PHPK", 1, len(data)) and total <= 0x600000, "pack")
 require(version.rstrip(b"\0") in binary, "asset version prefix")
 paths = [p for p in Path("assets").rglob("*") if p.is_file() and not p.name.startswith(".")]
-by_name = {p.stem.encode(): p for p in paths}
-require(0 < count == len(paths) == len(by_name), "asset count")
+by_name = {p.stem.encode(): p.read_bytes() for p in paths}
+require(len(paths) == len(by_name), "unique asset names")
+if len(sys.argv) == 3 and sys.argv[1] == "--local-startup-gifs":
+    from startup_assets import frames
+    for name, blob in frames(sys.argv[2]):
+        require(name.encode() not in by_name, "unique startup names")
+        by_name[name.encode()] = blob
+require(0 < count == len(by_name), "asset count")
 end = 28 + 32*count
 for i in range(count):
     name, offset, size = unpack_from("<24sII", data, 28 + 32*i)
-    path = by_name.pop(name.rstrip(b"\0"), None)
-    require(path and offset == (end+3) & ~3 and offset+size <= total and
-            data[offset:offset+size] == path.read_bytes(), f"asset {i}")
+    blob = by_name.pop(name.rstrip(b"\0"), None)
+    require(blob is not None and offset == (end+3) & ~3 and offset+size <= total and
+            data[offset:offset+size] == blob, f"asset {i}")
     end = offset + size
 require(end == total, "asset end")
 print(count, "assets verified. OTA remaining", 0x480000 - len(binary))

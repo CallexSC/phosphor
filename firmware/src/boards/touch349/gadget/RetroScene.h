@@ -34,6 +34,8 @@ int RetroScene_Block();
 
 // Named app backdrop, sharing the single decoded PSRAM picture.
 bool RetroPicture_Draw(const char *name);
+// Full-size indexed startup frames bypass the persistent scene cache.
+bool RetroFrame_Draw(const char *name, uint16_t *dst);
 
 // A small picture on its own (a ship, a figure) decoded into its own PSRAM buffer, so it can be drawn in the same frame
 // as a backdrop. Pixels are palette indices, row by row; sx x sy screen pixels each. keyed = index 0 is transparent.

@@ -26,6 +26,8 @@ param(
 
     [switch]$SkipLibraryInstall,
 
+    [string]$LocalStartupGifs = '',
+
     [ValidateRange(0,5)]
     [int]$ProtectedKey,
 
@@ -276,7 +278,12 @@ try {
     Assert-Binary -Path $full -Maximum 0x1000000
     Complete-BuildStage 'Merged image' $stage
     $stage = Start-BuildStage 'Packaging assets'
-    Invoke-Native -Program python -Arguments @('tools/pack_assets.py', 'assets', $assets, $version)
+    $packArgs = @('-B', 'tools/pack_assets.py', 'assets', $assets, $version)
+    if ($LocalStartupGifs) {
+        Write-Warning 'Local test pack only. Artwork redistribution is not cleared.'
+        $packArgs += $LocalStartupGifs
+    }
+    Invoke-Native -Program python -Arguments $packArgs
     Assert-Binary -Path $assets -Maximum $assetsMax
     Complete-BuildStage 'Asset packaging' $stage
 

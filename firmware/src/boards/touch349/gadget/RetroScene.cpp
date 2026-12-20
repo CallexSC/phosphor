@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "RetroScene.h"
+#include <esp_crc.h>
 #include <esp_heap_caps.h>
 #include "Motion.h"
 #include "Px.h"
@@ -403,6 +404,28 @@ bool RetroScene_Draw(RetroArt scene, const char *corner_text)
   actors = false;  // nothing on top
   RetroScene_End(corner_text);
   return true;
+}
+
+bool RetroFrame_Draw(const char *name, uint16_t *dst)
+{
+  uint32_t size = 0;
+  const uint8_t *b = assets::find(name, &size);
+  art::Image im{};
+  if (!dst || (uintptr_t(b) & 1) || !parse(b, size, im) || im.w != vfd::W || im.h != vfd::H ||
+      im.sx != 1 || im.sy != 1 || im.flags || im.ncolors != 16 ||
+      im.rle_len > 2 * vfd::W * vfd::H || size != 12 + 16 * 2 + im.rle_len + 4) return false;
+  uint32_t checksum;
+  memcpy(&checksum, b + size - 4, 4);
+  if (esp_crc32_le(0, b, size - 4) != checksum) return false;
+  uint32_t left = vfd::W * vfd::H;
+  for (uint32_t i = 0; i < im.rle_len; i += 2) {
+    unsigned n = im.rle[i], index = im.rle[i+1];
+    if (!n || n > left || index >= im.ncolors) return false;
+    left -= n;
+    const uint16_t color = im.pal[index];
+    while (n--) *dst++ = color;
+  }
+  return left == 0;
 }
 
 bool RetroPicture_Draw(const char *name)

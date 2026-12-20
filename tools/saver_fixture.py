@@ -40,6 +40,8 @@ def run_saver(root, work, args, body):
         "bool charging; int batt_pct; float batt_v; } state;",
         part("Saver.h"), part("Vfd.h"), part("VfdFont.h"), part("Vfd.cpp"),
         '#define FW_VERSION "ROUND 6 PREVIEW"', part("../../../core/Release.h"),
+        "namespace assets { const uint8_t *find(const char*,uint32_t*) { return nullptr; } }",
+        "bool RetroFrame_Draw(const char*,uint16_t*) { return false; }",
         part("Startup.h"), part("Startup.cpp", "namespace startup", "void measure()"),
         "void measure() {}", part("Startup.cpp", "void center(", "#endif"),
         "namespace px {", part("Px.h", "constexpr uint16_t rgb", "\n"),
