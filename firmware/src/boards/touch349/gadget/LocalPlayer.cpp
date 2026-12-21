@@ -56,7 +56,8 @@ void publish()
   int hit = match();
   portENTER_CRITICAL(&lock);
   visible.active = hit;
-  if (!media::hasBrowser() && visible.ready) {
+  if ((!media::hasBrowser() && visible.ready) ||
+      (visible.failed && current.generation != published.generation)) {
     visible = {};
     visible.revision = ++revision;
     visible.selection = selection;
@@ -178,12 +179,23 @@ void showRows(bool stale = false)
 void browserCommand(Audio &audio, Browse op, uint32_t version, uint32_t intent)
 {
   using media::Nav;
-  if (media::state() != media::State::Ready && media::state() != media::State::Empty) return;
+  bool available = media::state() == media::State::Ready || media::state() == media::State::Empty;
   if (op == Browse::Open) {
-    if (media::hasBrowser() || !media::openBrowser()) return;
+    if (media::hasBrowser()) return;
+    // The deck may have started scanning since the UI queued Open.
+    if (!available || !media::openBrowser()) {
+      portENTER_CRITICAL(&lock);
+      visible = {};
+      visible.failed = true;
+      visible.revision = ++revision;
+      visible.selection = selection;
+      portEXIT_CRITICAL(&lock);
+      Diag_Memory(DiagPhase::RadioChange);
+      return;
+    }
     cursor = current.index;
     lastWindow = false;
-  } else if (!media::hasBrowser() || version != revision) return;
+  } else if (!available || !media::hasBrowser() || version != revision) return;
   media::swapBrowser();
   Nav nav = Nav::Root;
   int index = cursor;
@@ -273,13 +285,16 @@ void command(Audio &audio, Action action, uint32_t intent)
   bool playing = current.mode == Mode::Playing;
   if (action == Action::Previous || action == Action::Next) {
     int count = media::count();
-    // Manual transport wraps within its original page. During playback
-    // at least the current track is playable, so this loop is bounded.
+    // Paused skips close the old decoder and cue silently until Play.
+    // Only the stopped folder picker can step onto directories.
+    bool cue = current.mode == Mode::Paused || current.mode == Mode::Cued;
+    int remaining = count;
     do {
       current.index = (current.index + count + (action == Action::Next ? 1 : -1)) % count;
-    } while (playing && media::directory(current.index));
+    } while ((playing || cue) && --remaining && media::directory(current.index));
     if (playing) return start(audio);
     halt(audio);
+    if (cue) current.mode = Mode::Cued;
   } else if (action == Action::Toggle) {
     if (!playing && current.mode != Mode::Paused) {
       if (Radio_TakeLocal(intent)) start(audio);
@@ -303,16 +318,18 @@ Listing listing()
   return result;
 }
 
-void browse(Browse command, uint32_t version)
+bool browse(Browse command, uint32_t version)
 {
   portENTER_CRITICAL(&lock);
-  if (!storageBusy && pending == Action::None) {
+  bool accepted = !storageBusy && pending == Action::None;
+  if (accepted) {
     pending = Action::Browser;
     pendingBrowse = command;
     pendingRevision = version;
     pendingIntent = Radio_Intent();
   }
   portEXIT_CRITICAL(&lock);
+  return accepted;
 }
 
 void request(Action action)

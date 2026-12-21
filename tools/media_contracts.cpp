@@ -28,7 +28,9 @@ using esp_err_t=int;
 static uint32_t now;
 uint32_t millis(){return now;}
 uint32_t esp_random(){return 23;}
-void *ps_calloc(size_t n,size_t size){return calloc(n,size);}
+int attempts;
+bool failAllocation;
+void *ps_calloc(size_t n,size_t size){++attempts;return failAllocation?nullptr:calloc(n,size);}
 struct VFSImpl {};
 struct File {
   operator bool(){return true;}
@@ -257,6 +259,32 @@ void navigation(){
   tap(110,145); CHECK(playing && !libraryPage);
   paint("player");
   int before=stops;
+  CHECK(interval()==66);
+  media::closeBrowser(); player::booted();
+  int base=attempts;
+  failAllocation=true;
+  tap(390,15); paint("failure-en");
+  CHECK(listing().failed && !listing().ready && interval()==150 && !media::hasBrowser());
+  for(int i=0;i<20;++i){tick();paint();}
+  CHECK(attempts==base+1);
+  settings::turkish=true;
+  tap(245,125); paint("failure-tr");
+  CHECK(listing().failed && attempts==base+2 && !media::hasBrowser());
+  tap(555,23); CHECK(!libraryPage && interval()==66);
+  settings::turkish=false;
+  tap(390,15); CHECK(listing().failed && attempts==base+3);
+  failAllocation=false;
+  tap(245,125);
+  CHECK(listing().ready && !listing().failed && attempts==base+4 && interval()==150);
+  CHECK(playing && stops==before && snapshot().index==2 && listing().active==2);
+  tap(470,65); CHECK(listing().first==0);
+  CHECK(APP_MD349.gesture(Gesture::Tap,470,135)); tick();
+  CHECK(listing().first==3 && !listing().later);
+  CHECK(APP_MD349.gesture(Gesture::Tap,70,60)); tick();
+  CHECK(stops==before && snapshot().index==2);
+  tap(470,135); CHECK(listing().first==3);
+  tap(470,65); CHECK(listing().first==0);
+  tap(555,23);
   tap(390,15); CHECK(listing().active==2); paint("playing");
   tap(70,60); CHECK(!listing().rows[0].name[0]); paint("empty");
   tap(570,103); CHECK(!listing().details.nested);
@@ -276,7 +304,11 @@ void navigation(){
   CHECK(listing().details.page==1 && playing && stops==before);
   for(int n=0;n<24 && listing().later;++n)tap(470,135);
   CHECK(strlen(listing().rows[0].name)==184);
-  now+=3100; paint("long");
+  CHECK(interval()==150 && marqueeOffset(100,1399)==0);
+  now+=1400; paint(); CHECK(interval()==66);
+  CHECK(marqueeOffset(100,2400)==25 && marqueeOffset(100,5400)==100);
+  now+=1700; paint("long"); CHECK(interval()==66);
+  tap(560,65); CHECK(interval()==150); tap(560,135);
   tap(555,23); tap(264,137); CHECK(snapshot().index==3 && playing);
   tap(60,137); CHECK(snapshot().index==2 && playing);
   tap(60,137); CHECK(snapshot().index==3 && playing);
@@ -284,7 +316,14 @@ void navigation(){
   tap(160,137); CHECK(snapshot().mode==Mode::Paused);
   tap(390,15); tap(550,105); CHECK(!strcmp(listing().folder,"/Sessions"));
   CHECK(snapshot().mode==Mode::Paused);
-  tap(555,23); tap(160,137);
+  tap(555,23); tap(60,137);
+  CHECK(!playing && snapshot().mode==Mode::Cued && snapshot().index==3);
+  tap(264,137); CHECK(!playing && snapshot().index==2);
+  tap(160,137); CHECK(playing && snapshot().index==2);
+  tap(264,137); tap(160,137); CHECK(snapshot().mode==Mode::Paused);
+  tap(264,137); CHECK(!playing && snapshot().index==2 && snapshot().mode==Mode::Cued);
+  CHECK(!strcmp(listing().folder,"/Sessions") && !strcmp(media::path(2),"/01 Night Signal.mp3"));
+  tap(160,137); CHECK(playing);
   tap(575,135); CHECK(volume==40);
   CHECK(!APP_MD349.gesture(Gesture::SwipeUp,200,80));
   tap(390,15);
@@ -311,7 +350,11 @@ void navigation(){
   string longFolder(160,'a');
   add("0:/",longFolder,AM_DIR);
   add("0:/"+longFolder,"music.mp3");
-  APP_MD349.enter();settle();tap(390,15);tap(560,65);tap(395,85);tap(470,135);
+  APP_MD349.enter(); tick();
+  CHECK(snapshot().card==State::Checking);
+  CHECK(browse(Browse::Open,0)); settle();
+  CHECK(listing().failed && !media::hasBrowser());
+  tap(390,15);tap(560,65);tap(395,85);tap(470,135);
   CHECK(listing().first==3 && listing().details.page==1);
   tap(100,105); CHECK(strlen(listing().folder)==161);
   tap(560,105); CHECK(listing().details.page==1 && listing().first==3);

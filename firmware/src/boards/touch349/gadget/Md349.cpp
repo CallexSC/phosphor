@@ -18,7 +18,7 @@ void icon(int x, int y, uint16_t color)
   }
 }
 
-bool confirming, meterLive, storagePage, libraryPage, options;
+bool confirming, meterLive, storagePage, libraryPage, options, moving;
 uint32_t drawn, selected, scrolledAt, libraryEpoch;
 player::Storage confirmStorage;
 uint32_t confirmEpoch, confirmTime;
@@ -113,6 +113,7 @@ void deck(const player::View &v, Ink ink)
   if (v.mode == Mode::Invalid) text(L("INVALID TRACK","GEÇERSİZ"), x+14, 65, 2, ink);
   else if (v.mode == Mode::Ended) text(L("END","SON"), x+14, 65, 2, ink);
   else if (v.mode == Mode::Paused) text(L("PAUSED","DURAKLATILDI"), x+14, 65, 2, ink);
+  else if (v.mode == Mode::Cued) text(L("READY","HAZIR"), x+14, 65, 2, ink);
   else if (v.mode == Mode::Playing) {
     if (v.bitrate >= 1000 && v.bitrate < 10000000) {
       snprintf(line, sizeof(line), "%lu KBPS", (unsigned long)v.bitrate/1000);
@@ -148,7 +149,8 @@ bool enabledOption(int i, const media::Details &d)
 }
 
 using player::Browse;
-constexpr Key deckKey{510,6,122,36}, menuKey{510,46,122,37},
+constexpr Key retryLibrary{135,102,220,54},
+              deckKey{510,6,122,36}, menuKey{510,46,122,37},
               parentKey{510,87,122,37}, rootKey{510,128,122,37},
               earlier{440,46,64,57}, later{440,108,64,57};
 Key row(int i) { return {8,46+i*41,426,37}; }
@@ -174,10 +176,18 @@ void catalog(const player::View &v, const media::Details &d, Ink ink)
     if (enabledOption(i,d) && ((i!=5 && i!=6) || maintenance(v))) option(i).draw(names[i],ink,i==4);
 }
 
+int marqueeOffset(int spill, uint32_t elapsed)
+{
+  if (spill <= 0) return 0;
+  int step = int((elapsed/40)%(spill+80))-35;
+  if (step >= 0 && step < spill) moving = true;
+  return constrain(step,0,spill);
+}
+
 void marquee(const char *name, int x, int y, int end, Ink ink)
 {
   int spill = textWidth(name,2)-(end-x);
-  int offset = spill > 0 ? constrain(int(((millis()-scrolledAt)/40)%(spill+80))-35,0,spill) : 0;
+  int offset = marqueeOffset(spill,millis()-scrolledAt);
   clip(x,y-5,end,y+20);
   text(name,x-offset,y,2,ink);
   noClip();
@@ -188,8 +198,14 @@ void browser(const player::View &v, const player::Listing &b, Ink ink)
   if (drawn != b.revision) scrolledAt = millis();
   drawn = b.revision;
   deckKey.draw(L("PLAYER","ÇALAR"),ink,true);
+  if (b.failed) {
+    center(L("LIBRARY UNAVAILABLE","ARŞİVE ERİŞİLEMİYOR"),245,23,3,ink);
+    center(L("UNABLE TO OPEN MUSIC LIBRARY.","MÜZİK ARŞİVİ AÇILAMADI."),245,65,2,label);
+    retryLibrary.draw(L("RETRY","TEKRAR DENE"),ink,true);
+    return;
+  }
   if (!b.ready || b.busy) {
-    center(b.busy ? L("READING...","OKUNUYOR...") : L("REOPEN LIBRARY","ARŞİVİ TEKRAR AÇ"),245,75,2,ink);
+    center(L("READING...","OKUNUYOR..."),245,75,2,ink);
     if (b.busy) rootKey.draw(L("CANCEL","İPTAL"),ink);
     return;
   }
@@ -232,6 +248,7 @@ void draw(const DateTime &)
   clear(glass);
   auto v = player::snapshot();
   meterLive = v.mode == Mode::Playing;
+  moving = false;
   Ink ink = phosphor();
   text("PHOSPHOR", 12, 11, 2, label);
   text("MD-349", 124, 11, 2, ink);
@@ -290,7 +307,10 @@ bool gesture(Gesture g, int x, int y)
     auto b = player::listing();
     if (b.revision != drawn || selected != b.selection) return true;
     if (!options && deckKey.hit(x,y)) { libraryPage = false; return true; }
-    if (!b.ready) return true;
+    if (!b.ready) {
+      if (b.failed && retryLibrary.hit(x,y)) player::browse(Browse::Open,drawn);
+      return true;
+    }
     if (options) {
       constexpr Browse commands[] = {Browse::Parent,Browse::PageBack,Browse::PageNext,Browse::Root,Browse::Index};
       for (int i=0; i<8; ++i) if (option(i).hit(x,y) && enabledOption(i,b.details)) {
@@ -341,8 +361,8 @@ bool gesture(Gesture g, int x, int y)
     options = false;
     libraryEpoch = v.generation;
     selected = player::listing().selection;
-    player::browse(Browse::Open,0);
-    libraryPage = true;
+    scrolledAt = millis();
+    libraryPage = player::browse(Browse::Open,0);
     return true;
   }
   if (v.card == State::Ready && Key{205,0,140,30}.hit(x,y)) {
@@ -365,7 +385,7 @@ bool gesture(Gesture g, int x, int y)
   }
   return true;
 }
-uint32_t interval() { return meterLive || libraryPage ? 66 : 150; }
+uint32_t interval() { return (libraryPage ? moving : meterLive) ? 66 : 150; }
 }
 
 namespace player {

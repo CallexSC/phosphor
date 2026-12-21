@@ -523,9 +523,15 @@ bool browserPending() { return other && otherState != State::Ready && otherState
 bool openBrowser()
 {
   if (other) return true;
-  if (!work || work->job != Catalog::Idle || locked) return false;
+  if (!work || work->job != Catalog::Idle || locked) {
+    Diag_Event(DiagEvent::BrowserFailed,0);
+    return false;
+  }
   other = static_cast<Catalog *>(ps_calloc(1,sizeof(Catalog)));
-  if (!other) return false;
+  if (!other) {
+    Diag_Event(DiagEvent::BrowserFailed,sizeof(Catalog));
+    return false;
+  }
   copyPage(other,work);
   otherTotal = total;
   otherLimited = limited;
