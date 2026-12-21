@@ -22,8 +22,9 @@ struct View {
   char name[240]{};
   uint32_t elapsed = 0, duration = 0, bitrate = 0, rate = 0;
 };
-enum class Browse : uint8_t { Open, Parent, Root, Earlier, Later, PageBack, PageNext, Index, First, Second, Third };
+enum class Browse : uint8_t { Open, Parent, Root, Earlier, Later, PageBack, PageNext, Index, PlayTree, First, Second, Third };
 struct Listing {
+  media::TreeResult tree = media::TreeResult::Idle;
   media::Details details{};
   uint32_t revision = 0, selection = 0;
   bool ready = false, busy = false, failed = false, stale = false, earlier = false, later = false;

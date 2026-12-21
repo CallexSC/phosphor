@@ -126,9 +126,13 @@ bool Radio_TakeLocal(uint32_t n){
 }
 bool Radio_On(){return radioOwns;}
 void strlcpy(char *dst,const char*src,size_t n){snprintf(dst,n,"%s",src);}
+bool rejectNext;
 struct Audio {
   void stopSong(){playing=false;++stops;}
-  bool connecttoFS(fs::FS&,const char*){playing=true;return true;}
+  bool connecttoFS(fs::FS&,const char*){
+    if(rejectNext){rejectNext=false;return false;}
+    playing=true;return true;
+  }
   bool pauseResume(){return true;}
   bool isRunning(){return playing;}
   void loop(){}
@@ -375,6 +379,74 @@ void navigation(){
   puts("MD-349 browser, renderer, transport and replacement checks passed.");
 }
 
+void recursivePlayback(){
+  using media::TreeResult;
+  files.clear();
+  add("0:/","Music",AM_DIR); add("0:/","Music2",AM_DIR);
+  add("0:/Music2","00.mp3");
+  add("0:/Music","Artist A",AM_DIR); add("0:/Music","Artist B",AM_DIR);
+  add("0:/Music","Empty",AM_DIR); add("0:/Music","05.mp3");
+  add("0:/Music/Artist A","Album",AM_DIR); add("0:/Music/Artist A","03.mp3");
+  add("0:/Music/Artist A/Album","02.mp3"); add("0:/Music/Artist A/Album","01.mp3");
+  add("0:/Music/Artist B","04.mp3"); add("0:/Music/Empty","ignore.flac");
+  APP_MD349.enter(); settle();
+  auto library=[](){tap(390,15);};
+  auto all=[](){tap(410,20);};
+  auto parent=[](){tap(555,105);};
+  auto first=[](){tap(90,60);};
+  auto complete=[](){playing=false;eof();tick();tick();settle();tick();};
+  library();first();all();
+  CHECK(playing && !libraryPage && snapshot().count==5 && files.empty());
+  for(int n=1;n<=5;++n){
+    CHECK(string(snapshot().name)=="0"+std::to_string(n)+".mp3");
+    act(Action::Next);
+  }
+  CHECK(snapshot().index==0);
+  act(Action::Previous);CHECK(snapshot().index==4);
+  act(Action::Cycle);complete();CHECK(playing && snapshot().index==4);
+  act(Action::Cycle);complete();CHECK(playing && snapshot().index==0);
+  act(Action::Cycle);complete();CHECK(playing && snapshot().index==3);
+  act(Action::Cycle);
+  library();int before=stops;
+  tap(90,105);CHECK(listing().active==0 && stops==before);
+  parent();tap(90,145);all();
+  CHECK(listing().tree==TreeResult::Empty && playing && stops==before && snapshot().count==5);
+  parent();first();
+  failAllocation=true;all();failAllocation=false;
+  CHECK(listing().tree==TreeResult::LimitReached && stops==before && snapshot().count==5);
+  rejectNext=true;all();
+  CHECK(playing && listing().tree==TreeResult::Missing && snapshot().count==5 && snapshot().index==3);
+  all();CHECK(playing && snapshot().count==3 && !strcmp(snapshot().name,"01.mp3"));
+  library();first();CHECK(listing().active==0);
+  all();CHECK(snapshot().count==2 && playing);
+  library();parent();parent();tap(90,105);all();CHECK(snapshot().count==1);
+  library();parent();parent();all();CHECK(snapshot().count==6 && playing);
+  library();first();first();
+  tree["0:/Music/Artist A"].resize(1);
+  all();CHECK(playing && snapshot().count==2);
+  library();first();
+  for(int i=3;i<=10000;++i)add("0:/Music/Artist A/Album",std::to_string(i)+".mp3");
+  before=stops;
+  CHECK(browse(Browse::PlayTree,listing().revision));tick();
+  CHECK(listing().busy && playing && descriptors);
+  tap(555,145);
+  CHECK(!descriptors && stops==before && !strcmp(listing().folder,"/Music/Artist A/Album"));
+  CHECK(browse(Browse::PlayTree,listing().revision));tick();
+  act(Action::Stop);
+  CHECK(!playing && !listing().busy && !descriptors && snapshot().count==2);
+  all();CHECK(playing && snapshot().count==10000 && !descriptors);
+  act(Action::Previous);CHECK(!strcmp(snapshot().name,"10000.mp3"));
+  library();before=stops;
+  add("0:/Music/Artist A/Album","10001.mp3");
+  all();CHECK(listing().tree==TreeResult::LimitReached && snapshot().count==10000 && stops==before);
+  CHECK(browse(Browse::PlayTree,listing().revision));tick();
+  missing=true;now+=2000;tick();
+  CHECK(!playing && !descriptors && snapshot().card==State::NoCard);
+  missing=false;card(Storage::Mount);act(Action::Close);
+  tree.clear();
+  puts("Recursive playback, transport, limits, cancellation and removal passed.");
+}
+
 int main(){
   decoder();
   ordering();
@@ -532,6 +604,7 @@ int main(){
   missing=false;card(Storage::Mount);
   act(Action::Close);auto n=stops;card(Storage::Eject);card(Storage::Mount);CHECK(stops==n);
   navigation();
+  recursivePlayback();
   agendaView();
   badUnmount=true;card(Storage::Eject);CHECK(snapshot().card==State::Locked);
   card(Storage::Mount);CHECK(snapshot().card==State::Locked);

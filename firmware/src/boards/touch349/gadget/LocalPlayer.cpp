@@ -15,7 +15,7 @@ Browse pendingBrowse;
 Listing visible;
 int cursor;
 bool lastWindow;
-uint32_t revision, selection;
+uint32_t revision, selection, treeIntent;
 Storage control;
 bool storageBusy;
 uint32_t requestedEpoch, requestedAt;
@@ -146,9 +146,10 @@ void start(Audio &audio)
 }
 
 // Called with the browser selected. Never publish paths or file handles.
-void showRows(bool stale = false)
+void showRows(bool stale = false, media::TreeResult tree = media::TreeResult::Idle)
 {
   Listing rows;
+  rows.tree = tree;
   rows.ready = true;
   rows.busy = media::state() == media::State::Checking;
   rows.details = media::details();
@@ -176,6 +177,16 @@ void showRows(bool stale = false)
   portEXIT_CRITICAL(&lock);
 }
 
+void cancelTree()
+{
+  if (media::treeResult() == media::TreeResult::Idle) return;
+  media::swapBrowser();
+  media::discardTree();
+  showRows();
+  media::swapBrowser();
+  publish();
+}
+
 void browserCommand(Audio &audio, Browse op, uint32_t version, uint32_t intent)
 {
   using media::Nav;
@@ -194,7 +205,12 @@ void browserCommand(Audio &audio, Browse op, uint32_t version, uint32_t intent)
     }
     cursor = current.index;
     lastWindow = false;
-  } else if (!available || !media::hasBrowser() || version != revision) return;
+  } else if (!media::hasBrowser() || version != revision) return;
+  if (media::treeResult() != media::TreeResult::Idle) {
+    if (op == Browse::Root) cancelTree();
+    return;
+  }
+  if (!available) return;
   media::swapBrowser();
   Nav nav = Nav::Root;
   int index = cursor;
@@ -205,6 +221,15 @@ void browserCommand(Audio &audio, Browse op, uint32_t version, uint32_t intent)
   }
   switch (op) {
     case Browse::Open: move = false; break;
+    case Browse::PlayTree: {
+      treeIntent = intent;
+      auto status = media::beginTree();
+      if (status != media::TreeResult::Reading) media::discardTree();
+      showRows(false,status);
+      media::swapBrowser();
+      publish();
+      return;
+    }
     case Browse::Parent: nav = Nav::Up; break;
     case Browse::Root: break;
     case Browse::Index: nav = Nav::Library; break;
@@ -243,6 +268,49 @@ void browserCommand(Audio &audio, Browse op, uint32_t version, uint32_t intent)
     current.index = index;
     start(audio);
   } else publish();
+}
+
+// Deck selected. The browser stays at the same path and window on either outcome.
+void finishTree(Audio &audio)
+{
+  using media::TreeResult;
+  auto status = media::treeResult();
+  if (status == TreeResult::Ready) {
+    const char *path = media::firstTrack();
+    status = TreeResult::Missing;
+    bool valid = path && supportedHeader(path) && media::healthy(true);
+    portENTER_CRITICAL(&lock);
+    bool clear = pending == Action::None && !storageBusy;
+    portEXIT_CRITICAL(&lock);
+    if (!clear) return;  // Service cancellation or transport requests first.
+    if (valid && Radio_TakeLocal(treeIntent)) {
+      Mode previous = current.mode;
+      halt(audio);
+      if (audio.connecttoFS(media::filesystem(),path)) {
+        media::commitTree();
+        current.index = 0;
+        current.mode = Mode::Playing;
+        progressAt = sampled = millis();
+        ++selection;
+        status = TreeResult::Idle;
+      } else {
+        audio.stopSong();
+        if (previous == Mode::Cued) current.mode = previous;
+        if (previous == Mode::Playing || previous == Mode::Paused) {
+          start(audio);
+          if (!media::hasBrowser()) return;
+          if (previous == Mode::Paused && current.mode == Mode::Playing && audio.pauseResume())
+            current.mode = Mode::Paused;
+        }
+      }
+    }
+  }
+  if (!media::healthy(true)) return fault(audio);
+  media::swapBrowser();
+  media::discardTree();
+  showRows(false,status);
+  media::swapBrowser();
+  publish();
 }
 
 void command(Audio &audio, Action action, uint32_t intent)
@@ -450,6 +518,7 @@ bool pump(Audio &audio)
   portEXIT_CRITICAL(&lock);
   if (action > Action::Open && action < Action::Up && action != Action::Cycle)
     advancePending = selecting = false;
+  if (action != Action::None && action != Action::Browser && action != Action::Cycle) cancelTree();
   if (action == Action::Close) shutdown(audio);
   else if (action == Action::Browser && entered) browserCommand(audio,op,version,intent);
   else if (action != Action::None) command(audio, action, intent);
@@ -460,7 +529,7 @@ bool pump(Audio &audio)
     if (scanning) media::browseStep(cursor,current.mode == Mode::Playing || Radio_On());
     auto state = media::state();
     bool finished = scanning && state != media::State::Checking;
-    if (finished && (state == media::State::Ready || state == media::State::Empty)) showRows();
+    if (finished && media::treeResult() == media::TreeResult::Idle && (state == media::State::Ready || state == media::State::Empty)) showRows();
     media::swapBrowser();
     if (state == media::State::Error || state == media::State::Locked) {
       fault(audio);
@@ -477,6 +546,10 @@ bool pump(Audio &audio)
     fault(audio);
     return false;
   }
+  if (media::treeResult() != media::TreeResult::Idle && treeIntent != Radio_Intent()) cancelTree();
+  auto tree = media::treeResult();
+  if (tree != media::TreeResult::Idle && tree != media::TreeResult::Reading &&
+      media::state() != media::State::Checking) finishTree(audio);
   if (advancePending || selecting) {
     if (media::state() == media::State::Checking) return false;
     if (Radio_On() || media::state() != media::State::Ready ||

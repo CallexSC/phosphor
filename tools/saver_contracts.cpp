@@ -725,7 +725,31 @@ int main(){
     poll(false,x,y);
     assert(lastGesture==int(Gesture::Tap) && state.mode==Mode::Settings);
   };
+  auto holdKey=[](){
+    lastGesture=-1;
+    poll(true,590,150);
+    nowMs+=LONG_PRESS_MS+1;
+    poll(true,590,150);
+    poll(false,590,150);
+    assert(lastGesture==-1 && state.mode==Mode::Settings);
+  };
   using wifiui::Screen;
+  for(bool cancel:{true,false}){
+    modal=true;
+    wifiui::editName("Lab");
+    key(20,49); key(20,49); key(614,49);
+    assert(!strcmp(wifiui::draft.ssid,"Labqq-"));
+    assert(drag(49,0,120)==-1 && drag(49,0,-120)==-1);
+    assert(drag(160,-110)==-1 && drag(4,110)==-1);
+    holdKey();
+    assert(wifiui::screen==Screen::DeviceName && !wifiui::saves);
+    assert(!strcmp(wifiui::draft.ssid,"Labqq-"));
+    key(cancel?30:590,150);
+    assert(!wifiui::active() && !*wifiui::draft.ssid);
+    assert(cancel ? !wifiui::saves : wifiui::saves==1 && wifiui::savedName=="Labqq-");
+    modal=false;
+    assert(drag(49,0,120)==int(Gesture::SwipeRight));
+  }
   for(bool cancel:{true,false}){
     modal=true;
     returnPage=Mode::Clock;
@@ -735,6 +759,7 @@ int main(){
       for(int i=0;i<4;i++){key(20,49);key(614,49);}
       assert(drag(49,0,120)==-1 && drag(49,0,-120)==-1);
       assert(drag(160,-110)==-1 && drag(4,110)==-1);
+      holdKey();
       assert(state.mode==Mode::Settings && wifiui::screen==screen);
       assert(strlen(wifiui::draft.ssid)==8);
       if(screen==Screen::Password)assert(strlen(wifiui::draft.password)==8);

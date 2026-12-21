@@ -19,7 +19,7 @@ namespace {
 constexpr char root[] = "/music";
 using namespace music;
 struct Catalog {
-  enum Job { Idle, Folder, Verify, Walk, Check, Load, Pick, Rank, Locate } job;
+  enum Job { Idle, Folder, Verify, Walk, Check, Load, Pick, Rank, Locate, Tree } job;
   int openDirs, depth;
   bool opened, reverse, more, bounded, updating, rebuilding, validated, indexed, problem;
   bool foreign[2];
@@ -35,6 +35,44 @@ struct Catalog {
   FIL file;
 };
 Catalog *work, *other;
+
+// Volatile playback only. Keep the old queue until the new decoder opens.
+// Insert small offsets in filename order instead of moving full records.
+struct Queue {
+  Record *blocks[(Limit+Page-1)/Page];
+  uint16_t order[Limit];
+  int size;
+
+  Record &at(int i) { return blocks[order[i]/Page][order[i]%Page]; }
+  bool append(const Record &r)
+  {
+    if (size == Limit) return false;
+    auto &block = blocks[size/Page];
+    if (!block) block = static_cast<Record *>(ps_calloc(Page,sizeof(Record)));
+    if (!block) return false;
+    block[size%Page] = r;
+    int lo = 0, hi = size;
+    while (lo < hi) {
+      int mid = (lo+hi)/2;
+      if (compare(at(mid),r) < 0) lo = mid+1;
+      else hi = mid;
+    }
+    memmove(order+lo+1,order+lo,(size-lo)*sizeof(*order));
+    order[lo] = size++;
+    return true;
+  }
+};
+Queue *deck, *candidate;
+TreeResult result;
+int baseDepth, baseLength, inspected;
+
+void drop(Queue *&q)
+{
+  if (!q) return;
+  for (auto block : q->blocks) if (block) free(block);
+  free(q);
+  q = nullptr;
+}
 bool browsing, otherLimited;
 int otherTotal;
 State otherState;
@@ -91,6 +129,7 @@ void cancel()
 void discard()
 {
   closeBrowser();
+  drop(deck);
   cancel();
   free(work);
   work = nullptr;
@@ -157,7 +196,7 @@ bool enterDir()
   auto &w = *work;
   if (w.openDirs > Depth) return false;
   auto result = f_opendir(&w.dirs[w.openDirs], drive(*w.folder ? w.folder : "/"));
-  if (browsing && *w.folder && (result == FR_NO_PATH || result == FR_NO_FILE)) {
+  if (browsing && w.job != Catalog::Tree && *w.folder && (result == FR_NO_PATH || result == FR_NO_FILE)) {
     w.folder[0] = 0;
     w.depth = w.page = 0;
     w.restoring = w.reverse = w.bounded = false;
@@ -165,7 +204,7 @@ bool enterDir()
   }
   if (result != FR_OK) return false;
   ++w.openDirs;
-  ++w.folders;
+  if (w.job != Catalog::Tree) ++w.folders;
   return true;
 }
 
@@ -448,6 +487,16 @@ void finishFolder(int &index)
   report(total ? State::Ready : State::Empty);
 }
 
+// A tree walk borrows the idle browser directory stack, never its displayed rows.
+void endTree(TreeResult status)
+{
+  cancel();
+  work->folder[baseLength] = 0;
+  work->depth = baseDepth;
+  result = status;
+  report(locked ? State::Locked : total ? State::Ready : State::Empty);
+}
+
 void step(int &index)
 {
   auto &w = *work;
@@ -462,14 +511,21 @@ void step(int &index)
     }
     return;
   }
-  bool walk = w.job == Catalog::Walk;
+  bool tree = w.job == Catalog::Tree;
+  bool walk = w.job == Catalog::Walk || tree;
   FILINFO info{};
-  if (f_readdir(&w.dirs[w.openDirs-1],&info) != FR_OK) return fail();
+  if (f_readdir(&w.dirs[w.openDirs-1],&info) != FR_OK) {
+    if (tree) return endTree(TreeResult::Missing);
+    return fail();
+  }
   if (!info.fname[0]) {
+    if (tree && w.depth == baseDepth)
+      return endTree(candidate->size ? TreeResult::Ready : TreeResult::Empty);
     if (walk) return finishWalk();
     return finishFolder(index);
   }
-  if (++w.examined > 50000) {
+  if (tree && ++inspected > 50000) return endTree(TreeResult::LimitReached);
+  if (!tree && ++w.examined > 50000) {
     if (walk) return fallback();
     ++w.skipped;
     return finishFolder(index);
@@ -479,10 +535,11 @@ void step(int &index)
   size_t len = strnlen(name,sizeof(info.fname));
   auto &r = w.item;
   r = {};
-  if ((info.fattrib & (AM_HID|AM_SYS)) || len == sizeof(info.fname) || !segment(name,len) ||
-      (dir && w.depth == Depth) || strlen(w.folder)+len+2 > Path ||
-      (!dir && !(r.format = codec(name)))) {
-    ++w.skipped;
+  bool eligible = !(info.fattrib & (AM_HID|AM_SYS)) && len < sizeof(info.fname) &&
+                  segment(name,len) && (dir || (r.format = codec(name)));
+  if (!eligible || (dir && w.depth == Depth) || strlen(w.folder)+len+2 > Path) {
+    if (tree && eligible) return endTree(TreeResult::LimitReached);
+    if (!tree) ++w.skipped;
     return;
   }
   size_t base = strlen(w.folder);
@@ -500,7 +557,14 @@ void step(int &index)
   if (dir) {
     strcpy(w.folder,r.path);
     ++w.depth;
-    if (!enterDir()) return fallback();
+    if (!enterDir()) {
+      if (tree) return endTree(TreeResult::Missing);
+      return fallback();
+    }
+    return;
+  }
+  if (tree) {
+    if (!candidate->append(r)) endTree(TreeResult::LimitReached);
     return;
   }
   if (w.header.count == Limit) { ++w.skipped; return; }
@@ -509,6 +573,39 @@ void step(int &index)
   ++w.header.count;
   w.header.checksum = hash(&r,sizeof(r)-4,w.header.checksum);
 }
+}
+
+TreeResult beginTree()
+{
+  if (!browsing || work->indexed || work->job != Catalog::Idle || candidate) return TreeResult::Missing;
+  candidate = static_cast<Queue *>(ps_calloc(1,sizeof(Queue)));
+  if (!candidate) return TreeResult::LimitReached;
+  baseDepth = work->depth;
+  baseLength = strlen(work->folder);
+  inspected = 0;
+  work->job = Catalog::Tree;
+  result = TreeResult::Reading;
+  report(State::Checking);
+  if (!enterDir()) endTree(TreeResult::Missing);
+  return result;
+}
+
+TreeResult treeResult() { return result; }
+
+void discardTree()
+{
+  if (result == TreeResult::Reading) endTree(TreeResult::Idle);
+  drop(candidate);
+  result = TreeResult::Idle;
+}
+
+void commitTree()
+{
+  drop(deck);
+  deck = candidate;
+  candidate = nullptr;
+  result = TreeResult::Idle;
+  current = State::Ready;
 }
 
 // Copy only an idle catalog. FAT objects never migrate between contexts.
@@ -558,6 +655,7 @@ void closeBrowser()
 {
   if (!other) return;
   swapBrowser();
+  discardTree();
   cancel();
   swapBrowser();
   free(other);
@@ -566,6 +664,7 @@ void closeBrowser()
 
 void chooseBrowserPage()
 {
+  drop(deck);
   copyPage(work,other);
   total = otherTotal;
   limited = otherLimited;
@@ -663,16 +762,25 @@ void browseStep(int &index, bool streaming)
 
 bool directory(int index)
 {
-  return work && index >= 0 && index < total && !work->entries[index].format;
+  return (browsing || !deck) && work && index >= 0 && index < total && !work->entries[index].format;
+}
+
+static bool unchanged(const Record &r)
+{
+  FILINFO f{};
+  return f_stat(drive(r.path),&f) == FR_OK && !(f.fattrib & (AM_DIR|AM_HID|AM_SYS)) &&
+         r.size == f.fsize && r.modified == (uint32_t(f.fdate)<<16 | f.ftime);
+}
+
+const char *firstTrack()
+{
+  return candidate && candidate->size && unchanged(candidate->at(0)) ? candidate->at(0).path : nullptr;
 }
 
 bool fresh(int index)
 {
-  if (!work || index < 0 || index >= total || work->epoch != epoch) return false;
-  auto &r = work->entries[index];
-  FILINFO f{};
-  return f_stat(drive(r.path),&f) == FR_OK && !(f.fattrib & (AM_DIR|AM_HID|AM_SYS)) &&
-         r.size == f.fsize && r.modified == (uint32_t(f.fdate)<<16 | f.ftime);
+  return work && index >= 0 && index < count() && work->epoch == epoch &&
+         unchanged(!browsing && deck ? deck->at(index) : work->entries[index]);
 }
 
 bool canNavigate(Nav nav, int index)
@@ -688,6 +796,7 @@ bool canNavigate(Nav nav, int index)
 void navigate(Nav nav, int index)
 {
   if (!canNavigate(nav,index)) return;
+  if (!browsing) drop(deck);
   auto &w = *work;
   if (nav == Nav::Root) { fallback(false); return; }
   if (current == State::Checking) return;
@@ -730,7 +839,12 @@ void navigate(Nav nav, int index)
 
 bool advance(int &index, bool loop, bool shuffle)
 {
-  if (!work || current != State::Ready || !total) return false;
+  if (!work || current != State::Ready || !count()) return false;
+  if (deck && !browsing) {
+    if (!shuffle && !loop && index+1 == deck->size) return false;
+    index = shuffle ? esp_random()%deck->size : (index+1)%deck->size;
+    return true;
+  }
   auto &w = *work;
   if (shuffle) {
     if (w.indexed) {
@@ -777,15 +891,20 @@ Details details()
     d.tracks = w.job == Catalog::Walk ? w.header.count :
                w.job == Catalog::Verify || w.job == Catalog::Check ? w.cursor : w.librarySize;
   }
+  if (!browsing && deck) { d = {}; d.tracks = deck->size; }
   d.capacity = mountTotal >> 20;
   d.available = mountFree >> 20;
   return d;
 }
 
 State state() { return current; }
-int count() { return total; }
-bool truncated() { return limited; }
-const char *path(int index) { return index >= 0 && index < total ? work->entries[index].path : nullptr; }
+int count() { return !browsing && deck ? deck->size : total; }
+bool truncated() { return (browsing || !deck) && limited; }
+const char *path(int index)
+{
+  if (index < 0 || index >= count()) return nullptr;
+  return !browsing && deck ? deck->at(index).path : work->entries[index].path;
+}
 fs::FS &filesystem() { return volume(); }
 }
 #endif

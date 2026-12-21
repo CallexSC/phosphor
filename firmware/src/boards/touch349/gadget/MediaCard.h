@@ -24,6 +24,12 @@ inline bool available(Nav nav, const Details &d)
   }
 }
 // Scoped access on the radio worker only. Deck selected by default.
+enum class TreeResult : uint8_t { Idle, Reading, Empty, LimitReached, Missing, Ready };
+TreeResult beginTree();
+TreeResult treeResult();
+const char *firstTrack();
+void discardTree();
+void commitTree();
 bool openBrowser();
 bool hasBrowser();
 bool browserPending();

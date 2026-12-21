@@ -92,7 +92,7 @@ void deck(const player::View &v, Ink ink)
 {
   char line[48], elapsed[8], duration[8] = "--:--";
   snprintf(line, sizeof(line), "%03d/%03d%s", v.index+1, v.count, v.limited ? "+" : "");
-  text(line, 12, 39, 2, ink);
+  text(line, 12, 39, v.count >= 1000 ? 1 : 2, ink);
   if (v.index != lastIndex) { shownAt = millis(); lastIndex = v.index; }
   int spill = textWidth(v.name, 2) - 342;
   int offset = 0;
@@ -149,7 +149,7 @@ bool enabledOption(int i, const media::Details &d)
 }
 
 using player::Browse;
-constexpr Key retryLibrary{135,102,220,54},
+constexpr Key playTree{340,6,162,36}, retryLibrary{135,102,220,54},
               deckKey{510,6,122,36}, menuKey{510,46,122,37},
               parentKey{510,87,122,37}, rootKey{510,128,122,37},
               earlier{440,46,64,57}, later{440,108,64,57};
@@ -214,11 +214,16 @@ void browser(const player::View &v, const player::Listing &b, Ink ink)
   rect(106,11,2,22,edge);
   const char *title = b.details.indexed ? L("ALL TRACKS","TÜM PARÇALAR") :
                       *b.folder ? b.folder : L("/ ROOT","/ KÖK");
-  marquee(b.stale ? L("TRACK MISSING","PARÇA YOK") : title,119,16,402,label);
+  using media::TreeResult;
+  if (b.tree == TreeResult::LimitReached) title = L("FOLDER LIMIT","KLASÖR SINIRI");
+  if (b.tree == TreeResult::Missing) title = L("READ FAILED","OKUMA HATASI");
+  if (b.tree == TreeResult::Empty) title = L("NO TRACKS","PARÇA YOK");
+  if (!b.details.indexed) playTree.draw(L("PLAY ALL","TÜMÜNÜ ÇAL"),ink,true);
+  marquee(b.stale ? L("TRACK MISSING","PARÇA YOK") : title,119,16,b.details.indexed ? 402 : 334,label);
   char number[12];
   snprintf(number,sizeof(number),"%04d",b.details.page*64+b.first+1);
-  if (*b.rows[0].name) text(number,423,16,2,label);
-  else center(L("NO TRACKS","PARÇA YOK"),220,95,2,label);
+  if (*b.rows[0].name && b.details.indexed) text(number,423,16,2,label);
+  if (!*b.rows[0].name) center(L("NO TRACKS","PARÇA YOK"),220,95,2,label);
   menuKey.draw(b.details.problem ? L("INDEX !","DİZİN !") : L("OPTIONS","SEÇENEK"),ink);
   if (media::available(media::Nav::Up,b.details)) parentKey.draw(L("PARENT","ÜST DİZİN"),ink);
   rootKey.draw(media::available(media::Nav::Root,b.details) ? L("ROOT","KÖK") : L("REFRESH","YENİLE"),ink);
@@ -306,7 +311,11 @@ bool gesture(Gesture g, int x, int y)
   if (libraryPage) {
     auto b = player::listing();
     if (b.revision != drawn || selected != b.selection) return true;
-    if (!options && deckKey.hit(x,y)) { libraryPage = false; return true; }
+    if (!options && deckKey.hit(x,y)) {
+      if (b.tree == media::TreeResult::Reading) player::browse(Browse::Root,drawn);
+      libraryPage = false;
+      return true;
+    }
     if (!b.ready) {
       if (b.failed && retryLibrary.hit(x,y)) player::browse(Browse::Open,drawn);
       return true;
@@ -325,7 +334,8 @@ bool gesture(Gesture g, int x, int y)
       }
     } else if (rootKey.hit(x,y)) player::browse(Browse::Root,drawn);
     else if (!b.busy) {
-      if (menuKey.hit(x,y)) options = true;
+      if (!b.details.indexed && playTree.hit(x,y)) player::browse(Browse::PlayTree,drawn);
+      else if (menuKey.hit(x,y)) options = true;
       else if (parentKey.hit(x,y)) player::browse(Browse::Parent,drawn);
       else if (earlier.hit(x,y)) player::browse(Browse::Earlier,drawn);
       else if (later.hit(x,y)) player::browse(Browse::Later,drawn);
