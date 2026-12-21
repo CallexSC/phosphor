@@ -1,5 +1,6 @@
 #ifdef BOARD_TOUCH349
 #include "WifiUi.h"
+#include "TouchKeys.h"
 #include "../U8g2Canvas.h"
 #include "../../../core/Station.h"
 #include "../../../core/net.h"
@@ -20,13 +21,6 @@ bool automatic = true, reveal, requireKey;
 uint32_t touched, submitted;
 const char *message;
 constexpr int rows = 4;
-constexpr char keys[][34] = {
-  "qwertyuiop-""asdfghjkl_.""zxcvbnm@,?!",
-  "QWERTYUIOP-""ASDFGHJKL_.""ZXCVBNM@,?!",
-  "1234567890.""!@#$%^&*()-""=+_[]{}<>:;",
-  "~\x60|\\/'\"?,:;""[]{}()<>^%&""!@#$*_-+=.,"
-};
-
 void wipe()
 {
   draft.clear();
@@ -86,6 +80,13 @@ void submit(NetAction action, const Credential *entry = nullptr)
   screen = Screen::Wait;
 }
 
+void keyGrid(int layer)
+{
+  for (int i = 0; i < 33; ++i) {
+    char glyph[] = {touchKeys::keys[layer][i], 0};
+    button(1 + i % 11 * 58, 32 + i / 11 * 34, 58, 34, glyph);
+  }
+}
 void keyboard()
 {
   const bool naming = screen == Screen::DeviceName;
@@ -106,10 +107,7 @@ void keyboard()
   }
   label(s, 112, 1, 374, false);
   button(490, 0, 150, 32, pass ? (reveal ? "Hide" : "Show") : "Cancel", true);
-  for (int i = 0; i < 33; ++i) {
-    char glyph[] = {keys[layout][i], 0};
-    button(1 + i % 11 * 58, 32 + i / 11 * 34, 58, 34, glyph);
-  }
+  keyGrid(layout);
   const char *actions[] = {"Cancel", layout == 1 ? "abc" : "ABC", "123", "#+=", "Space", "Del",
                            pass ? "Join" : naming ? "Save" : "Next"};
   for (int i = 0; i < 7; ++i) button(i * 91, 134, 91, 38, actions[i], i == 6);
@@ -132,7 +130,7 @@ void type(int x, int y)
   char ch = 0;
   if (y < 134) {
     if (x < 1 || x >= 639) return;
-    ch = keys[layout][(y - 32) / 34 * 11 + (x - 1) / 58];
+    ch = touchKeys::at(layout, x, y);
   } else {
     switch (x / 91) {
       case 0: if (naming) close(); else open(); return;
@@ -249,15 +247,41 @@ void tick(bool visible)
   }
 }
 
-void draw()
+static void beginLabels()
 {
-  clear();
-  if (!page) return;
   font = page->u8g2();
   font->clearBuffer();
   font->setFontMode(1);
   font->setDrawColor(1);
   font->setFont(u8g2_font_helvB12_te);
+}
+static void finishLabels()
+{
+  page->paint(canvas(), LIT);
+  font->setFontMode(0);
+  font->clearBuffer();
+}
+
+// Share the canvas and glyphs only. No Wi-Fi credentials or input state.
+void drawTitleKeys(const char *title, int layer, const char *const *actions)
+{
+  if (!page) return;
+  beginLabels();
+  char count[12];
+  snprintf(count, sizeof(count), "%u/38", unsigned(strlen(title)));
+  label(count, 8, 0, 76, false);
+  while (*title && font->getUTF8Width(title) > 540) ++title;
+  label(title, 88, 0, 548, false);
+  keyGrid(layer);
+  for (int i = 0; i < 7; ++i) button(i * 91, 134, 91, 38, actions[i], i == 6);
+  finishLabels();
+}
+
+void draw()
+{
+  clear();
+  if (!page) return;
+  beginLabels();
   auto n = Net_Status();
   if (screen == Screen::Home) {
     button(0, 0, 84, 40, "Back");
@@ -304,9 +328,7 @@ void draw()
     font->setDrawColor(1);
     label(message, 4, 0, 470);
   }
-  page->paint(canvas(), LIT);
-  font->setFontMode(0);
-  font->clearBuffer();
+  finishLabels();
 }
 
 void step(int direction)

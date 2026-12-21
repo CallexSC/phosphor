@@ -1879,3 +1879,7 @@ Start 8042a54 on christmas-2026. Local source 9a2eac5 is host-tested only. Usage
 - Zero firmware builds or archives. Last dual-verified firmware remains 523f3d6, v2.0.3-98-g523f3d6 (§60). No measured firmware deltas. Host pack 1275184 B unchanged. Artifact, revision, crash privacy and storage ELF checks await the consolidated builds.
 
 Resume after authorization at [Round 9B](ROUND9B_ACCEPTANCE.md). R9.4–R9.9 unstarted. Share title and date/time entry for create and edit, inspect WifiUi.cpp keyboard and reuse AgendaData.h Store::change, valid and instant. Preserve recovery consent, prevent simultaneous LAN writes and handle full or past-only books. Follow with confirmed deletion and offline persistence verification. Repeat §60 checks and both builds once together. All physical gates remain open. No deployment, provisioning or push.
+
+## 62. Round 9B offline editor
+
+R9.4/5/7/8 host checkpoint. Agenda.cpp adds Manage for all rows, including past dates. New and Edit use 24-hour local steppers and the existing Wi-Fi keyboard grid and canvas via TouchKeys.h and WifiUi. Draft and title input live in the PSRAM session and are wiped on close. No new allocation, format, credential or LAN protocol change. Horizontal exit discards unsaved work. Native production renderer and file-backed tests passed for create, edit, cancellation, invalid title, leap day, failed publication, retry and reopen. Keyboard painting is stubbed on host. Firmware and physical checks pending.

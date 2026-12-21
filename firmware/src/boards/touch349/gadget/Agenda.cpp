@@ -1,5 +1,7 @@
 #if defined(BOARD_TOUCH349) && !defined(PHOSPHOR_NO_AGENDA)
 #include "Agenda.h"
+#include "WifiUi.h"
+#include "TouchKeys.h"
 #include "Apps.h"
 #include "Settings.h"
 #include "DisplayTime.h"
@@ -24,7 +26,19 @@ void closeSocket(int &fd)
   fd = -1;
 }
 
+enum class View { Upcoming, All, Form, Keys };
+struct Editor {
+  View view = View::Upcoming;
+  bool shown = false;
+  unsigned index = 0;
+  int layer = 0;
+  Item draft{};
+  char input[39]{};
+  const char *error = nullptr;
+};
+
 struct Session {
+  Editor editor;
   Store store{};
   bool ready = false, paired = false;
   int listener = -1, client = -1;
@@ -289,17 +303,129 @@ int64_t utcNow()
   return Clock_Usable() && now >= 1704067200LL && now < 4102444800LL ? now : -1;
 }
 
+constexpr Button manage{272,156}, lan{436,184}, add{272,100}, modify{380,122}, back{510,110};
+constexpr Button cancel{20,146}, titleKey{174,148}, save{460,160};
+
+void show(View view)
+{
+  auto &e = session->editor;
+  e.view = view;
+  e.shown = false;
+  e.error = nullptr;
+  displayed = capacity;
+}
+
+void closeForm(unsigned row)
+{
+  mbedtls_platform_zeroize(&session->editor, sizeof(Editor));
+  session->editor = {};
+  selection = row;
+  show(View::All);
+}
+
+void form()
+{
+  auto &e = session->editor;
+  e.shown = true;
+  if (e.view == View::Keys) {
+    const char *actions[] = {L("Cancel","İptal"), e.layer == 1 ? "abc" : "ABC", "123", "#+=",
+                             L("Space","Boşluk"), L("Del","Sil"), L("Done","Tamam")};
+    wifiui::drawTitleKeys(e.input, e.layer, actions);
+    return;
+  }
+  const char *heading = e.error ? e.error : *e.draft.title ? e.draft.title : L("TAP TITLE TO TYPE","BAŞLIĞA DOKUN");
+  clip(20,0,620,28);
+  text(heading,20,7,2,e.error ? HOT_INK : LIT_INK);
+  noClip();
+  const char *names[] = {L("YEAR","YIL"),L("MONTH","AY"),L("DAY","GÜN"),L("HOUR","SAAT"),L("MIN","DK")};
+  constexpr int pos[] = {0,5,8,11,14};
+  for (int i=0; i<5; ++i) {
+    int x = 20+i*120;
+    char value[5]{};
+    memcpy(value,e.draft.when+pos[i],i ? 2 : 4);
+    frame(x,30,116,76,DIM);
+    text(names[i],x+(116-textWidth(names[i],2))/2,35,2,DIM_INK);
+    text(value,x+(116-textWidth(value,2))/2,69,2,LIT_INK);
+    text("-",x+5,69,2,HOT_INK);
+    text("+",x+98,69,2,HOT_INK);
+  }
+  cancel.draw(L("CANCEL","İPTAL"),true);
+  titleKey.draw(L("TITLE","BAŞLIK"),true);
+  save.draw(L("SAVE","KAYDET"),true);
+}
+
+void adjust(char *when, int field, int delta)
+{
+  int v[5];
+  if (sscanf(when,"%4d-%2d-%2dT%2d:%2d",&v[0],&v[1],&v[2],&v[3],&v[4]) != 5) return;
+  int last = 31;
+  while (rtcCalendar::seconds(v[0],v[1],last,0,0,0)<0 && last>28) --last;
+  const int low[] = {2026,1,1,0,0}, high[] = {2099,12,last,23,59};
+  int &n = v[field];
+  n += delta;
+  if (n < low[field]) n = high[field];
+  if (n > high[field]) n = low[field];
+  while (v[2]>28 && rtcCalendar::seconds(v[0],v[1],v[2],0,0,0)<0) --v[2];
+  snprintf(when,17,"%04d-%02d-%02dT%02d:%02d",v[0],v[1],v[2],v[3],v[4]);
+}
+
+void formTap(int x, int y)
+{
+  auto &e = session->editor;
+  if (e.view == View::Keys) {
+    char ch = touchKeys::at(e.layer,x,y);
+    int len = strlen(e.input);
+    if (y >= 134 && x >= 0 && x < 637) {
+      switch (x/91) {
+        case 0: show(View::Form); return;
+        case 1: e.layer = e.layer == 1 ? 0 : 1; return;
+        case 2: e.layer = 2; return;
+        case 3: e.layer = 3; return;
+        case 4: ch = ' '; break;
+        case 5: if (len) e.input[len-1] = 0; return;
+        case 6: strncpy(e.draft.title,e.input,sizeof(e.draft.title)); show(View::Form); return;
+      }
+    }
+    if (ch && len < 38) { e.input[len] = ch; e.input[len+1] = 0; }
+    return;
+  }
+  e.error = nullptr;
+  if (cancel.hit(x,y)) return closeForm(selection);
+  if (titleKey.hit(x,y) || (y >= 0 && y < 28)) {
+    strcpy(e.input,e.draft.title);
+    e.layer = 0;
+    return show(View::Keys);
+  }
+  if (y >= 30 && y < 106 && x >= 20 && x < 620 && (x-20)%120 < 116)
+    return adjust(e.draft.when,(x-20)/120,(x-20)%120 < 58 ? -1 : 1);
+  if (!save.hit(x,y)) return;
+  if (!valid(e.draft)) e.error = L("ENTER A TITLE","BAŞLIK GİRİN");
+  else if (instant(e.draft.when)<0) e.error = L("CHECK LOCAL TIME","YEREL SAATİ KONTROL ET");
+  else if (!session->store.change(e.index,&e.draft)) e.error = L("SAVE FAILED / RETRY","KAYIT HATASI / TEKRAR DENE");
+  else {
+    // Store inserts after all ties.
+    auto &book = session->store.current;
+    unsigned row = book.count-1;
+    while (row && strcmp(book.rows[row].when,e.draft.when)>0) --row;
+    closeForm(row);
+  }
+}
+
 void upcoming(const DateTime &today)
 {
   auto &book = session->store.current;
   int64_t now = utcNow();
   bool conflict;
   unsigned first = firstVisible(book, now, &conflict);
+  auto &e = session->editor;
+  e.shown = true;
+  bool all = e.view == View::All;
+  if (all) first = 0;
   unsigned count = book.count - first;
   if (selection < first || selection >= book.count) selection = first;
 
   char line[48];
-  text(L("AGENDA","AJANDA"), 20, 9, 2, LIT_INK);
+  text(all ? L("ALL","TÜMÜ") : L("AGENDA","AJANDA"), 20, 9, 2, LIT_INK);
   if (session->store.recovered) text(L("RECOVERED","KURTARILDI"), 118, 9, 2, HOT_INK);
   if (now < 0) text(L("CLOCK UNVERIFIED","SAAT BELİRSİZ"), 340, 9, 2, HOT_INK);
   else {
@@ -317,7 +443,7 @@ void upcoming(const DateTime &today)
     text(line, 20, 29, 3, HOT_INK);
     snprintf(line, sizeof(line), "%s%.10s", instant(item.when)<0 ? "! " : "", item.when);
     text(line, 190, 33, 2, LIT_INK);
-    snprintf(line, sizeof(line), "%s %u/%u", now < 0 ? L("SAVED","KAYIT") :
+    snprintf(line, sizeof(line), "%s %u/%u", all || now < 0 ? L("SAVED","KAYIT") :
              selection == first ? L("NEXT","İLK") : L("ITEM","SIRA"), selection-first+1, count);
     text(line, 618-textWidth(line,2), 33, 2, LIT_INK);
 
@@ -351,7 +477,14 @@ void upcoming(const DateTime &today)
   mbedtls_platform_zeroize(line, sizeof(line));
   prev.draw(L("PREV","ÖNCE"), selection > first);
   next.draw(L("NEXT","SONRA"), selection+1 < book.count);
-  edit.draw(failed ? L("CHECK WI-FI / RETRY","WI-FI / TEKRAR DENE") : L("EDIT / TRUSTED LAN","DÜZENLE / GÜVENİLİR AĞ"), true);
+  if (all) {
+    add.draw(count < capacity ? L("NEW","YENİ") : L("FULL","DOLU"),count < capacity);
+    modify.draw(L("EDIT","DÜZENLE"),count);
+    back.draw(L("BACK","GERİ"),true);
+  } else {
+    manage.draw(L("MANAGE","YÖNET"),true);
+    lan.draw(failed ? L("RETRY WI-FI","AĞI DENE") : L("TRUSTED LAN","GÜVENİLİR AĞ"),true);
+  }
 }
 
 void draw(const DateTime &today)
@@ -360,6 +493,7 @@ void draw(const DateTime &today)
   redraw = 1000;
   if (!session || !session->ready || session->listener >= 0 || session->store.needsConsent) {
     displayed = capacity;
+    if (session) session->editor.shown = false;
   }
   if (session && session->ready && session->store.needsConsent) {
     text(L("AGENDA / ONE COPY LEFT","AJANDA / TEK KOPYA"), 24, 16, 2, HOT_INK);
@@ -368,7 +502,10 @@ void draw(const DateTime &today)
     edit.draw(L("HOLD TO VIEW COPY","GÖRMEK İÇİN BASILI TUT"), true);
     return;
   }
-  if (session && session->ready && session->listener < 0) return upcoming(today);
+  if (session && session->ready && session->listener < 0) {
+    if (session->editor.view == View::Upcoming || session->editor.view == View::All) return upcoming(today);
+    return form();
+  }
   text(L("AGENDA","AJANDA"), 24, 16, 3, LIT_INK);
   if (!session || !session->ready) {
     text(L("STORAGE UNAVAILABLE","DEPOLAMA YOK"), 24, 76, 2, HOT_INK);
@@ -384,21 +521,61 @@ bool gesture(Gesture g, int x, int y)
     if (g == Gesture::LongPress && edit.hit(x,y)) session->store.needsConsent = false;
     return true;
   }
-  if (g == Gesture::Tap && session && session->ready) {
-    if (session->listener >= 0) session->stop();
-    else if (edit.hit(x,y)) {
+  if (!session || !session->ready) return true;
+  if (session->listener >= 0) {
+    if (g == Gesture::Tap) session->stop();
+    return true;
+  }
+  auto &e = session->editor;
+  if (!e.shown) return true;
+  if (e.view == View::Form || e.view == View::Keys) {
+    if (g == Gesture::Tap) formTap(x,y);
+    return true;
+  }
+  auto &book = session->store.current;
+  bool all = e.view == View::All;
+  if (g == Gesture::Tap) {
+    if (!all && lan.hit(x,y)) {
       selection = 0;
       failed = !session->start();
-    } else if (prev.hit(x,y)) g = Gesture::SwipeDown;
+      show(View::Upcoming);
+      return true;
+    }
+    if (!all && manage.hit(x,y)) {
+      if (selection >= book.count) selection = 0;
+      show(View::All);
+      return true;
+    }
+    if (all && back.hit(x,y)) {
+      show(View::Upcoming);
+      return true;
+    }
+    if (all && add.hit(x,y) && book.count < capacity) {
+      e.index = book.count;
+      time_t t = utcNow();
+      struct tm local{};
+      if (t < 0 || !localtime_r(&t,&local) || local.tm_year < 126 || local.tm_year > 199)
+        strcpy(e.draft.when,"2026-01-01T12:00");
+      else strftime(e.draft.when,sizeof(e.draft.when),"%Y-%m-%dT%H:%M",&local);
+      show(View::Form);
+      return true;
+    }
+    if (prev.hit(x,y)) g = Gesture::SwipeDown;
     else if (next.hit(x,y)) g = Gesture::SwipeUp;
   }
-  if (session && session->ready && session->listener < 0) {
-    auto &book = session->store.current;
+  {
     bool conflict;
     unsigned first = firstVisible(book, utcNow(), &conflict);
+    if (all) first = 0;
     // Ignore input for a row that expired since the last frame.
     if (selection < first || selection >= book.count || displayed != selection ||
         displayedGeneration != book.generation) return true;
+    if (all && g == Gesture::Tap && modify.hit(x,y)) {
+      e.index = selection;
+      e.draft = book.rows[selection];
+      show(View::Form);
+      return true;
+    }
     if (g == Gesture::Tap && !conflict && x >= 20 && x < 620 && y >= 85 && y < 110)
       g = Gesture::SwipeUp;
     if (g == Gesture::SwipeDown && selection > first) --selection;

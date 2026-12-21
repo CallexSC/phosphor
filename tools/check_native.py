@@ -34,7 +34,7 @@ production += "\nnamespace migrationTest {\n" + helpers.replace("/fs/", "").repl
     "rename(tmp,", "replaceFile(tmp,") + begin + "\n}\n"
 session = body(gadget / "Agenda.cpp")
 production += "\nnamespace agenda {\n" + body(gadget / "AgendaPage.h").split("namespace agenda {")[1].rsplit("}", 1)[0]
-production += session[session.index("struct Session {"):session.index("  bool start()")]
+production += session[session.index("enum class View"):session.index("  bool start()")]
 production += session[session.index("  const char *change("):session.index("  void poll()")] + "};\n}\n"
 vs = Path(os.environ["ProgramFiles"]) / "Microsoft Visual Studio"
 vc = sorted(vs.glob("*/*/VC/Tools/MSVC/*"))[-1]
@@ -127,8 +127,11 @@ with tempfile.TemporaryDirectory() as work:
         section("Apps.h", "struct App {", "// Menu pages:"), body(gadget / "Md349.cpp")])
     # Share the production RGB565 renderer and clock with the Agenda viewer.
     view = "\n".join([body(gadget / "DisplayTime.h"), body(src / "hw/RtcCalendar.h"),
-                      body(src / "hw/CivilTime.h"), section("AgendaData.h", "namespace agenda", "inline bool valid"),
-                      "struct Session { struct { Book current; bool recovered, needsConsent; } store;",
+                      body(src / "hw/CivilTime.h"), body(gadget / "TouchKeys.h"), body(gadget / "StorageRevision.h"),
+                      test[test.index("#include <io.h>"):test.index("uint32_t esp_crc32_le")],
+                      body(agenda).replace("/fs/", "view-").replace("rename(tmp,", "replaceFile(tmp,"),
+                      "namespace agenda {", section("Agenda.cpp", "enum class View", "struct Session"),
+                      "struct Session { Editor editor; Store store;",
                       "bool ready, paired; int listener; char host[24], token[17];",
                       "void stop(){listener=-1;} bool start(){return false;} };",
                       "namespace { using namespace vfd;",

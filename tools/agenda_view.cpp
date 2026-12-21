@@ -7,6 +7,7 @@ void mbedtls_platform_zeroize(void *p,size_t n){memset(p,0,n);}
 bool Clock_Usable(){return true;}
 time_t wall;
 #define time(ptr) wall
+namespace wifiui { void drawTitleKeys(const char *,int,const char *const *){} }
 // VIEW
 #undef time
 
@@ -94,6 +95,34 @@ void agendaView(){
   CHECK(agenda::interval()==1000);
   b.count=0;
   render("empty-tr");
+  CHECK(book.store.open());
+  auto press=[&](int x,int y=130){
+    agenda::gesture(Gesture::Tap,x,y);
+    render(nullptr);
+  };
+  using agenda::View;
+  auto &e=book.editor;
+  press(320); CHECK(e.view==View::All);
+  press(310); CHECK(e.view==View::Form);
+  press(540); CHECK(e.error && !b.count);
+  press(210); CHECK(e.view==View::Keys);
+  press(25,49); press(150,150); press(80,50);
+  press(590,150); CHECK(!strcmp(e.draft.title,"qW"));
+  press(210); press(25,49); press(40,150);
+  CHECK(!strcmp(e.draft.title,"qW"));
+  strcpy(e.draft.when,"2028-01-31T23:59");
+  press(245,72); press(480,72); press(600,72);
+  CHECK(!strcmp(e.draft.when,"2028-02-29T00:00"));
+  press(125,72); CHECK(!strcmp(e.draft.when,"2029-02-28T00:00"));
+  failRename=true; press(530); CHECK(e.error && !b.count);
+  failRename=false; press(530);
+  CHECK(e.view==View::All && b.count==1 && !strcmp(b.rows[0].title,"qW"));
+  press(410); press(125,72); press(90);
+  CHECK(!strcmp(b.rows[0].when,"2029-02-28T00:00"));
+  press(410); press(125,72); press(530);
+  agenda::Store reopened{};
+  CHECK(reopened.open() && reopened.current.count==1);
+  CHECK(!strcmp(reopened.current.rows[0].when,"2030-02-28T00:00"));
   agenda::session=nullptr;
   puts("Agenda production view, navigation and marquee passed.");
 }
