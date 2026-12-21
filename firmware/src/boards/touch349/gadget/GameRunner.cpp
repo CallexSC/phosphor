@@ -1,7 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "GameRunner.h"
-#include <Preferences.h>
+#include "RetryPrefs.h"
 #include <esp_random.h>
 #include "../../../core/state.h"
 #include "Radio.h"
@@ -78,8 +78,7 @@ struct Spr {
 };
 #define SPR(a) { a, (int)(sizeof(a) / sizeof(a[0])) }
 
-Preferences prefs;
-bool prefs_open = false;
+RetryPrefs prefs;
 Sim sim;
 Rs rs = Rs::Ready;
 #ifdef PHOSPHOR_FRAME_DEBUG  // developer build flag (-DPHOSPHOR_FRAME_DEBUG): draws the frame times; off for everyone else
@@ -98,9 +97,7 @@ float viewCells() { return (float)W / sc(); }
 
 void openPrefs()
 {
-  if (prefs_open) return;
-  prefs.begin("games", false);
-  prefs_open = true;
+  if (!prefs.ready && prefs.open("games")) score_hi = prefs.getUInt("run_hi2", 0);
 }
 
 void startRun()
@@ -119,10 +116,9 @@ void die()
   dead_ms = millis();
   openPrefs();
   uint32_t score = (uint32_t)sim.score();
-  if (score > score_hi) {
+  if (prefs.ready && score > score_hi && prefs.putUInt("run_hi2", score) == sizeof(score)) {
     score_hi = score;
     new_hi = true;
-    prefs.putUInt("run_hi2", score_hi);  // new key: the old, easier game's scores (rn_hi) do not stand
   }
   Radio_Beep(ToneSource::RunnerHit, 150, 220);
   state.dirty = true;
@@ -672,7 +668,6 @@ void runnerDraw(const DateTime &)
 void runnerEnter()
 {
   openPrefs();
-  score_hi = prefs.getUInt("run_hi2", 0);
   sim.reset(esp_random(), viewCells());
   rs = Rs::Ready;
   last_draw_ms = 0;

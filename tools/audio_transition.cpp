@@ -12,7 +12,9 @@ unsigned esp_random(){return ++picks;}
 void spectrumFeed(int16_t*,int){}
 bool beepActive(){return false;}
 void beepMix(int16_t*,int,bool){}
- // PCM
+// PCM
+// The production weak callback is installed in this fixture.
+#pragma warning(disable:4551)
 #define portENTER_CRITICAL(x)
 #define portEXIT_CRITICAL(x)
 #define pdMS_TO_TICKS(x) x

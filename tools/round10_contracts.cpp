@@ -14,7 +14,7 @@ void *ps_calloc(size_t n,size_t size){
 void *ps_malloc(size_t size){return ps_calloc(1,size);}
 void release(void *p){if(p)--live; std::free(p);}
 #define free release
-// ALLOCATE
+constexpr int FLAKES=420;
 #undef free
 // LIMITS
 enum class RadioState {Connecting,Playing,Failed};
@@ -29,6 +29,9 @@ void heap_caps_get_info(multi_heap_info_t *i,uint32_t caps){*i={caps*10,caps,cap
 uint32_t heap_caps_get_total_size(uint32_t caps){return caps*20;}
 uint64_t esp_timer_get_time(){return uint64_t(now)*1000;}
 // QUEUE
+#define free release
+// ALLOCATE
+#undef free
 void checkQueue(){
   enabled=true;
   for(now=1;now<=25;++now) Diag_Memory(DiagPhase::RadioChange);
@@ -53,7 +56,7 @@ struct Engine {
   int inBufferFilled(){return 23;}
   void stopSong(){assert(connections==MAX_RETRIES);}
 } engine,*audio=&engine;
-void Diag_Event(DiagEvent e,int,int b){assert(b==23); ++(e==DiagEvent::RadioGap?gaps:stalls);}
+void Diag_Event(DiagEvent e,int,int b){if(e==DiagEvent::SnowAllocation)return; assert(b==23); ++(e==DiagEvent::RadioGap?gaps:stalls);}
 void connect(int){++connections;rstate=RadioState::Connecting;}
 void poll(){
   // WATCH

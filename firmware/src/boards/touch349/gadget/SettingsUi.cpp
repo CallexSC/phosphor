@@ -13,7 +13,7 @@
 #include "BoundedBody.h"
 #include "Location.h"
 #include <atomic>
-#include <Preferences.h>
+#include "RetryPrefs.h"
 #include <WiFi.h>
 #include <ricmoo_qrcode.h>
 #include "../../../core/Portal.h"
@@ -126,8 +126,8 @@ static const uint8_t CYCLES[] = { 0, 1, 5, 15 };  // auto page, minutes
 // State
 // ---------------------------------------------------------------------------------------------------------------------
 
-static Preferences prefs;
-static bool prefs_open = false;
+static RetryPrefs prefs;
+static radioDancers::Style dancerDraft;
 static int sel = ITEM_COUNT;
 static int help_page = 0;
 static int page_sel = 1;  // PAGES item: the page the arrows picked (index in Gadget_Page*, 0 = the clock)
@@ -146,28 +146,32 @@ static String look_city;
 static float look_lat = 0, look_lon = 0;
 static constexpr uint32_t NOTE_MS = 15000;  // "found" / "not found" stays this long
 
+static uint8_t startupOptions;
+static bool startupError;
+
 static void openPrefs()
 {
-  if (prefs_open) return;
-  prefs.begin("ui", false);
-  prefs_open = true;
+  if (prefs.ready || !prefs.open("ui")) return;
+  startupOptions = startup::checked(prefs.getUChar("startup", 0));
+  cycle_min = prefs.getUChar("cycle", 0);
+  xmas = prefs.getUChar("xmas", 0);
+  saver::engine.config = saver::Config::decode(prefs.getUInt("saver", 0));
+  dancerDraft = radioDancers::decode(prefs.getUChar("dancers",0));
+  radioDancers::selection.set(dancerDraft);
+  displayAccess::ui.options = displayAccess::Options::decode(prefs.getUInt("lockUI",0));
+  displayAccess::ui.activity = millis();
 }
 
 void SettingsUi_LoadSaver()
 {
   openPrefs();
-  saver::engine.config = saver::Config::decode(prefs.getUInt("saver", 0));
-  radioDancers::selection.set(radioDancers::decode(prefs.getUChar("dancers",0)));
-  displayAccess::ui.options = displayAccess::Options::decode(prefs.getUInt("lockUI",0));
   displayAccess::ui.activity = millis();
 }
-
-static uint8_t startupOptions;
-static bool startupError;
 
 uint8_t SettingsUi_Startup()
 {
   openPrefs();
+  if (!prefs.ready) return 0;
   startupOptions = startup::checked(prefs.getUChar("startup", 0));
   return startupOptions;
 }
@@ -193,33 +197,24 @@ static void startupTap(int y)
     if (!startup::active()) SettingsUi_StartupFallback();
     return;
   }
-  startupError = prefs.putUChar("startup", value) != 1;
+  startupError = !prefs.ready || prefs.putUChar("startup", value) != 1;
   if (!startupError) startupOptions = value;
 }
 
 int SettingsUi_CycleMin()
 {
-  if (cycle_min < 0) {
-    openPrefs();
-    cycle_min = prefs.getUChar("cycle", 0);
-  }
-  return cycle_min;
+  return prefs.ready ? cycle_min : 0;
 }
 
 static int xmasMode()
 {
-  if (xmas < 0) {
-    openPrefs();
-    xmas = prefs.getUChar("xmas", 0);
-  }
-  return xmas;
+  return prefs.ready ? xmas : 0;
 }
 
 void SettingsUi_SetHolidays(int mode)
 {
-  xmas = constrain(mode, 0, 2);
-  openPrefs();
-  prefs.putUChar("xmas", xmas);
+  int next = constrain(mode, 0, 2);
+  if (prefs.ready && prefs.putUChar("xmas", next) == 1) xmas = next;
 }
 
 bool SettingsUi_Holidays()
@@ -334,6 +329,7 @@ static String cityLine(const char *name, float lat, float lon)
 
 void SettingsUi_Tick()
 {
+  if (!prefs.ready) openPrefs();
   if (state.mode != Mode::Settings || !board().displayOn()) diagnostics::fresh = false;
   wifiui::tick(state.mode == Mode::Settings && (sel == WIFI || sel == DEVICE_NAME) && board().displayOn());
   if (city_idx >= 0 && (cityVersion != settings::version() || state.mode != Mode::Settings || sel != CITY))
@@ -389,9 +385,8 @@ static void change(int dir)
     case CYCLE: {
       int n = sizeof(CYCLES), i = 0;
       while (i < n && CYCLES[i] != SettingsUi_CycleMin()) i++;
-      cycle_min = CYCLES[(i + dir + n) % n];
-      openPrefs();
-      prefs.putUChar("cycle", cycle_min);
+      int next = CYCLES[(i + dir + n) % n];
+      if (prefs.ready && prefs.putUChar("cycle", next) == 1) cycle_min = next;
       break;
     }
     case HOLIDAYS: SettingsUi_SetHolidays((xmasMode() + dir + 3) % 3); break;
@@ -450,7 +445,6 @@ static constexpr Category categories[] = {
 static constexpr int roots = sizeof(categories)/sizeof(categories[0]);
 static int root, row, top;
 static bool inside, choosing, saveError;
-static radioDancers::Style dancerDraft;
 
 static void navigate(int index, bool enter)
 {
@@ -579,7 +573,7 @@ static void tap(int x, int y)
     default: return;
   }
   if (c.encode() != saver::engine.config.encode()) {
-    saveError = prefs.putUInt("saver", c.encode()) != sizeof(uint32_t);
+    saveError = !prefs.ready || prefs.putUInt("saver", c.encode()) != sizeof(uint32_t);
     if (saveError) return;
     saver::engine.config = c;
   }
@@ -609,7 +603,7 @@ static void tapDancers(int x,int y)
   if (index<Count) dancerDraft = radioDancers::Style(index);
   else if (index==6) dancerDraft = selection.saved;
   else if (dancerDraft!=selection.saved) {
-    saveError = prefs.putUChar("dancers",dancerDraft)!=1;
+    saveError = !prefs.ready || prefs.putUChar("dancers",dancerDraft)!=1;
     if (!saveError) selection.set(dancerDraft);
   }
 }
@@ -1016,7 +1010,7 @@ void SettingsUi_Tap(int x, int y)
       case 3: next.button = !next.button; break;
       default: return;
     }
-    saveError = prefs.putUInt("lockUI",next.encode()) != 4;
+    saveError = !prefs.ready || prefs.putUInt("lockUI",next.encode()) != 4;
     if (!saveError) displayAccess::ui.options = next;
     return;
   }

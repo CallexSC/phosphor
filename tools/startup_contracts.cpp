@@ -58,6 +58,7 @@ void text(const char*s,int x,int y,int p,Ink ink) {
 }
 void openPrefs() {}
 struct {
+  bool ready=true;
   uint8_t saved;
   bool fail, badRead;
   std::string stored;
@@ -298,6 +299,12 @@ int main() {
   SettingsUi_Startup();
   SettingsUi_StartupFallback();
   assert(SettingsUi_Startup()==16 && !(startupOptions & Static));
+  failAllocation=true;
+  startupTap(145);
+  assert(!active() && style(startupOptions)==Classic && prefs.saved==16);
+  failAllocation=false;
+  assert(SettingsUi_Startup()==16);
+  startupTap(145);assert(active());cancel();
   movies();
   auto c=counts();
   assert(c.allocated && c.allocated==c.released && c.failed && c.invalid);

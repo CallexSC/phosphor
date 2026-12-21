@@ -57,7 +57,8 @@
  X(HeapDetail,4,"MEM","") \
  X(BrowserFailed,2,"SD","library open failed allocation_bytes=%ld") \
  X(BrowserBusy,3,"SD","library unavailable during scan") \
- X(BrowserUnavailable,2,"SD","library storage or catalog unavailable")
+ X(BrowserUnavailable,2,"SD","library storage or catalog unavailable") \
+ X(SnowAllocation,3,"MEM","snow particles=%ld failure_mask=%ld")
 #define DIAG_ENUM(n,l,s,f) n,
 enum class DiagEvent : uint8_t { DIAG_EVENTS(DIAG_ENUM) Count };
 #undef DIAG_ENUM

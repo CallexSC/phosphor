@@ -72,6 +72,12 @@ with tempfile.TemporaryDirectory() as work:
     subprocess.run(args,cwd=work,check=True)
     subprocess.run([Path(work,"test.exe")],cwd=work,check=True,timeout=10)
     snow = body(gadget / "Snowglobe.cpp")
+    px = body(gadget/"Px.h") + "\nnamespace px {\n" + segment(body(gadget/"Px.cpp"),"void rect(", "// --- themes") + "}"
+    draw = (root/"tools/snow_transition.cpp").read_text().replace("// PX",px)
+    Path(work,"test.cpp").write_text(draw.replace("// SNOW",snow.replace("#ifdef BOARD_TOUCH349","#if 1")),encoding="utf-8")
+    subprocess.run(args,cwd=work,check=True)
+    for position in "123":
+        subprocess.run([Path(work,"test.exe"),position],cwd=work,check=True,timeout=10)
     diag = body(core / "Diagnostics.cpp")
     queue = body(core / "Diagnostics.h") + "\n" + diag[:diag.index("bool emit(")] + "}\n"
     queue += diag[diag.index("void Diag_Memory("):diag.index("void Diag_Stack(")]
@@ -90,7 +96,7 @@ with tempfile.TemporaryDirectory() as work:
     startup = "\n".join([identity, body(core / "Release.h"), body(gadget / "Startup.h"),
                          body(gadget / "StartupMovie.h"),
                          body(gadget / "Startup.cpp"),
-                         ui[ui.index("static uint8_t startupOptions"):ui.index("int SettingsUi_CycleMin()")]])
+                         ui[ui.index("static uint8_t startupOptions"):ui.index("static void openPrefs()")] + ui[ui.index("uint8_t SettingsUi_Startup()"):ui.index("int SettingsUi_CycleMin()")]])
     fixture = (root / "tools/startup_contracts.cpp").read_text(encoding="utf-8")
     Path(work, "test.cpp").write_text(fixture.replace("// CRC", crc).replace("// PRODUCTION", startup), encoding="utf-8")
     subprocess.run(args, cwd=work, check=True)

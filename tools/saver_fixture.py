@@ -85,7 +85,7 @@ def run_saver(root, work, args, body):
         part("../Touch349Ui.cpp", "static void brightnessPanel", "void Touch349Board::drawLevelOverlay"),
         # ESP32 size_t is 32 bits. Only peripheral reads are simulated.
         part("AccessPanel.h"), part("StorageRevision.h"), part("DiagnosticsPanel.h").replace("size_t used, total", "uint32_t used, total"),
-        ui("static constexpr int LIST_X", "// A line of text"),
+        "static radioDancers::Style dancerDraft;", ui("static constexpr int LIST_X", "// A line of text"),
         ui("static void drawLines", "namespace manual"),
         'const char *Net_Hostname(){return "lab";} const char *UpdateCheck_Newer(){return "";}',
         'const char *UpdateCheck_Site(){return "";} void about(){',
@@ -142,6 +142,15 @@ def run_saver(root, work, args, body):
         part("../Touch349Board.cpp", "    auto &control = displayAccess::ui;\n    if (isolate_", "  return false;  // the gadget"),
         "return false;}"
     ]
+    recovery = (root/"tools/prefs_transition.cpp").read_text()
+    prod.append(recovery.replace("// PREFS",part("RetryPrefs.h"))
+        .replace("// UI",ui("static const uint8_t CYCLES","\n") + "\n" + ui("static uint8_t startupOptions","bool SettingsUi_Holidays()") + ui("static void tapDancers","// A line of text"))
+        .replace("// CYCLE",ui("    case CYCLE: {","    case HOLIDAYS:"))
+        .replace("// GAME",part("GameRunner.cpp","void openPrefs()","void startRun()")
+            + "bool new_hi; void score(uint32_t score){openPrefs();"
+            + part("GameRunner.cpp","  if (prefs.ready && score","  Radio_Beep(ToneSource::RunnerHit") + "}")
+        .replace("// LEVEL",part("ToolApps.cpp","static RetryPrefs tools_prefs","// Tilt of")
+            + part("ToolApps.cpp","static bool levelGesture","// A builder")))
     fixture = (root / "tools/saver_contracts.cpp").read_text(encoding="utf8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", "\n".join(prod)), encoding="utf8")
     subprocess.run(args[:1] + ["/DBOARD_TOUCH349"] + args[1:], cwd=work, check=True)

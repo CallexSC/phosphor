@@ -1,7 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "ToolApps.h"
-#include <Preferences.h>
+#include "RetryPrefs.h"
 #include <esp_random.h>
 #include "../../../core/Board.h"
 #include "../../../core/state.h"
@@ -143,22 +143,14 @@ static void iconBreathe(int x, int y, uint16_t c) { sprite(ICON_BREATHE, 12, x, 
 static void iconScore(int x, int y, uint16_t c) { sprite(ICON_SCORE, 9, x, y + 6, 4, c); }
 static void iconLamp(int x, int y, uint16_t c) { sprite(ICON_LAMP, 12, x, y, 4, c); }
 
-static Preferences tools_prefs;
-static bool tools_prefs_open = false;
-static void openPrefs()
-{
-  if (tools_prefs_open) return;
-  tools_prefs.begin("tools", false);
-  tools_prefs_open = true;
-}
-
+static RetryPrefs tools_prefs;
 static float zero_x = 0, zero_y = 0;  // degrees that count as level (NVS lvx / lvy)
 static uint32_t level_note_until = 0;
 static bool level_note_clear = false;
 
 static void levelEnter()
 {
-  openPrefs();
+  if (!tools_prefs.open("tools")) return;
   zero_x = tools_prefs.getFloat("lvx", 0);
   zero_y = tools_prefs.getFloat("lvy", 0);
   level_note_until = 0;
@@ -181,7 +173,7 @@ static void levelAngles(float &ax, float &ay, bool &flat)
 static bool levelGesture(Gesture g, int, int)
 {
   if (g != Gesture::Tap && g != Gesture::LongPress) return false;
-  openPrefs();
+  if (!tools_prefs.ready) { levelEnter(); return true; }
   if (g == Gesture::Tap) {
     float ax, ay;
     bool flat;
@@ -194,8 +186,11 @@ static bool levelGesture(Gesture g, int, int)
     zero_x = zero_y = 0;
     level_note_clear = true;
   }
-  tools_prefs.putFloat("lvx", zero_x);
-  tools_prefs.putFloat("lvy", zero_y);
+  if (tools_prefs.putFloat("lvx", zero_x) != sizeof(float) ||
+      tools_prefs.putFloat("lvy", zero_y) != sizeof(float)) {
+    levelEnter();  // reload actual values, suppress success note and tone
+    return true;
+  }
   level_note_until = millis() + 1800;
   Radio_Beep(ToneSource::ToolTap, g == Gesture::Tap ? 1046 : 523, 50);
   return true;

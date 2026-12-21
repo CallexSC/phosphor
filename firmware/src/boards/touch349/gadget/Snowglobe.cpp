@@ -1,6 +1,8 @@
 #ifdef BOARD_TOUCH349
 
 #include "Snowglobe.h"
+#include "Settings.h"
+#include "../../../core/Diagnostics.h"
 #include <time.h>
 #include "Motion.h"
 #include "Px.h"
@@ -33,6 +35,7 @@ static bool allocateSnow(uint8_t *&picture, uint8_t *&mask, Flake *&particles)
   auto *m = (uint8_t *)ps_malloc(W * H);
   auto *f = (Flake *)ps_calloc(N, sizeof(Flake));
   if (!p || !m || !f) {
+    Diag_Event(DiagEvent::SnowAllocation, N, (!p) | ((!m)<<1) | ((!f)<<2));
     free(p);
     free(m);
     free(f);
@@ -40,6 +43,8 @@ static bool allocateSnow(uint8_t *&picture, uint8_t *&mask, Flake *&particles)
     lastFailure = millis();
     return false;
   }
+  if (failed) Diag_Event(DiagEvent::SnowAllocation, N, 0);
+  failed = false;
   picture = p;
   mask = m;
   particles = f;
@@ -767,10 +772,22 @@ static void holidayGlobe()
   sprite(STAR, 3, 177, top - 3, "yf", star_c);
 }
 
+static void unavailable(const char *clock)
+{
+  vfd::clear();
+  auto message = [](const char *s, int y) {
+    vfd::text(s, (vfd::W - vfd::textWidth(s, 3))/2, y, 3, vfd::LIT_INK);
+  };
+  message(L("SNOW UNAVAILABLE", "KAR KULLANILAMIYOR"), 52);
+  message(L("RETRYING", "TEKRAR DENENİYOR"), 94);
+  if (clock && *clock)
+    vfd::text(clock, vfd::W - 12 - vfd::textWidth(clock, 2), 4, 2, vfd::DIM_INK);
+}
+
 static void drawGlobe(const char *corner_text)
 {
   if (!gscene) {
-    if (!allocateSnow<GFLAKES>(gscene, gsolid, gfl)) return;
+    if (!allocateSnow<GFLAKES>(gscene, gsolid, gfl)) return unavailable(corner_text);
     buildGlobe();
   }
   if (!globe_ready) globeInit();
@@ -825,7 +842,7 @@ void Snowglobe_Draw(const char *corner_text)
   snow_retro = false;
   deer_ground = -1;
   if (!scene) {
-    if (!allocateSnow<FLAKES>(scene, solid, flakes)) return;
+    if (!allocateSnow<FLAKES>(scene, solid, flakes)) return unavailable(corner_text);
     build();
   }
   t_scene = scene;

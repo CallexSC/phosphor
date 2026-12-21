@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <map>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -42,6 +43,7 @@ struct Preferences {
     (!strcmp(key,"al_last")?last:saved)=v;
     return 4;
   }
+  bool ready=true;
 } prefs;
 uint32_t nowMs=1234;
 uint32_t millis(){return nowMs;}
@@ -129,14 +131,22 @@ uint64_t esp_timer_get_time(){++diagnostics::reads;return uint64_t(nowMs)*1000;}
 uint32_t ulTaskGetIdleRunTimeCounterForCore(int i){return nowMs*(i?880u:710u);}
 float temperatureRead(){return 42.5f;}
 struct multi_heap_info_t {uint32_t total_free_bytes, minimum_free_bytes, largest_free_block;};
+int faultyPool, fault;
 void heap_caps_get_info(multi_heap_info_t *out,uint32_t caps){
   ++diagnostics::reads;
   assert(caps==5 || caps==6 || caps==9);
+  if(caps==faultyPool && fault>0){
+    *out={100,50,75};
+    if(fault==1)out->total_free_bytes=UINT32_MAX;
+    if(fault==2)out->minimum_free_bytes=101;
+    if(fault==3)out->largest_free_block=101;
+    return;
+  }
   if(invalidHeap){*out={UINT32_MAX,0,0};return;}
   if(caps==9){*out={31000,14000,8192};return;}
   *out=caps==5 ? multi_heap_info_t{101200,79000,45056}:multi_heap_info_t{7241728,6955000,6815744};
 }
-uint32_t heap_caps_get_total_size(uint32_t caps){return caps==5?197600:caps==9?80000:8388608;}
+uint32_t heap_caps_get_total_size(uint32_t caps){return caps==faultyPool && !fault?0:caps==5?197600:caps==9?80000:8388608;}
 bool esp_psram_is_initialized(){return true;}
 uint32_t esp_psram_get_size(){return 8388608;}
 int esp_flash_get_physical_size(void*,uint32_t *n){*n=16777216;return ESP_OK;}
@@ -196,6 +206,7 @@ void checkActivation(bool enabled){
 int main(){
   using namespace saver;
   vfd::begin(pixels);
+  recovery::check();
   {
     using namespace displayAccess;
     BootButton boot;
@@ -293,6 +304,36 @@ int main(){
   diagnostics::selectPage(diagnostics::Ram); diagnostics::sample();
   assert(!diagnostics::data.dmaValid && !diagnostics::data.heap.total);
   diagnostics::selectPage(0); invalidHeap=false;
+  for(int pool:{5,9,6}){
+    namespace d=diagnostics;
+    d::selectPage(pool==6?d::Psram:d::Ram);
+    auto render=[](){
+      clear(); diagnostics::fresh=false; diagnostics::draw();
+    };
+    render();
+    static uint16_t normal[W*H];
+    memcpy(normal,pixels,sizeof normal);
+    faultyPool=pool;
+    for(fault=0;fault<4;++fault){
+      render();
+      auto same=[](int x,int y,int w,int h){
+        for(int i=y;i<y+h;++i)
+          if(memcmp(normal+i*W+x,pixels+i*W+x,w*2))return false;
+        return true;
+      };
+      assert(same(226,8,405,126)==(pool==9));
+      assert(same(226,138,405,26)==(pool!=9));
+      if(pool!=9)for(int y=11;y<21;++y)for(int x=418;x<540;++x)assert(pixels[y*W+x]==BG);
+      static uint16_t actual[W*H];memcpy(actual,pixels,sizeof actual);
+      clear();
+      if(pool==9)text(d::na(),226,153,1,HOT_INK);
+      else for(int i=0;i<5;i++)d::line(31+i*21,"FREE",d::na());
+      for(int y=pool==9?153:31;y<(pool==9?161:130);++y)
+        assert(!memcmp(actual+y*W+(pool==9?226:450),pixels+y*W+(pool==9?226:450),(pool==9?400:176)*2));
+    }
+    faultyPool=0;render();assert(!memcmp(normal,pixels,sizeof normal));
+    d::selectPage(0);
+  }
   assert(radioDancers::decode(6)==radioDancers::Classic && radioDancers::decode(255)==radioDancers::Classic);
   Engine e;
   assert(!e.tick(0,false,esp_random) && !e.tick(3600000,false,esp_random));
