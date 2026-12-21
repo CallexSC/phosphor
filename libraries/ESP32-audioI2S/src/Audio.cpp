@@ -3086,8 +3086,9 @@ bool Audio::pauseResume() {
         m_f_running = !m_f_running;
         retVal = true;
         if (!m_f_running) {
-            memset(m_outBuff.get(), 0, m_outbuffSize * sizeof(int16_t));               // Clear OutputBuffer
-            memset(m_samplesBuff48K.get(), 0, m_samplesBuff48KSize * sizeof(int16_t)); // Clear SamplesBuffer
+            // ps_ptr tracks allocated bytes. The two allocation arguments use different units.
+            m_outBuff.clear();
+            m_samplesBuff48K.clear();
             m_validSamples = 0;
         }
     }
