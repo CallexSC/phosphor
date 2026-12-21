@@ -1945,3 +1945,11 @@ SHA-256 for application, full image and shared assets
 - Assets 3570af434451a7583e63826aba7f87614005c9441303e41a6e0bbdbf110dba11
 
 Pending independent diff review and [Wavy02 acceptance](ROUND9B_ACCEPTANCE.md), especially runtime headroom and audio continuity during large tree replacement. No deployment, enrollment, push or release approval.
+
+## 68. Round 9B acceptance and Round 10 Phase A
+
+Operator accepted development v2.0.3-107-gc498393 after independent review. Confirmed version, startup animation retention, automatic Wi-Fi reconnection, settings retention, Agenda persistence, Agenda and Wi-Fi keyboard input and accidental swipe prevention, Wi-Fi Device Name keyboard, alarm configuration retention, SD recognition, recursive PLAY ALL, ordinary touch navigation and long folder marquee all passed. Names scroll fully into view behind PLAY ALL, accepted. Button width is cosmetic backlog. Two of 48 MP3s would not play, cause unknown. Empty folders untested. Large catalogue performance and maximum queue replacement memory deferred until the larger drive is available. Alarm scheduling remains open. R9B-F02 and F04 closed, F03 deferred for performance testing and F05 deferred for diagnostic classification. Detailed unchecked scenarios in [Round 9B](ROUND9B_ACCEPTANCE.md) remain outside this sign-off.
+
+At 588c72a, audited the shared seven-pose cache, radio timing, DiagnosticsPanel, SDK heap semantics and allocation owners. See [Round 10 evidence and physical checklist](ROUND10_ACCEPTANCE.md), including high-priority R10-A01, a source-level pause buffer overrun requiring separate correction. Wavy02 readings of 95% internal and 24% external heap used during background playback warrant byte and DMA measurements. No confirmed percentage defect or leak.
+
+MSVC host tools/radio_preview.py and tools/radio_proposals.h produced five native VFD frames with fixed beat and EQ. Classic PNG unchanged, all differences confined to the slot. Visual approval pending. R10.1–7 audit and proposals only, R10.8 design only, R10.9 freeze frames only, R10.10 investigation only. Phase B, motion testing, builds and hardware checks pending. No firmware or asset changes. Retain §67 artifacts.

@@ -1,5 +1,9 @@
 # MD-349 consolidated physical acceptance
 
+See [Round 9B operator results](ROUND9B_ACCEPTANCE.md) for accepted recursive playback, SD recognition, navigation and marquee coverage. Empty folders, large catalogues and peak replacement memory remain open. Avoid pause tests pending [R10-A01](ROUND10_ACCEPTANCE.md).
+
+## Original checklist
+
 All checks pending. Record board, revision, build mode, theme, language, card and results. Use disposable media and synthetic names. Retain every earlier open check including [Round 13 alarm and lock retests](ROUND13_ACCEPTANCE.md) and [Round 12 diagnostics](ROUND12_ACCEPTANCE.md). Keep private artwork local.
 
 - [ ] **MD01–05** Start a track, tap Library, descend at least two folders, scroll and return with Player. Reopen at the same rows. Enter a child beyond entry 64 and use Parent to find it again. Check Root, Refresh, page keys, index and cancellation. Reboot should clear the session.

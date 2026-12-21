@@ -23,14 +23,14 @@ Confirmed hardware baseline
 | 4 | 13 | Display, access control and alarm correction |
 | 5 | 8 | MD-349 usability |
 | 6 | 9A | Agenda readability and navigation |
-| 7 | 9B | Agenda appointment management |
+| 8 | 10 | Radio personalization, CAT and memory diagnostics |
 | 8 | 10 | Radio personalization and CAT |
 | 9 | 7 | Battery and power management |
 | 10 | Consolidated physical acceptance | All pending checks and retests |
 | 11 | Golden master qualification | Separate approval required |
-
+Round 9B passed independent review and limited physical acceptance. Stop at the Round 10 Phase A visual gate.
 The operator authorized Round 9A without an intermediate flash. Carry physical checks forward unless a genuine hardware dependency, significant regression or unresolved feasibility issue requires earlier testing. Round 9A review passed with findings. Stop after Round 9B for independent review.
-
+R9.4–R9.9 implemented in bca5a95 and 5833ce3. Corrected development c498393 accepted with limitations. See [operator results and deferred checks](ROUND9B_ACCEPTANCE.md) and DEVNOTES §§62–68. R9B-F02/F04 closed, F03/F05 deferred. Alarm scheduling remains open.
 Round numbers are retained for traceability. Completion of all rounds before Christmas is not mandatory.
 
 ## Lab Round 6 — Navigation and everyday usability
@@ -135,7 +135,9 @@ R9.4–R9.9 implemented in bca5a95 and 5833ce3. Offline editing, confirmed delet
 
 Keep Agenda fully usable offline. Browser authentication improvements belong to the separate local web interface workstream.
 
-## Lab Round 10 — Radio personalization
+## Lab Round 10 — Radio personalization and memory diagnostics
+
+[Phase A audit and checklist](ROUND10_ACCEPTANCE.md) ready for visual review. Phase B requires explicit approval of both pairs, SLAY and CAT. No firmware changes yet.
 
 | ID | Task |
 |---|---|
@@ -148,6 +150,7 @@ Keep Agenda fully usable offline. Browser authentication improvements belong to 
 | R10.7 | CAT presentation |
 | R10.8 | Dancer selection under personalization settings |
 | R10.9 | Production-renderer previews and audio-reactivity verification |
+| R10.10 | Audit internal and external heap reporting and measure runtime headroom |
 
 Validate independent geometry before introducing new characters. CAT is a distinct selectable presentation. Preserve the existing classic presentation and playback performance.
 
@@ -218,6 +221,8 @@ Voltage recovery after shutdown and rest: +40 mV. Green status LED remains lit w
 | Upstream move reminder | Deferred review; no confirmed regression |
 | MD-349 hardware follow-up | Measure large-folder scan latency under decode, PSRAM recovery and rapid card changes during [consolidated acceptance](ROUND8_ACCEPTANCE.md). Revisit scheduling only if measurements warrant it. |
 | Additional codecs and M4A compatibility | Separate media compatibility work |
+| R10-A01 | Prioritize separate review and correction of the vendored pause buffer overrun before pause testing |
+| MD-349 follow-up | Cosmetic PLAY ALL width, two unexplained MP3 failures, empty-folder coverage and deferred failure classification |
 | Release qualification | Separate physical testing, regression and release approval |
 
 ## Usage and Christmas planning

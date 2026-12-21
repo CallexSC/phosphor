@@ -1,5 +1,9 @@
 # Round 9B continuation and acceptance
 
+Operator accepted development v2.0.3-107-gc498393 after independent review. Confirmed version, startup animation retention, automatic Wi-Fi reconnection, settings retention, Agenda persistence, Agenda and Wi-Fi keyboard input and accidental swipe prevention, Wi-Fi Device Name keyboard, alarm configuration retention, SD recognition, recursive PLAY ALL, ordinary touch navigation and long folder marquee all passed. Names scroll fully into view behind PLAY ALL, accepted. Button width is cosmetic backlog. Two of 48 MP3s would not play, cause unknown. Empty folders untested. Large catalogue performance and maximum queue replacement memory deferred until the larger drive is available. Alarm scheduling remains open. R9B-F02 and F04 closed, F03 deferred for performance testing and F05 deferred for diagnostic classification. Detailed unchecked scenarios below remain outside this sign-off.
+
+## Earlier test plan
+
 Host checks and both firmware builds passed at 5833ce3 including 9a2eac5. Physical checks below remain pending. Open Manage to see all records, then New or Edit. Tap the left or right half of each field for minus or plus. Use Title for text and Delete inside Edit. While editing, try repeated left-side keys, sideways drags and vertical edge gestures. Verify the draft survives, including after a failed save. Check navigation resumes on a fresh swipe after Save or Cancel. Repeat on Wi-Fi SSID and password entry with disposable data, including Join and Cancel. See DEVNOTES §§61–64 and retain [Round 9A](ROUND9A_ACCEPTANCE.md) and [MD-349](ROUND8_ACCEPTANCE.md).
 
 - [ ] R9.4, R9.5, R9.7 and R9.8. With Wi-Fi off, create and edit synthetic appointments. Check both languages, themes, title limits, cancellation, full capacity, ties, date bounds, leap day, gaps and folds. Verify reorder and marquee reset. Ensure LAN and local edits cannot race.
@@ -7,7 +11,7 @@ Host checks and both firmware builds passed at 5833ce3 including 9a2eac5. Physic
 - [ ] R9.9. Verify both generations, recovery consent, offline reboot, browser interoperability, clock changes, privacy, playback and runtime headroom. Record host, build and hardware results separately.
 - [x] Verified revision, artifacts, storage mode and crash privacy on both builds. Physical tests require separate authorization.
 
-## Corrective checkpoint on Wavy02 (pending)
+## Corrective checkpoint on Wavy02 (remaining detailed coverage)
 
 - [ ] Start on a keyboard and release outside it. Repeat near both display edges and hold still over a key. Interrupt an active touch with an alarm. Check for leaked input, lost text and accidental navigation on Agenda, SSID, Password and Device Name.
 - [ ] Cancel Agenda editing and navigate with a fresh swipe. Check Device Name Save and Cancel, including restart behaviour.
