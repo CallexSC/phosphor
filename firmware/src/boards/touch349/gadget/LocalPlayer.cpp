@@ -183,14 +183,14 @@ void browserCommand(Audio &audio, Browse op, uint32_t version, uint32_t intent)
   if (op == Browse::Open) {
     if (media::hasBrowser()) return;
     // The deck may have started scanning since the UI queued Open.
-    if (!available || !media::openBrowser()) {
+    if (!media::openBrowser()) {
       portENTER_CRITICAL(&lock);
       visible = {};
       visible.failed = true;
       visible.revision = ++revision;
       visible.selection = selection;
       portEXIT_CRITICAL(&lock);
-      Diag_Memory(DiagPhase::RadioChange);
+      Diag_Memory(DiagPhase::LibraryOpen);
       return;
     }
     cursor = current.index;

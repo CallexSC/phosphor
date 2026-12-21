@@ -51,13 +51,14 @@
  X(RtcFail,4,"RTC","writeback failed") \
  X(ZoneFail,4,"RTC","zone save failed") \
  X(Memory,4,"MEM","") \
- X(BrowserFailed,2,"SD","library open failed allocation_bytes=%ld")
+ X(BrowserFailed,2,"SD","library open failed allocation_bytes=%ld") \
+ X(BrowserBusy,3,"SD","library unavailable during scan")
 #define DIAG_ENUM(n,l,s,f) n,
 enum class DiagEvent : uint8_t { DIAG_EVENTS(DIAG_ENUM) Count };
 #undef DIAG_ENUM
 // IDs are stable for serial decoding; no task handles cross task lifetimes.
 enum class DiagTask : int32_t { Loop=1, WifiSetup, AudioInit, AudioOut, Radio, Logger };
-enum class DiagPhase : int32_t { Hardware=1, NetworkStarted, AudioReady, ProvisionStart, PortalStart, ProvisionEnd, NetworkCleanup, ScanStart, ScanEnd, JoinStart, JoinEnd, RadioChange, Periodic };
+enum class DiagPhase : int32_t { Hardware=1, NetworkStarted, AudioReady, ProvisionStart, PortalStart, ProvisionEnd, NetworkCleanup, ScanStart, ScanEnd, JoinStart, JoinEnd, RadioChange, Periodic, LibraryOpen };
 void Diag_Begin();
 void Diag_Event(DiagEvent event, int32_t a=0, int32_t b=0);
 void Diag_Memory(DiagPhase phase);

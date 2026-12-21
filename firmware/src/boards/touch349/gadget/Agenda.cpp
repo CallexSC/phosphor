@@ -215,9 +215,36 @@ struct Session {
 Session *session;
 bool failed;
 unsigned selection;
+unsigned displayed = capacity;
+uint32_t started;
+uint32_t redraw = 1000;
+
+// The scheduler polls interval() relative to the last frame. Compute the
+// next delay once per draw so it cannot shrink while the frame is held.
+int titleOffset(uint32_t now, int overflow)
+{
+  redraw = 1000;
+  if (overflow <= 0) return 0;
+  constexpr uint32_t hold = 2000, step = 40;
+  uint32_t cycle = 2*hold + overflow*step;
+  uint32_t t = (now-started) % cycle;
+  if (t < hold) {
+    redraw = min(redraw, hold-t);
+    return 0;
+  }
+  if (t >= cycle-hold) {
+    redraw = min(redraw, cycle-t);
+    return overflow;
+  }
+  redraw = min(uint32_t(80), cycle-hold-t);
+  return (t-hold)/step;
+}
 void enter()
 {
   failed = false;
+  selection = 0;
+  redraw = 1000;
+  displayed = capacity;
   void *p = ps_malloc(sizeof(Session));
   if (p) {
     session = new(p) Session{};
@@ -234,7 +261,11 @@ void leave()
   session = nullptr;
 }
 void tick() { if (session) session->poll(); }
-uint32_t interval() { return session && session->listener >= 0 ? 250 : 1000; }
+uint32_t interval()
+{
+  if (session && session->listener >= 0) return 250;
+  return redraw;
+}
 void icon(int x, int y, uint16_t color)
 {
   frame(x, y+5, 48, 40, color);
@@ -267,64 +298,82 @@ void upcoming(const DateTime &today)
   if (selection < first || selection >= book.count) selection = first;
 
   char line[48];
-  text("AGENDA", 20, 10, 2, LIT_INK);
-  if (session->store.recovered) text("RECOVERED", 134, 10, 2, HOT_INK);
-  if (now < 0) text("CLOCK UNVERIFIED", 340, 10, 2, HOT_INK);
+  text(L("AGENDA","AJANDA"), 20, 9, 2, LIT_INK);
+  if (session->store.recovered) text(L("RECOVERED","KURTARILDI"), 118, 9, 2, HOT_INK);
+  if (now < 0) text(L("CLOCK UNVERIFIED","SAAT BELİRSİZ"), 340, 9, 2, HOT_INK);
   else {
     snprintf(line, sizeof(line), "%04d-%02d-%02d", today.year, today.month, today.day);
-    text(line, 618-textWidth(line,2), 10, 2, LIT_INK);
+    text(line, 618-textWidth(line,2), 9, 2, LIT_INK);
   }
-  rect(20, 30, 600, 1, DIM);
+  rect(20, 26, 600, 1, DIM);
   if (count) {
-    const char *heading = conflict ? "CHECK LOCAL TIMES" : now < 0 ? "SAVED" :
-                          selection == first ? "NEXT APPOINTMENT" : "UPCOMING";
-    snprintf(line, sizeof(line), "%s   %u/%u", heading, selection-first+1, count);
-    text(line, 20, 35, 1, HOT_INK);
-    for (unsigned i = selection; i < book.count && i < selection+3; ++i) {
-      auto &item = book.rows[i];
-      int y = 49 + 21*(i-selection);
-      int h = (item.when[11]-'0')*10 + item.when[12]-'0';
-      bool h24 = settings::h24();
-      snprintf(line, sizeof(line), "%.10s %02d:%.2s%s", item.when, displayTime::hour(h,h24),
-               item.when+14, displayTime::suffix(h,h24));
-      bool focus = i == selection;
-      if (focus) rect(18, y-2, 604, 19, LIT);
-      Ink ink = focus ? Ink{BG} : DIM_INK;
-      text(line, 22, y, 2, ink);
-      int x = 34 + textWidth(line, 2);
-      if (instant(item.when) < 0) x = text("! ", x, y, 2, ink);
-      // Valid titles are printable ASCII, at most 38 cells. Fit the full
-      // name without allocating a truncated copy or scrolling private text.
-      int pitch = textWidth(item.title, 2) <= 618-x ? 2 : 1;
-      text(item.title, x, y+(pitch == 1 ? 4 : 0), pitch, ink);
+    auto &item = book.rows[selection];
+    bool h24 = settings::h24();
+    auto hour = [](const Item &row) { return (row.when[11]-'0')*10 + row.when[12]-'0'; };
+    int h = hour(item);
+    snprintf(line, sizeof(line), "%02d:%.2s%s", displayTime::hour(h,h24),
+             item.when+14, displayTime::suffix(h,h24));
+    text(line, 20, 29, 3, HOT_INK);
+    snprintf(line, sizeof(line), "%s%.10s", instant(item.when)<0 ? "! " : "", item.when);
+    text(line, 190, 33, 2, LIT_INK);
+    snprintf(line, sizeof(line), "%s %u/%u", now < 0 ? L("SAVED","KAYIT") :
+             selection == first ? L("NEXT","İLK") : L("ITEM","SIRA"), selection-first+1, count);
+    text(line, 618-textWidth(line,2), 33, 2, LIT_INK);
+
+    if (displayed != selection) {
+      displayed = selection;
+      started = millis();
+    }
+    int offset = titleOffset(millis(), textWidth(item.title,3)-592);
+    rect(18, 54, 604, 30, LIT);
+    clip(24, 54, 616, 84);
+    text(item.title, 24-offset, 59, 3, Ink{BG});
+    noClip();
+
+    if (conflict) text(L("CHECK LOCAL TIMES","YEREL SAATLERİ KONTROL ET"), 20, 90, 2, HOT_INK);
+    else if (selection+1 < book.count) {
+      auto &following = book.rows[selection+1];
+      h = hour(following);
+      snprintf(line, sizeof(line), "> %.10s %02d:%.2s%s", following.when,
+               displayTime::hour(h,h24), following.when+14, displayTime::suffix(h,h24));
+      int x = text(line, 20, 90, 2, DIM_INK) + 10;
+      clip(x, 86, 620, 110);
+      text(following.title, x, 90, 2, LIT_INK);
+      noClip();
     }
   } else {
-    text(book.count ? "NO UPCOMING APPOINTMENTS" : "NO APPOINTMENTS", 20, 62, 2, LIT_INK);
+    displayed = capacity;
+    text(book.count ? L("NO UPCOMING APPOINTMENTS","YAKLAŞAN RANDEVU YOK") :
+                      L("NO APPOINTMENTS","RANDEVU YOK"), 20, 57, 3, LIT_INK);
   }
   mbedtls_platform_zeroize(line, sizeof(line));
-  prev.draw("PREV", selection > first);
-  next.draw("NEXT", selection+1 < book.count);
-  edit.draw(failed ? "CHECK WI-FI / RETRY" : "EDIT / TRUSTED LAN", true);
+  prev.draw(L("PREV","ÖNCE"), selection > first);
+  next.draw(L("NEXT","SONRA"), selection+1 < book.count);
+  edit.draw(failed ? L("CHECK WI-FI / RETRY","WI-FI / TEKRAR DENE") : L("EDIT / TRUSTED LAN","DÜZENLE / GÜVENİLİR AĞ"), true);
 }
 
 void draw(const DateTime &today)
 {
   clear();
+  redraw = 1000;
+  if (!session || !session->ready || session->listener >= 0 || session->store.needsConsent) {
+    displayed = capacity;
+  }
   if (session && session->ready && session->store.needsConsent) {
-    text("AGENDA / ONE COPY LEFT", 24, 16, 2, HOT_INK);
-    text("DELETED ITEMS MAY RETURN", 24, 52, 2, LIT_INK);
-    text("SWIPE TO EXIT", 24, 84, 2, DIM_INK);
-    edit.draw("HOLD TO VIEW COPY", true);
+    text(L("AGENDA / ONE COPY LEFT","AJANDA / TEK KOPYA"), 24, 16, 2, HOT_INK);
+    text(L("DELETED ITEMS MAY RETURN","SİLİNENLER GERİ GELEBİLİR"), 24, 52, 2, LIT_INK);
+    text(L("SWIPE TO EXIT","ÇIKMAK İÇİN KAYDIR"), 24, 84, 2, DIM_INK);
+    edit.draw(L("HOLD TO VIEW COPY","GÖRMEK İÇİN BASILI TUT"), true);
     return;
   }
   if (session && session->ready && session->listener < 0) return upcoming(today);
-  text("AGENDA", 24, 16, 3, LIT_INK);
+  text(L("AGENDA","AJANDA"), 24, 16, 3, LIT_INK);
   if (!session || !session->ready) {
-    text("STORAGE UNAVAILABLE", 24, 76, 2, HOT_INK);
+    text(L("STORAGE UNAVAILABLE","DEPOLAMA YOK"), 24, 76, 2, HOT_INK);
   } else if (session->listener >= 0) {
     text(session->host, 24, 54, 2, LIT_INK);
-    text(session->paired ? "CONNECTED" : session->token, 24, 87, 3, HOT_INK);
-    text("TAP TO END EDITING", 24, 130, 2, DIM_INK);
+    text(session->paired ? L("CONNECTED","BAĞLANDI") : session->token, 24, 87, 3, HOT_INK);
+    text(L("TAP TO END EDITING","BİTİRMEK İÇİN DOKUN"), 24, 130, 2, DIM_INK);
   }
 }
 bool gesture(Gesture g, int x, int y)
@@ -343,7 +392,13 @@ bool gesture(Gesture g, int x, int y)
   }
   if (session && session->ready && session->listener < 0) {
     auto &book = session->store.current;
-    if (g == Gesture::SwipeDown && selection > firstVisible(book, utcNow())) --selection;
+    bool conflict;
+    unsigned first = firstVisible(book, utcNow(), &conflict);
+    // Ignore input for a row that expired since the last frame.
+    if (selection < first || selection >= book.count || displayed != selection) return true;
+    if (g == Gesture::Tap && !conflict && x >= 20 && x < 620 && y >= 85 && y < 110)
+      g = Gesture::SwipeUp;
+    if (g == Gesture::SwipeDown && selection > first) --selection;
     if (g == Gesture::SwipeUp && selection+1 < book.count) ++selection;
   }
   return true;

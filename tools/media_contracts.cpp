@@ -13,8 +13,13 @@
 #define strcasecmp _stricmp
 #define strncasecmp _strnicmp
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"media line %d %s\n",__LINE__,#x); exit(1); } } while (0)
-#define Diag_Event(...)
-#define Diag_Memory(...)
+// DIAGNOSTICS
+int busyEvents, failedEvents, librarySnapshots, requestedBytes;
+void Diag_Event(DiagEvent event,int32_t bytes,int32_t){
+  if(event==DiagEvent::BrowserBusy)++busyEvents;
+  if(event==DiagEvent::BrowserFailed){++failedEvents;requestedBytes=bytes;}
+}
+void Diag_Memory(DiagPhase phase){if(phase==DiagPhase::LibraryOpen)++librarySnapshots;}
 #define portENTER_CRITICAL(...)
 #define portEXIT_CRITICAL(...)
 using portMUX_TYPE=int;
@@ -137,7 +142,7 @@ struct Audio {
 using std::max;
 #define constrain(v,a,b) std::min(std::max((v),(a)),(b))
 struct Preferences {};
-struct DateTime {};
+struct DateTime { int year, month, day; };
 namespace settings { bool turkish; }
 const char *L(const char *en,const char *tr){return settings::turkish?tr:en;}
 constexpr int RADIO_BANDS=14;
@@ -266,7 +271,8 @@ void navigation(){
   tap(390,15); paint("failure-en");
   CHECK(listing().failed && !listing().ready && interval()==150 && !media::hasBrowser());
   for(int i=0;i<20;++i){tick();paint();}
-  CHECK(attempts==base+1);
+  CHECK(attempts==base+1 && failedEvents==1 && !busyEvents && librarySnapshots==1);
+  CHECK(requestedBytes==sizeof(media::Catalog));
   settings::turkish=true;
   tap(245,125); paint("failure-tr");
   CHECK(listing().failed && attempts==base+2 && !media::hasBrowser());
@@ -352,7 +358,10 @@ void navigation(){
   add("0:/"+longFolder,"music.mp3");
   APP_MD349.enter(); tick();
   CHECK(snapshot().card==State::Checking);
+  base=attempts;
+  int failures=failedEvents, snapshots=librarySnapshots;
   CHECK(browse(Browse::Open,0)); settle();
+  CHECK(attempts==base && busyEvents==1 && failedEvents==failures && librarySnapshots==snapshots+1);
   CHECK(listing().failed && !media::hasBrowser());
   tap(390,15);tap(560,65);tap(395,85);tap(470,135);
   CHECK(listing().first==3 && listing().details.page==1);
@@ -522,6 +531,7 @@ int main(){
   missing=false;card(Storage::Mount);
   act(Action::Close);auto n=stops;card(Storage::Eject);card(Storage::Mount);CHECK(stops==n);
   navigation();
+  agendaView();
   badUnmount=true;card(Storage::Eject);CHECK(snapshot().card==State::Locked);
   card(Storage::Mount);CHECK(snapshot().card==State::Locked);
   puts("Media ownership, catalog, pagination and FAT fault tests passed.");

@@ -523,7 +523,12 @@ bool browserPending() { return other && otherState != State::Ready && otherState
 bool openBrowser()
 {
   if (other) return true;
-  if (!work || work->job != Catalog::Idle || locked) {
+  if (current == State::Checking && work && !locked) {
+    Diag_Event(DiagEvent::BrowserBusy);
+    return false;
+  }
+  if ((current != State::Ready && current != State::Empty) ||
+      !work || work->job != Catalog::Idle || locked) {
     Diag_Event(DiagEvent::BrowserFailed,0);
     return false;
   }

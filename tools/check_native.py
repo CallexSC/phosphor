@@ -121,15 +121,29 @@ with tempfile.TemporaryDirectory() as work:
         section("Px.h", "enum class Theme", "\n"), "void setTheme(Theme) {} }",
         section("Theme.h", "namespace theme", "Id fromName"), "}",
         section("Theme.cpp", "namespace theme", "void begin("),
-        section("Theme.cpp", "Id current()", "Id fromName("), "}",
+        section("Theme.cpp", "Id current()", "Id fromName("),
+        section("Theme.cpp", "void decorate()", "}  // namespace theme"), "}",
         section("Gadget.h", "enum class Gesture", "void Gadget_Begin"),
         section("Apps.h", "struct App {", "// Menu pages:"), body(gadget / "Md349.cpp")])
+    # Share the production RGB565 renderer and clock with the Agenda viewer.
+    view = "\n".join([body(gadget / "DisplayTime.h"), body(src / "hw/RtcCalendar.h"),
+                      body(src / "hw/CivilTime.h"), section("AgendaData.h", "namespace agenda", "inline bool valid"),
+                      "struct Session { struct { Book current; bool recovered, needsConsent; } store;",
+                      "bool ready, paired; int listener; char host[24], token[17];",
+                      "void stop(){listener=-1;} bool start(){return false;} };",
+                      "namespace { using namespace vfd;",
+                      section("Agenda.cpp", "Session *session;", "void enter()"),
+                      section("Agenda.cpp", "uint32_t interval()", "const App APP_AGENDA")])
+    media += (root / "tools/agenda_view.cpp").read_text(encoding="utf-8").replace("// VIEW", view)
     fixture = (root / "tools/media_contracts.cpp").read_text(encoding="utf-8")
-    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", media), encoding="utf-8")
+    Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", media).replace(
+        "// DIAGNOSTICS", body(core / "Diagnostics.h")), encoding="utf-8")
     subprocess.run(args, cwd=work, check=True)
     subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=30)
     if out := os.getenv("PHOSPHOR_PREVIEWS"):
         from saver_fixture import png
-        for file in Path(work).glob("md349-*.raw"):
+        for file in Path(work).glob("*.raw"):
+            if not file.name.startswith(("md349-", "agenda-")):
+                continue
             png(Path(out, file.stem+".png"), file.read_bytes())
 print("Native ownership, recovery, storage, civil time and appointment checks passed.")
