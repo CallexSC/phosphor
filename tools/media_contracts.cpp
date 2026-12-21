@@ -14,8 +14,9 @@
 #define strncasecmp _strnicmp
 #define CHECK(x) do { if (!(x)) { fprintf(stderr,"media line %d %s\n",__LINE__,#x); exit(1); } } while (0)
 // DIAGNOSTICS
-int busyEvents, failedEvents, librarySnapshots, requestedBytes;
+int unavailableEvents, busyEvents, failedEvents, librarySnapshots, requestedBytes;
 void Diag_Event(DiagEvent event,int32_t bytes,int32_t){
+  if(event==DiagEvent::BrowserUnavailable)++unavailableEvents;
   if(event==DiagEvent::BrowserBusy)++busyEvents;
   if(event==DiagEvent::BrowserFailed){++failedEvents;requestedBytes=bytes;}
 }
@@ -361,7 +362,7 @@ void navigation(){
   base=attempts;
   int failures=failedEvents, snapshots=librarySnapshots;
   CHECK(browse(Browse::Open,0)); settle();
-  CHECK(attempts==base && busyEvents==1 && failedEvents==failures && librarySnapshots==snapshots+1);
+  CHECK(attempts==base && busyEvents==1 && failedEvents==failures && librarySnapshots==snapshots && !unavailableEvents);
   CHECK(listing().failed && !media::hasBrowser());
   tap(390,15);tap(560,65);tap(395,85);tap(470,135);
   CHECK(listing().first==3 && listing().details.page==1);
@@ -534,5 +535,8 @@ int main(){
   agendaView();
   badUnmount=true;card(Storage::Eject);CHECK(snapshot().card==State::Locked);
   card(Storage::Mount);CHECK(snapshot().card==State::Locked);
+  int priorSamples=librarySnapshots,priorFailures=failedEvents;
+  CHECK(!media::openBrowser() && unavailableEvents==1);
+  CHECK(librarySnapshots==priorSamples && failedEvents==priorFailures);
   puts("Media ownership, catalog, pagination and FAT fault tests passed.");
 }

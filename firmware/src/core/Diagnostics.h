@@ -52,7 +52,8 @@
  X(ZoneFail,4,"RTC","zone save failed") \
  X(Memory,4,"MEM","") \
  X(BrowserFailed,2,"SD","library open failed allocation_bytes=%ld") \
- X(BrowserBusy,3,"SD","library unavailable during scan")
+ X(BrowserBusy,3,"SD","library unavailable during scan") \
+ X(BrowserUnavailable,2,"SD","library storage or catalog unavailable")
 #define DIAG_ENUM(n,l,s,f) n,
 enum class DiagEvent : uint8_t { DIAG_EVENTS(DIAG_ENUM) Count };
 #undef DIAG_ENUM

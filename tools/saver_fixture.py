@@ -58,9 +58,12 @@ def run_saver(root, work, args, body):
         "void icon(int,int,uint16_t){} void draw(const DateTime&){}",
         "bool gesture(Gesture,int,int){return false;} uint32_t interval(){return 150;}",
         part("Md349.cpp", "const App APP_MD349", "#endif"), "}",
-        "using md::APP_MD349; const App APP_AGENDA{};",
+        "using md::APP_MD349; int agendaCalls; Gesture received;",
+        "bool recordAgenda(Gesture g,int,int){++agendaCalls;received=g;return true;}",
+        'const App APP_AGENDA={"agenda","Agenda","Ajanda",nullptr,false,false,nullptr,nullptr,nullptr,recordAgenda};',
         part("Apps.cpp", "static const App *cur", "static const App *find"),
-        part("Apps.cpp", "static void finish()", "void Apps_Close()"),
+        part("Apps.cpp", "static void finish()", "void Apps_Draw("),
+        part("Apps.cpp", "bool Apps_Gesture(", "bool Apps_TouchDown("),
         part("Apps.cpp", "void Apps_Tick()", "void Apps_Touch("),
         "using namespace vfd;", "#define PAGES ringPages", gadget("struct PageInfo", "// Whether"),
         gadget("saver::Engine saver::engine", "// Volume overlay"),
@@ -101,7 +104,7 @@ def run_saver(root, work, args, body):
         part("Snowglobe.cpp", "static void update()", "  int sx, sy, px_"), "}",
         "bool Apps_TouchDown(int,int){++leaks;return consumeDown;}",
         "void SettingsUi_Tap(int x,int y){++settingsTaps;tapAt(x,y);}",
-        gadget("bool Gadget_TouchDown(", "  if (ringing) {").replace(
+        gadget("bool Gadget_TouchDown(", "  switch (g) {").replace(
             "bool physical)", "bool physical=true)"),
         "++leaks; lastGesture=int(g); if(g==Gesture::Tap) switch(state.mode){",
         gadget("        case Mode::Settings: SettingsUi_Tap", "        case Mode::Tools:"),

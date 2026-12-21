@@ -696,7 +696,17 @@ int main(){
   assert(!banner_prompt && lowbatt_dim && board().dim==20);
   state.mode=Mode::Settings;
   assert(drag(0,100)==int(Gesture::SwipeDown));
-  for(Mode m:{Mode::App,Mode::Agenda,Mode::Info}){
+  state.mode=Mode::Agenda;
+  agendaCalls=0;
+  assert(drag(160,-100)==-1 && agendaCalls==1 && received==Gesture::SwipeUp);
+  assert(drag(4,90)==-1 && agendaCalls==2 && received==Gesture::SwipeDown);
+  assert(drag(95,0)==-1 && agendaCalls==3 && received==Gesture::Tap);
+  assert(drag(95,0,-100)==int(Gesture::SwipeLeft) && agendaCalls==3);
+  assert(drag(95,0,100)==int(Gesture::SwipeRight) && agendaCalls==3);
+  phase=Phase::Done;
+  assert(drag(95,0)==-1 && phase==Phase::Idle && agendaCalls==3);
+  assert(state.mode==Mode::Agenda);
+  for(Mode m:{Mode::App,Mode::Info}){
     state.mode=m;
     assert(drag(160,-100)==int(Gesture::SwipeUp) && state.mode==m);
   }

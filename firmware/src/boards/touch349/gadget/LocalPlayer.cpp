@@ -190,7 +190,6 @@ void browserCommand(Audio &audio, Browse op, uint32_t version, uint32_t intent)
       visible.revision = ++revision;
       visible.selection = selection;
       portEXIT_CRITICAL(&lock);
-      Diag_Memory(DiagPhase::LibraryOpen);
       return;
     }
     cursor = current.index;

@@ -529,12 +529,13 @@ bool openBrowser()
   }
   if ((current != State::Ready && current != State::Empty) ||
       !work || work->job != Catalog::Idle || locked) {
-    Diag_Event(DiagEvent::BrowserFailed,0);
+    Diag_Event(DiagEvent::BrowserUnavailable);
     return false;
   }
   other = static_cast<Catalog *>(ps_calloc(1,sizeof(Catalog)));
   if (!other) {
     Diag_Event(DiagEvent::BrowserFailed,sizeof(Catalog));
+    Diag_Memory(DiagPhase::LibraryOpen);
     return false;
   }
   copyPage(other,work);

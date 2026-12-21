@@ -50,6 +50,7 @@ void agendaView(){
   CHECK(!agenda::titleOffset(now,excess));
   agenda::gesture(Gesture::SwipeDown,0,0);
   agenda::gesture(Gesture::Tap,200,95);
+  agenda::gesture(Gesture::SwipeUp,0,0); // no second advance before redraw
   render("multiple-en");
   CHECK(agenda::selection==1 && agenda::interval()==1000);
   agenda::gesture(Gesture::Tap,180,120);
@@ -67,6 +68,22 @@ void agendaView(){
   strcpy(b.rows[1].title,"Radyo programi");
   render("long-tr");
   CHECK(!agenda::selection && agenda::started==now);
+  auto replaceVisible=[&](agenda::Item row){
+    b.rows[0]=row;
+    ++b.generation;
+    now+=2400;
+    agenda::gesture(Gesture::SwipeUp,0,0);
+    CHECK(!agenda::selection);
+    render(nullptr);
+    CHECK(agenda::started==now);
+    now+=2400;
+    render(nullptr);
+    CHECK(agenda::started==now-2400);
+  };
+  auto original=b.rows[0];
+  replaceVisible({"2027-01-07T08:30","New appointment title at the same time"});
+  replaceVisible(b.rows[1]); // deletion shifts next row into slot zero
+  replaceVisible(original); // insertion or reorder
   wall+=60;
   agenda::gesture(Gesture::SwipeUp,0,0);
   CHECK(!agenda::selection);

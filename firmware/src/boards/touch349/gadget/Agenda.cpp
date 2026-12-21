@@ -216,6 +216,7 @@ Session *session;
 bool failed;
 unsigned selection;
 unsigned displayed = capacity;
+uint32_t displayedGeneration;
 uint32_t started;
 uint32_t redraw = 1000;
 
@@ -320,7 +321,8 @@ void upcoming(const DateTime &today)
              selection == first ? L("NEXT","İLK") : L("ITEM","SIRA"), selection-first+1, count);
     text(line, 618-textWidth(line,2), 33, 2, LIT_INK);
 
-    if (displayed != selection) {
+    if (displayed != selection || displayedGeneration != book.generation) {
+      displayedGeneration = book.generation;
       displayed = selection;
       started = millis();
     }
@@ -395,7 +397,8 @@ bool gesture(Gesture g, int x, int y)
     bool conflict;
     unsigned first = firstVisible(book, utcNow(), &conflict);
     // Ignore input for a row that expired since the last frame.
-    if (selection < first || selection >= book.count || displayed != selection) return true;
+    if (selection < first || selection >= book.count || displayed != selection ||
+        displayedGeneration != book.generation) return true;
     if (g == Gesture::Tap && !conflict && x >= 20 && x < 620 && y >= 85 && y < 110)
       g = Gesture::SwipeUp;
     if (g == Gesture::SwipeDown && selection > first) --selection;
