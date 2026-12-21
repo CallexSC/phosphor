@@ -26,11 +26,12 @@ void closeSocket(int &fd)
   fd = -1;
 }
 
-enum class View { Upcoming, All, Form, Keys };
+enum class View { Upcoming, All, Form, Keys, Confirm };
 struct Editor {
   View view = View::Upcoming;
   bool shown = false;
   unsigned index = 0;
+  uint32_t generation = 0;
   int layer = 0;
   Item draft{};
   char input[39]{};
@@ -304,7 +305,7 @@ int64_t utcNow()
 }
 
 constexpr Button manage{272,156}, lan{436,184}, add{272,100}, modify{380,122}, back{510,110};
-constexpr Button cancel{20,146}, titleKey{174,148}, save{460,160};
+constexpr Button cancel{20,146}, titleKey{174,148}, eraseKey{330,122}, save{460,160};
 
 void show(View view)
 {
@@ -327,6 +328,19 @@ void form()
 {
   auto &e = session->editor;
   e.shown = true;
+  if (e.view == View::Confirm) {
+    const auto &row = session->store.current.rows[e.index];
+    text(e.error ? e.error : L("DELETE APPOINTMENT?","RANDEVU SİLİNSİN Mİ?"),20,8,2,HOT_INK);
+    text(row.when,20,34,2,LIT_INK);
+    char first[20]{};
+    strncpy(first,row.title,19);
+    text(first,20,59,2,LIT_INK);
+    if (strlen(row.title)>19) text(row.title+19,20,84,2,LIT_INK);
+    mbedtls_platform_zeroize(first,sizeof(first));
+    cancel.draw(L("CANCEL","İPTAL"),true);
+    save.draw(L("DELETE","SİL"),true);
+    return;
+  }
   if (e.view == View::Keys) {
     const char *actions[] = {L("Cancel","İptal"), e.layer == 1 ? "abc" : "ABC", "123", "#+=",
                              L("Space","Boşluk"), L("Del","Sil"), L("Done","Tamam")};
@@ -351,6 +365,7 @@ void form()
   }
   cancel.draw(L("CANCEL","İPTAL"),true);
   titleKey.draw(L("TITLE","BAŞLIK"),true);
+  if (e.index < session->store.current.count) eraseKey.draw(L("DELETE","SİL"),true);
   save.draw(L("SAVE","KAYDET"),true);
 }
 
@@ -389,6 +404,18 @@ void formTap(int x, int y)
     if (ch && len < 38) { e.input[len] = ch; e.input[len+1] = 0; }
     return;
   }
+  if (e.view == View::Confirm) {
+    if (cancel.hit(x,y)) return show(View::Form);
+    if (save.hit(x,y)) {
+      if (!session->store.change(e.index,nullptr)) {
+        e.error = L("DELETE FAILED / RETRY","SİLİNEMEDİ / TEKRAR DENE");
+        return;
+      }
+      closeForm(e.index ? e.index-1 : 0);
+    }
+    return;
+  }
+  if (e.index < session->store.current.count && eraseKey.hit(x,y)) return show(View::Confirm);
   e.error = nullptr;
   if (cancel.hit(x,y)) return closeForm(selection);
   if (titleKey.hit(x,y) || (y >= 0 && y < 28)) {
@@ -504,6 +531,10 @@ void draw(const DateTime &today)
   }
   if (session && session->ready && session->listener < 0) {
     if (session->editor.view == View::Upcoming || session->editor.view == View::All) return upcoming(today);
+    if (session->editor.generation != session->store.current.generation) {
+      closeForm(0);
+      return upcoming(today);
+    }
     return form();
   }
   text(L("AGENDA","AJANDA"), 24, 16, 3, LIT_INK);
@@ -528,7 +559,8 @@ bool gesture(Gesture g, int x, int y)
   }
   auto &e = session->editor;
   if (!e.shown) return true;
-  if (e.view == View::Form || e.view == View::Keys) {
+  if (e.view != View::Upcoming && e.view != View::All) {
+    if (e.generation != session->store.current.generation) return true;
     if (g == Gesture::Tap) formTap(x,y);
     return true;
   }
@@ -551,6 +583,7 @@ bool gesture(Gesture g, int x, int y)
       return true;
     }
     if (all && add.hit(x,y) && book.count < capacity) {
+      e.generation = book.generation;
       e.index = book.count;
       time_t t = utcNow();
       struct tm local{};
@@ -571,6 +604,7 @@ bool gesture(Gesture g, int x, int y)
     if (selection < first || selection >= book.count || displayed != selection ||
         displayedGeneration != book.generation) return true;
     if (all && g == Gesture::Tap && modify.hit(x,y)) {
+      e.generation = book.generation;
       e.index = selection;
       e.draft = book.rows[selection];
       show(View::Form);

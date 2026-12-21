@@ -123,6 +123,28 @@ void agendaView(){
   agenda::Store reopened{};
   CHECK(reopened.open() && reopened.current.count==1);
   CHECK(!strcmp(reopened.current.rows[0].when,"2030-02-28T00:00"));
+  press(310); press(210);
+  for(int i=0;i<42;++i)press(25,49);
+  CHECK(strlen(e.input)==38);
+  press(590,150); press(530);
+  CHECK(b.count==2 && !agenda::selection);
+  press(410); press(360);
+  CHECK(e.view==View::Confirm);
+  press(70); CHECK(e.view==View::Form && b.count==2);
+  press(360); failRename=true; press(530);
+  CHECK(e.error && b.count==2);
+  failRename=false;
+  agenda::gesture(Gesture::Tap,530,130);
+  agenda::gesture(Gesture::Tap,530,130);
+  CHECK(b.count==1 && e.view==View::All);
+  render(nullptr);
+  CHECK(reopened.open() && reopened.current.count==1 && !strcmp(reopened.current.rows[0].title,"qW"));
+  press(410); press(360);
+  ++b.generation;
+  press(530);
+  CHECK(b.count==1 && e.view==View::All);
+  press(410); press(360); press(530);
+  CHECK(!b.count && reopened.open() && !reopened.current.count);
   agenda::session=nullptr;
   puts("Agenda production view, navigation and marquee passed.");
 }

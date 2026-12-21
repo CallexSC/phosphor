@@ -89,7 +89,9 @@ class Contracts(unittest.TestCase):
                 for a,b,c,d in group[:i]:
                     self.assertTrue(x+w<=a or a+c<=x or y+h<=b or b+d<=y)
         self.assertIn("if (v.card == State::NoCard) player::request(Action::Retry);", ui)
-        keyboard = source(gadget / "WifiUi.cpp")
+        self.assertIn("touchKeys::at(layout, x, y)", source(gadget / "WifiUi.cpp"))
+        self.assertIn("touchKeys::at(e.layer,x,y)", source(gadget / "Agenda.cpp"))
+        keyboard = source(gadget / "TouchKeys.h")
         self.assertIn("keys[layout][(y - 32) / 34 * 11 + (x - 1) / 58]", keyboard)
         self.assertEqual({(y-32)//34*11 + (x-1)//58 for x in range(1, 639)
                           for y in range(32, 134)}, set(range(33)))

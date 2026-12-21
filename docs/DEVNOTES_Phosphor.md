@@ -1883,3 +1883,7 @@ Resume after authorization at [Round 9B](ROUND9B_ACCEPTANCE.md). R9.4–R9.9 uns
 ## 62. Round 9B offline editor
 
 R9.4/5/7/8 host checkpoint. Agenda.cpp adds Manage for all rows, including past dates. New and Edit use 24-hour local steppers and the existing Wi-Fi keyboard grid and canvas via TouchKeys.h and WifiUi. Draft and title input live in the PSRAM session and are wiped on close. No new allocation, format, credential or LAN protocol change. Horizontal exit discards unsaved work. Native production renderer and file-backed tests passed for create, edit, cancellation, invalid title, leap day, failed publication, retry and reopen. Keyboard painting is stubbed on host. Firmware and physical checks pending.
+
+## 63. Round 9B deletion and offline persistence
+
+R9.6/9 host checkpoint following bca5a95. Confirm against the saved record, reject stale generations, retain drafts on failure and require redraw between screens. Native tests passed for title bounds, sorting, confirmation, cancellation, stale input, repeated taps, failed rename and offline reopen after deletion. Geometry regression now checks both keyboard callers and the shared index. Firmware and physical checks pending.
