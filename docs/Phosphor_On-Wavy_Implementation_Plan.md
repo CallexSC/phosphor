@@ -20,7 +20,7 @@
 | 10 | Consolidated physical acceptance | All pending checks and retests |
 | 11 | Golden master qualification | Separate approval required |
 
-The operator authorized Round 8 without an intermediate flash. Carry physical checks forward unless a genuine hardware dependency, significant regression or unresolved feasibility issue requires earlier testing. Stop after Round 8 pending separate authorization.
+The operator authorized Round 9A without an intermediate flash. Carry physical checks forward unless a genuine hardware dependency, significant regression or unresolved feasibility issue requires earlier testing. Stop after Round 9A pending independent review and separate authorization.
 
 Round numbers are retained for traceability. Completion of all rounds before Christmas is not mandatory.
 
@@ -95,11 +95,13 @@ PIN protection and recovery remain unavailable pending resolution of §54. No re
 | R8.7 | Preserve playback while browsing |
 | R8.8 | Verify shuffle, repeat, SD removal and background playback |
 
-R8.1–R8.8 passed source, host and dual-build verification at e440edd. Session-only navigation preserves the playback source. See DEVNOTES §58 for production-renderer previews, costs and simulated coverage. [Physical acceptance](ROUND8_ACCEPTANCE.md) remains open. Stop before 9A.
+R8.1–R8.8 passed source, host and dual-build verification at e440edd. Session-only navigation preserves the playback source. See DEVNOTES §58 for production-renderer previews, costs and simulated coverage. [Physical acceptance](ROUND8_ACCEPTANCE.md) remains open.
 
 Keep new codecs and broader format compatibility outside this round. Preserve volume controls and existing playback functionality.
 
-Corrective source 7075616 adds localized Library retry without remount, limits fast library refresh to moving text and keeps paused skips on tracks in the original page. R8-F01–F03 have host coverage. See DEVNOTES §59 for verification and the consolidated MD-349 checklist for remaining hardware checks. Round 9A still requires authorization.
+Corrective source 7075616 adds localized Library retry without remount, limits fast library refresh to moving text and keeps paused skips on tracks in the original page. R8-F01–F03 have host coverage. See DEVNOTES §59 for verification and the consolidated MD-349 checklist for remaining hardware checks. The operator accepted this checkpoint at source level.
+
+R8-F04 in 523f3d6 routes rejected opens through MediaCard. BrowserBusy identifies a scan and BrowserFailed records other rejection or allocation size. LibraryOpen identifies the memory sample. Host checks cover event counts, no render retries and playback isolation. Carry [hardware verification](ROUND8_ACCEPTANCE.md) forward.
 
 ## Lab Round 9 — Agenda usability
 
@@ -117,6 +119,8 @@ Corrective source 7075616 adds localized Library retry without remount, limits f
 
 **Milestone 9A:** Readability and navigation (R9.1–R9.3).  
 **Milestone 9B:** On-device appointment management (R9.4–R9.9).
+
+R9.1–R9.3 implemented at 523f3d6. Larger selected title and time, stationary reading holds, clipped scrolling, adjacent appointment preview and single-step navigation passed host verification and both firmware builds. See DEVNOTES §60 and [Round 9A acceptance](ROUND9A_ACCEPTANCE.md). Independent review and physical acceptance remain open. No Round 9B work authorized.
 
 Keep Agenda fully usable offline. Browser authentication improvements belong to the separate local web interface workstream.
 

@@ -1835,3 +1835,33 @@ Growth covers recovery UI, localization, diagnostics and transport/render logic.
 | Development phosphor-full.bin | 5c8b82c9880fab5f8b614a58bb1ffbd6cecc53c3da8e4826b1b98990c00dbd08 |
 
 [Consolidated physical acceptance](ROUND8_ACCEPTANCE.md) remains pending including touch comfort, audio continuity and runtime memory. Security and artwork restrictions remain open. No deployment, provisioning, publication or push. Stop before Round 9A pending authorization.
+
+## 60. Round 9A and R8-F04 (2026-12-21)
+
+Clean christmas-2026 start at 33f3579, documentation only since accepted Round 8 source 7075616. The operator authorized this combined checkpoint. Local source 523f3d6 embeds v2.0.3-98-g523f3d6.
+
+- R8-F04. LocalPlayer delegates every new open to MediaCard, retaining the existing readiness and allocation gates. A scan reports BrowserBusy. Other failures report BrowserFailed with zero for rejection or sizeof(Catalog) for failed allocation. Diagnostics.h appends LibraryOpen for the failure memory sample without renumbering existing IDs. Same bounded queue, throttling, explicit retry, listing replacement and playback ownership. No render logging.
+- R9.1. Agenda.cpp formerly shrank headings and long titles to 7 pixels. The selected time and inverse title now use 21-pixel VFD glyphs with 14-pixel supporting text. Two visible entries replace three dense lines. The second is a preview and may clip. Dates, counter and conflict warnings stay fixed. English and Turkish device labels include recovery and session states. The existing printable ASCII title format remains unchanged.
+- R9.2. Only a selected title wider than 592 pixels scrolls. Hold each end for 2 s and move at 25 px/s by unsigned elapsed time. Cache the next delay at draw time because the scheduler polls relative to the last frame. Request 80 ms while moving, shortening at boundaries. Static display keeps the 1 s clock check and the listener keeps 250 ms.
+- R9.3. Open at the first visible item. Move one step by button or vertical swipe, or tap the next preview. Ignore expired selection input until redraw. Local-time conflicts retain every row and replace the preview with a warning. No changes to storage, civil-time conversion, browser protocol or appointment management.
+- Host checks passed with check_native.py, media_contracts.cpp and agenda_view.cpp. Actual production rendering with simulated peripherals covered empty, past, several records, both clock formats, expiry, bounds, selection reset, holds and millis rollover. Eight synthetic 640 × 172 PNGs inspected in .git/round9a-previews/agenda-*.png. Set PHOSPHOR_PREVIEWS before running the native suite to regenerate. The simulator uses UTC for the view and separate existing civil-time tests. Media checks counted scan rejection and allocation failure diagnostics including repeated paints. MD-349, saver, A01–A20 alarm lifecycle and all 77 private RGB565 frames passed. check_lab.py, 10 check_regressions.py tests, check_locations.js, check_agenda.js, check_compiler_log.ps1 and whitespace checks passed.
+- Source inventory adds three 32-bit viewer fields and one diagnostic rate slot (32-bit timestamp and bool before padding). No new dynamic allocation, task, persistent write, title copy, font or asset. Same Session and on-demand 22324 B browser catalog. Runtime memory and physical behavior remain unmeasured.
+
+One Windows PowerShell 5.1 build per configuration using build.ps1 -SkipLibraryInstall -LocalStartupGifs with the pinned local inputs, protected first with -ProtectedKey 0. No retries. Same tool versions as §59. Deltas from 7075616 by configuration in bytes.
+
+| Mode | Sketch | Application | OTA remaining | Static RAM | Compile / total s |
+|---|---:|---:|---:|---:|---:|
+| Protected | 2244006 (+1048) | 2244160 (+1056) | 2474432 (−1056) | 126096 (+16) | 552.97 / 559.71 |
+| Development | 2240654 (+1048) | 2240800 (+1040) | 2477792 (−1040) | 126096 (+16) | 524.71 / 531.49 |
+
+Compiler RAM remainder 201584 B. Assets unchanged at 78 items and 1275184 B with 5016272 B free. Both passed check_artifacts.py with local regeneration, crash privacy, check_storage_elf.py, mode and embedded revision checks and merged/full equality at 16777216 B. No compiler warnings. Expected private artwork and ordinary development NVS notices only. Development outputs remain in build/. No archives created.
+
+| SHA-256 | Value |
+|---|---|
+| Protected firmware.ino.bin | e724ed94b09d998a183b6540c1c981c47a9f5ae3a08d379028da2becb705eca2 |
+| Protected phosphor-full.bin | d9bb9870405e461dd96ffa3bd63a8ddf58fecc21833e68f07b02f6933bddf779 |
+| Both assets.bin | 0a1e985abd0e655f7025110416c617a564422d63257f974939b16838ec270833 |
+| Development firmware.ino.bin | dc88f61fcf02a555cce3251b09bc82f0e68213abb6bdd7d29ea5bff529adb461 |
+| Development phosphor-full.bin | 0b7eae8bbb6600410f7a5bedb5ac530ddafda590f449235e6c98bbf674ed97b3 |
+
+Stop at Round 9A pending independent review and further authorization. [Agenda](ROUND9A_ACCEPTANCE.md), [MD-349](ROUND8_ACCEPTANCE.md) and earlier hardware gates remain pending. Preserve local-only artwork, deferred PIN recovery, protected enrollment and release restrictions. No deployment, provisioning, publication or push.
