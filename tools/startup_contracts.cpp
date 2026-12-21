@@ -293,6 +293,11 @@ int main() {
   SettingsUi_Startup();startupTap(145);
   assert(!active() && style(startupOptions)==Classic && prefs.saved==(16|Static|Anonymous));
   assets::missing=false;
+  assert(SettingsUi_Startup()==(16|Static|Anonymous));
+  prefs.saved=16;
+  SettingsUi_Startup();
+  SettingsUi_StartupFallback();
+  assert(SettingsUi_Startup()==16 && !(startupOptions & Static));
   movies();
   auto c=counts();
   assert(c.allocated && c.allocated==c.released && c.failed && c.invalid);

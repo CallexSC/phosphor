@@ -21,7 +21,30 @@ struct Flake {
   float x, y, vx, vy;
   uint8_t state;  // 0 = not yet falling, 1 = falling, 2 = settled
 };
-static Flake flakes[FLAKES];
+static Flake *flakes;
+// UI-only state. Allocate once per scene and publish only a complete set.
+template<int N>
+static bool allocateSnow(uint8_t *&picture, uint8_t *&mask, Flake *&particles)
+{
+  static bool failed;
+  static uint32_t lastFailure;
+  if (failed && millis() - lastFailure < 5000) return false;
+  auto *p = (uint8_t *)ps_malloc(W * H);
+  auto *m = (uint8_t *)ps_malloc(W * H);
+  auto *f = (Flake *)ps_calloc(N, sizeof(Flake));
+  if (!p || !m || !f) {
+    free(p);
+    free(m);
+    free(f);
+    failed = true;
+    lastFailure = millis();
+    return false;
+  }
+  picture = p;
+  mask = m;
+  particles = f;
+  return true;
+}
 static int spawned = 0;
 
 static float frand() { return (esp_random() & 0xffff) / 65535.0f; }
@@ -97,8 +120,6 @@ static void paintLight(bool on)
 
 static void build()
 {
-  scene = (uint8_t *)ps_malloc(W * H);
-  solid = (uint8_t *)ps_malloc(W * H);
   memset(solid, 0, W * H);
   t_scene = scene;
   t_solid = solid;
@@ -154,7 +175,8 @@ void Snowglobe_Stir(float strength)
     globeStir(strength);
     return;
   }
-  for (auto &f : flakes) {
+  for (int i = 0; i < spawned; ++i) {
+    auto &f = flakes[i];
     if (f.state != 2 || frand() > strength) continue;
     f.state = 1;
     float a = frand() * 2 * PI, v = (6 + frand() * 22) * strength;
@@ -451,7 +473,7 @@ static constexpr int TABLE = 80;
 static constexpr int GFLAKES = 170;
 
 static uint8_t *gscene = nullptr, *gsolid = nullptr;
-static Flake gfl[GFLAKES];
+static Flake *gfl;
 static float spin = 0;  // the swirl of the water, + or - for its direction
 static bool globe_ready = false, shake_pending = false;
 static int mini_base = 0;  // the diorama cabin's ground line
@@ -560,8 +582,6 @@ static bool inDome(int x, int y)
 
 static void buildGlobe()
 {
-  gscene = (uint8_t *)ps_malloc(W * H);
-  gsolid = (uint8_t *)ps_malloc(W * H);
   t_scene = gscene;
   t_solid = gsolid;
   memset(gscene, NIGHT, W * H);
@@ -631,7 +651,8 @@ static void globeStir(float s)
   if (!globe_ready) return;
   float dir = fabsf(spin) < 0.2f ? ((esp_random() & 1) ? 1.0f : -1.0f) : (spin > 0 ? 1.0f : -1.0f);
   spin = dir * min(2.0f, max(fabsf(spin), 0.6f + s));
-  for (auto &f : gfl) {
+  for (int i = 0; i < GFLAKES; ++i) {
+    auto &f = gfl[i];
     if (f.state == 2) {
       if (frand() > s) continue;
       gsolid[(int)f.y * W + (int)f.x] = 0;
@@ -645,7 +666,8 @@ static void globeStir(float s)
 
 static void globeInit()
 {
-  for (auto &f : gfl) {
+  for (int i = 0; i < GFLAKES; ++i) {
+    auto &f = gfl[i];
     int x, y;
     do {
       x = GCX - GR + esp_random() % (2 * GR);
@@ -675,7 +697,8 @@ static void globeUpdate()
   }
   spin *= 0.985f;
   float swirl = fabsf(spin);
-  for (auto &f : gfl) {
+  for (int i = 0; i < GFLAKES; ++i) {
+    auto &f = gfl[i];
     int x = (int)f.x, y = (int)f.y;
     if (f.state == 2) {
       if (!gblocked(x + sx, y + sy)) {  // what held it is gone (the globe turned)
@@ -746,7 +769,10 @@ static void holidayGlobe()
 
 static void drawGlobe(const char *corner_text)
 {
-  if (!gscene) buildGlobe();
+  if (!gscene) {
+    if (!allocateSnow<GFLAKES>(gscene, gsolid, gfl)) return;
+    buildGlobe();
+  }
   if (!globe_ready) globeInit();
   if (shake_pending) {
     shake_pending = false;
@@ -759,7 +785,7 @@ static void drawGlobe(const char *corner_text)
   bool holidays = SettingsUi_Holidays();
   drawRoom(holidays);
   if (holidays) holidayGlobe();
-  for (const auto &f : gfl) set((int)f.x, (int)f.y, N6);
+  for (int i = 0; i < GFLAKES; ++i) set((int)gfl[i].x, (int)gfl[i].y, N6);
   glassShine();
   present();
   if (corner_text && *corner_text) {
@@ -798,7 +824,10 @@ void Snowglobe_Draw(const char *corner_text)
   }
   snow_retro = false;
   deer_ground = -1;
-  if (!scene) build();
+  if (!scene) {
+    if (!allocateSnow<FLAKES>(scene, solid, flakes)) return;
+    build();
+  }
   t_scene = scene;
   t_solid = solid;
   frame_no++;

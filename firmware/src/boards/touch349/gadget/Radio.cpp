@@ -394,9 +394,11 @@ void Radio_Beep(ToneSource source, int hz, int ms, int count, int gap_ms)
   Diag_Event(DiagEvent::ToneAccept, int(source), gen);
 }
 
+static std::atomic<bool> decoded{false};
 // Called by the audio library with every decoded block (48 kHz stereo, after volume).
 void audio_process_i2s(int16_t *outBuff, int32_t validSamples, bool *continueI2S)
 {
+  if (validSamples > 0) decoded.store(true);
   spectrumFeed(outBuff, validSamples);
   if (beepActive()) {
     beepMix(outBuff, validSamples, false);
@@ -432,7 +434,8 @@ static void connect(int idx)
   title[0] = 0;
   xSemaphoreGive(title_mx);
   amp(true);
-  audio->connecttohost(url_cur);
+  if (!audio->connecttohost(url_cur)) Diag_Event(DiagEvent::RadioConnectFail);
+  decoded.store(false); // discard progress from the previous source
 }
 
 static bool ownsStream(RadioState state)
@@ -511,8 +514,8 @@ static void radioTask(void *)
       if (play) {
         player::yieldToRadio(*audio);
         retries = 0;
-        last_ok_ms = millis();
         connect(selected);
+        last_ok_ms = millis();
       } else {
         // A paused SD file still owns the decoder even though isRunning() is false.
         if (ownsStream(rstate)) audio->stopSong();
@@ -531,7 +534,10 @@ static void radioTask(void *)
     if (streaming) {
       applyVolume();
       audio->loop();
-      if (audio->isRunning()) {
+      if (decoded.exchange(false)) {
+        const uint32_t gap = millis() - last_ok_ms;
+        if (rstate == RadioState::Playing && gap >= 500)
+          Diag_Event(DiagEvent::RadioGap, gap, audio->inBufferFilled());
         if (rstate == RadioState::Connecting) {
           rstate = RadioState::Playing;
         }
@@ -539,9 +545,10 @@ static void radioTask(void *)
         last_sound_ms = millis();
         retries = 0;
       } else if (millis() - last_ok_ms > STALL_RECONNECT_MS) {
+        Diag_Event(DiagEvent::RadioStall, audio->isRunning(), audio->inBufferFilled());
         if (retries++ < MAX_RETRIES) {
-          last_ok_ms = millis();
           connect(station);
+          last_ok_ms = millis();
         } else {
           audio->stopSong();
           rstate = RadioState::Failed;

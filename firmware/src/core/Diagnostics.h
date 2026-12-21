@@ -33,6 +33,9 @@
  X(Stack,4,"MEM","task=%ld stack_min_free_bytes=%ld") \
  X(Card,3,"SD","state=%ld tracks=%ld") \
  X(RadioState,4,"AUD","radio state=%ld") \
+ X(RadioConnectFail,4,"AUD","radio connect failed") \
+ X(RadioStall,4,"AUD","radio no PCM running=%ld buffered=%ld") \
+ X(RadioGap,4,"AUD","radio PCM poll gap_ms=%ld buffered=%ld") \
  X(AudioCodecStart,3,"AUD","opening audio codec") \
  X(AudioCodecReady,3,"AUD","audio codec ready") \
  X(RadioReady,3,"AUD","radio ready") \

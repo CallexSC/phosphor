@@ -1977,3 +1977,9 @@ SHA-256 in order of firmware.ino.bin, phosphor-full.bin and shared assets.bin
 - Protected 43ab6b370ef279c8c6835ab90cb6f3bfdbe8c5d1fecb74fb6c3c81c868d73446 / d7061c4d645c9d01ae89ff9e3cdd6c7731a4a54f9e29d65bb9e5481f60931d39
 - Development e3037354267009ababcb2e541d37a9ce4f5b7ec50e9b279f169f93d374d224d1 / 0aa581d3e5bc3d67675dd9ae3192db2a90bfd2f38b02d7a1f8cc997e2eff726c
 - Assets 5056ef8ac6c3870f2fcdac1ab82593b0f383818ccb7a5fbd1d3563a95c84759e
+
+## 70. Round 10 Wavy02 corrective pass from 3d2f747
+
+A/B. Deployed development hash matched. M01–M07 establish tight internal/DMA margins, no proven leak. Map and ELF identify idle snow state. Snowglobe.cpp moves 420 + 170 UI-only particles to lazy, retained PSRAM with checked scene allocation, cleanup and five-second retry spacing. Expected gross BSS reduction 11800 B before bookkeeping. No DMA, stack or allocator policy changes. Radio.cpp now requires decoded PCM progress to renew the existing nine-second watchdog and clear retries. Diagnostics.h adds numeric connect failure, stall and poll gap events. Engine running alone precedes decoding. No attribution to SYNTH yet. Startup fallback only changes RAM. No persistence change.
+
+Host gate passed with pinned GIFs via check_native.py including round10_contracts.cpp failure injection and watchdog wrap, startup_contracts.cpp preference reload, 77 RGB565 frames, alarm, media and Agenda tests. Consolidated builds pending. Retest both snow modes, reconnect and M01–M07 on Wavy02. Round 7 untouched.

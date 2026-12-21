@@ -51,6 +51,14 @@ with tempfile.TemporaryDirectory() as work:
     for flags in ([], ["/DPHOSPHOR_REQUIRE_PROTECTED_NVS"]):
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+    snow = body(gadget / "Snowglobe.cpp")
+    fixture = (root / "tools/round10_contracts.cpp").read_text(encoding="utf-8")
+    Path(work, "test.cpp").write_text(fixture.replace("// ALLOCATE", snow[snow.index("struct Flake"):snow.index("static int spawned")])
+        .replace("// LIMITS", radio[radio.index("#define STALL_RECONNECT_MS"):radio.index("#define AMP_OFF")])
+        .replace("// WATCH", radio[radio.index("if (decoded.exchange"):radio.index("\n    }\n    if (beepActive", radio.index("if (decoded.exchange"))]),
+        encoding="utf-8")
+    subprocess.run(args, cwd=work, check=True)
+    subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
     ui = body(gadget / "SettingsUi.cpp")
     net = body(core / "net.cpp")
     identity = net[net.index("static bool normalizeName"):net.index("static bool authorized")]
