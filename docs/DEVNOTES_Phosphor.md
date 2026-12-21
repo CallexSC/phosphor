@@ -2000,3 +2000,62 @@ Both static RAM 114424 vs 126176 (-11752), compiler remainder 213256. Assets 78 
 - Assets 80f0b4ebc712fa9e9d22550698c271a8e88ff91a8d98483ffb5ff3e786a5bec9
 
 Development remains in build/. Resume with ROUND10_ACCEPTANCE.md physical return and ROUND9B_ACCEPTANCE.md. Verify hashes before any separately authorized deployment. No push, device operation, provisioning, release or Round 7 work.
+
+## 71. Round 10D corrective pass from d4a83a7
+
+Local checkpoints 635be20 (independent physical baseline), 4a5934a (audio and lifecycle), 5cd767c (preferences, Snow and diagnostic regression). Firmware v2.0.3-118-g5cd767c. Subsequent host fixture and documentation updates do not change firmware. See ROUND10_ACCEPTANCE.md for R10C-M01–M11 measured on 5f069ed, limitations and the pending R10D checklist. No claim of physical validation on this revision.
+
+### Ownership and radio recovery
+
+- Audio.cpp and Audio.h. The prior 100-tick polling escape could race callbacks and pending web output. The single feeding owner may hold the recursive connection mutex before taking mutex_audioTask. The decoder takes only the latter for decode/output and never waits on the owner lock. Radio releases the title mutex and command critical section before connection. Decoder-originated stop only drops running. Owner stop waits without a timeout escape, closes even paused files, cleans the socket and decoder and resets pending samples, partial write offset and PCM progress under exclusion. A stuck decoder can delay the owner indefinitely. There is no unsafe forced destruction.
+- Atomic running and stream gates are checked again inside the mutex. One output step per acquisition lets Stop proceed even with repeated zero consumption. setDefaults routes connecttohost (including library reconnects) and file replacement through stop. Invalid hosts stop too. A new source must publish readiness before work resumes. Owner Stop during blocking connect remains queued. The decoder task is persistent, with no core reassignment. Existing pause lock and file ownership remain.
+- Radio.cpp and RadioFace.cpp. The stopped hook runs before unlocking. No clearing after connect that could discard new PCM. Radio progress indicates decoded samples before delivery. Strict elapsed >9000 ms from blocking return or last progress, three outer retries and renewal on PCM stand. Failed retains listening intent and serial but Radio_On and Radio_Busy drop when idle. Pending, draining, local sound or live stream still block updates. Toggle or selection retries on first action. Random uses the existing pick through failure, reconnect, station and navigation. Stop or local takeover ends intent.
+- Preferences. RetryPrefs gates ui, games and tools for five seconds after failed begin. SettingsUi reloads startup flags, saver, dancer draft and selection, access, cycle and holidays on success. Closed handles cannot commit default-derived edits. Caches change on checked writes. GameRunner reloads before score comparison. ToolApps reloads level offsets on failed save without success feedback. The existing two float writes remain nontransactional. Individual underlying read errors after a successful begin can still be indistinguishable from missing keys through Arduino getters. Startup fallback remains transient. The earlier startup incident and SYNTH stutter are unexplained.
+- Snowglobe and Diagnostics.h. Shared localized canvas clear, retry message and corner clock use existing VFD primitives. The original five-second retry and all-or-nothing publication remain. The appended event uses a 32-bit timestamp and seen flag in the existing rate limiter. No queue growth, task, stack reservation, new mutex, permanent buffer or new dynamic allocation. Three preference wrappers store timestamps and status in place of open flags. Atomic gates replace existing scalars. No change to DiagnosticsPanel, artwork or partition layout.
+
+### Host verification
+
+Ran from repository root with the approved private GIF directory. All passed after resolving host fixture compilation issues (overloaded decode and missing cycle table). No tests disabled. MSVC runs production stopSong, performAudioTask, playChunk, PCM callback, radio wrapper, dispatch, watchdog, session and dancer selection with simulated network, codec, I2S and task primitives. Callback, first write and partial retry were each held for 150 ms. Host coverage includes independent preference storage, startup asset/dictionary failures, both Snow draws at all three failure positions with simulated display and allocation, real diagnostic pixels across invalid pools and recovery, existing alarm, media, keyboard, storage, civil time, rendering and all 77 local startup frame checks. Device scheduling, physical persistence, allocation margins and audible behavior remain open.
+
+```powershell
+$gifs="$HOME\Downloads\PHOSPHOR_CODEX\NEW_STARTUP_ANIMS"
+$env:PHOSPHOR_TEST_GIFS=$gifs
+python -B tools/check_native.py
+python -B tools/check_audio_pause.py
+python -B tools/check_regressions.py
+python -B tools/check_lab.py
+node tools/check_agenda.js
+node tools/check_locations.js
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/check_compiler_log.ps1
+python -B tools/radio_preview.py build/R10D-preview
+git diff --check d4a83a7
+```
+
+### Dual build evidence
+
+Windows PowerShell 5.1, Arduino CLI 1.6.0, ESP32 3.3.12, Python 3.14.6, esptool 5.7.0, U8g2 2.36.18, WiFiManager 2.0.17, SensorLib 0.3.1, vendored audio 3.4.4 and QRCode 0.0.1. Same OPI configuration. One build per mode, no retries or compiler warnings. Expected local-only artwork notices and ordinary NVS warning for development. Protected mode needs pre-enrolled HMAC block 0. No device action taken.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -SkipLibraryInstall -LocalStartupGifs $gifs -ProtectedKey 0
+python -B tools/check_artifacts.py --local-startup-gifs $gifs
+python -B tools/check_storage_elf.py
+# Protected copies verified before building development.
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -SkipLibraryInstall -LocalStartupGifs $gifs
+python -B tools/check_artifacts.py --local-startup-gifs $gifs
+python -B tools/check_storage_elf.py
+```
+
+Package, regenerated assets, reviewed bootloader, partition table, crash privacy including check_crash_privacy.py and ELF mode checks passed for each. xtensa-esp32s3-elf-nm confirmed both callbacks linked. Get-FileHash verified copies in ignored R10D-5cd767c/protected and development directories. Development remains in build/. Full images 16,777,216 B each, with separate assets.
+
+|Mode|Sketch vs §70|App vs §70|OTA free|Compile / total seconds|
+|---|---:|---:|---:|---:|
+|Protected|2,269,390 (+2,560)|2,269,536 (+2,560)|2,449,056|553.05 / 559.86|
+|Development|2,266,086 (+2,580)|2,266,240 (+2,592)|2,452,352|526.78 / 533.72|
+
+Static RAM 114,440 (+16) and compiler remainder 213,240 (−16) in both. The small increase covers retry and diagnostic bookkeeping within aggregate linker alignment. Retained 11,736 B of the 11,752 B recovery. No runtime heap extrapolation. Assets unchanged at 78 items and 1,275,184 B with 5,016,272 free. SHA-256 application and merged image respectively, then shared pack.
+
+- Protected d62093b430da0978ed828119adf504589ac2360ad02b6ef9694963cbf2b25e4f / daf7ba68044dc76ba5d6970f0fa68ebebdb35ca769bdd8c93a0bcd981dc52a7e
+- Development e74081eb3a30bae9f20512dfb159e8a065d3b45de2f5de92d2e4e9fa8c4f74a5 / dabb15e062965d21203ae61c2ab8fe0d0bd66bd8a20b703fdbba02d0c129ca26
+- Assets bd99ad97cc9d6fd2e5677d7d157f3b567e768fe5d0e59398f6c84b70a56795db
+
+Independent review and matched Wavy02 checks pending. No push, deployment, provisioning or Round 7 work.

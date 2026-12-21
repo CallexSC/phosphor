@@ -162,3 +162,27 @@ All memory quantities are in bytes.
 Static recovery is reflected in roughly 11.6–12.1 KB more internal free across comparable historical workloads. Initial player DMA free rose from 4,884 to 16,956 B. First Stop exactly restores idle free. Radio Stop leaves a 156 B difference in both pools, stable after the next player cycle, insufficient evidence of a leak. Pause/resume leaves all six availability readings unchanged. Both Snow scenes retain about 24 KB internal free. Lowest DMA minimum 11,208 B, smallest current largest DMA block 15,860 B.
 
 Historical M01–M08 stand separately including unresolved M02/M08 attribution and missing comparable contiguous DMA data. These snapshots cannot establish long-term leak freedom, PSRAM lifetime, decoder ownership, audible continuity or causes of SYNTH or startup incidents. Acceptance remains open.
+
+## Round 10D post-flash return — pending on Wavy02
+
+After independent diff review and separately authorized deployment, record build version, uptime, reset cause, Wi-Fi condition, volume, track, card, station, theme and foreground page. Use the same device and workload order as R10C. For every row record internal used %, capacity, free, minimum free and largest block in bytes. Record DMA free, minimum free and largest separately. Record PSRAM capacity/free/minimum/largest and decoder counters, especially before and after startup preview and first entry to each Snow scene. Capture stack margins and allocation events. Compare at matched times, with repeated cycles and a long soak before drawing conclusions.
+
+|ID|Workload|Internal|DMA|PSRAM|
+|---|---|---|---|---|
+|R10D-M01|Connected idle after fresh boot|—|—|—|
+|R10D-M02|MD-349 playing|—|—|—|
+|R10D-M03|Explicit Stop|—|—|—|
+|R10D-M04|90s playing|—|—|—|
+|R10D-M05|SYNTH playing|—|—|—|
+|R10D-M06|Radio Stop|—|—|—|
+|R10D-M07|MD-349 playing again|—|—|—|
+|R10D-M08|Same track playing after repeated pause/resume|—|—|—|
+|R10D-M09|Player Stop|—|—|—|
+|R10D-M10|Cabin and background playback|—|—|—|
+|R10D-M11|Globe and background playback|—|—|—|
+
+- [ ] Repeat playing and paused MD-349 to radio and back, including recursive folders and navigation. Switch stations while connecting and playing. Stop during connect and intermittent playback, then restart. Check for hangs, old audio, missing first blocks, file lifetime and responsive controls. Log decoded PCM timing separately from audible results and I2S issues.
+- [ ] With Random selected, navigate away and back. Disconnect network through exhaustion. Confirm dormant Failed permits update checks, then restore connectivity and retry on the first ordinary tap. Repeat via station selection. Check identity through both recoveries, automatic retries and station changes. Stop then Play starts a new selection which may match. Compare SYNTH followed by the previously successful control station in foreground and background.
+- [ ] Check saved startup style and animation flag before edits, preview, unrelated Save/Cancel/Back, warm restart and cold boot. If the incident recurs, capture settings, actual display, boot conditions, PSRAM, asset and decoder counters before touching the setting. Check cycle, holidays, saver, dancers, display lock, game score and level calibration. Confirm Agenda, alarm and saved Wi-Fi survive. Check all three keyboards.
+- [ ] Navigate, tap, stir and hold between both normal Snow scenes with background playback. Allocation injection remains host-only. SnowAllocation identifies Cabin by 420 and Globe by 170. Mask bits 1/2/4 mean picture/mask/particles. Zero indicates recovery. Existing per-event suppression can coalesce reports within one second.
+- [ ] Keep historical M02 and M08 questions, SYNTH stutter and intermittent startup incident open. Record independent review and physical verdict separately before acceptance.

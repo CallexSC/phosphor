@@ -250,3 +250,7 @@ Round 8 authorization supersedes the previous stop. Physical alarm acceptance re
 - [x] Record [physical results, memory ownership and retest procedure](ROUND10_ACCEPTANCE.md) and [MD-349 observations](ROUND9B_ACCEPTANCE.md).
 - [x] Host validate PSRAM snow state, radio PCM watchdog, heap consistency, paired diagnostics under pressure, pause and queue recovery, startup reload and radio text bounds. See DEVNOTES §70.
 - [ ] Repeat M01–M07 plus explicit Stop, both snow scenes, SYNTH versus control including MD-349 transitions, Random lifecycle, startup preference and decoder observations. Investigate failed ui namespace opens separately. Physical margin, stutter cause, intermittent startup and two rejected MP3s remain open. No Round 7 work or deployment authorized here.
+
+## Round 10D corrective checkpoint
+
+R10C measurements and the pending matched R10D-M01–M11 checklist are in ROUND10_ACCEPTANCE.md. Decoder teardown, exhausted radio recovery, preference initialization and Snow failure presentation are covered by host integration tests alongside invalid diagnostic rendering. See DEVNOTES §71 for build evidence and remaining limits. Independent review and Wavy02 acceptance remain open. Round 7 requires separate authorization.

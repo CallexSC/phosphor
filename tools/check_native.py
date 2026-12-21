@@ -62,9 +62,11 @@ with tempfile.TemporaryDirectory() as work:
             + body(gadget/"RadioDancers.h"),
         "PCM": segment(radio,"static std::atomic<bool> decoded","// ---------- stream"),
         "ENGINE": segment(vendor,"uint32_t Audio::stopSong()", "\n}") + "\n}\n"
+            + segment(vendor,"void IRAM_ATTR Audio::playChunk()", "void Audio::loop()")
             + segment(vendor,"void Audio::performAudioTask()", "uint32_t Audio::getHighWatermark"),
         "COMMANDS": segment(radio,"static void connect(int","void Radio_Drain()")
-            + segment(radio,"void Radio_Play(int","String Radio_Title()"),
+            + segment(radio,"void Radio_Play(int","String Radio_Title()")
+            + segment(body(gadget/"RadioFace.cpp"),"static radioDancers::Style currentDancers()", "int RadioFace_TextEnd"),
         "POLL": commands + "if(ownsStream(rstate)){"+watch+"}",
     }.items():
         lifecycle = lifecycle.replace("// "+key,code)
