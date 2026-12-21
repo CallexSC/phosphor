@@ -99,6 +99,8 @@ R8.1–R8.8 passed source, host and dual-build verification at e440edd. Session-
 
 Keep new codecs and broader format compatibility outside this round. Preserve volume controls and existing playback functionality.
 
+Corrective source 7075616 adds localized Library retry without remount, limits fast library refresh to moving text and keeps paused skips on tracks in the original page. R8-F01–F03 have host coverage. See DEVNOTES §59 for verification and the consolidated MD-349 checklist for remaining hardware checks. Round 9A still requires authorization.
+
 ## Lab Round 9 — Agenda usability
 
 | ID | Task |

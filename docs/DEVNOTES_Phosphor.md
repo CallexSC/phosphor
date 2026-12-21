@@ -1807,3 +1807,31 @@ Application growth covers independent navigation, rendering and localization. Th
 | Development phosphor-full.bin | `8851fd115b27aba150d0ab7c653299b81c5a31746bb0137a5d31cfe0368d87a9` |
 
 [Consolidated acceptance](ROUND8_ACCEPTANCE.md) remains pending along with earlier open hardware, alarm, security and release gates. Local artwork redistribution remains uncleared. No flashing, provisioning, release or push. Stop here. Round 9A needs separate operator authorization.
+
+## 59. Round 8 corrective checkpoint (2026-12-21)
+
+Clean start at 1744105 on christmas-2026. Local source 7075616, firmware v2.0.3-96-g7075616.
+
+- R8-F01. LocalPlayer publishes a new empty failed listing on open failure, including when a deck scan overtakes the request. Md349 offers localized Retry and Player. Only explicit opens retry. Success replaces the listing and media generation changes clear failed state. No remount, decoder stop or queue transfer. MediaCard and Diagnostics.h report requested allocation bytes (zero for a rejected initialization) through bounded numeric events. No paths. Local production previews in .git/round8-previews/md349-failure-en.png and md349-failure-tr.png were inspected at 640 × 172.
+- R8-F02. Static library, scan, options and marquee holds use 150 ms even during playback. Visible moving text and playing deck meters use 66 ms. Retained elapsed-time scrolling at 25 px/s after 1.4 s with a 1.8 s end hold. Opening Library resets the clock. Each arrow tap changes one three-row window or crosses a page edge. No acceleration or inertia. Gaps and stale revisions cannot select rows. Parent restores the child window. No battery measurements.
+- R8-F03. At a1e223c paused skips halted and selected any adjacent entry. Round 8 only fixed playing skips. This left an inconsistent folder target while paused. Both directions now skip directories on the original page. Paused skips still close the old decoder, losing its offset, and cue silently (Ready) across repeated skips. Play starts from the beginning. Stop restores folder picking. Single-track wrap stays on that track.
+- Host checks passed. check_native.py including tools/media_contracts.cpp exercises MD01–20 with the separate saver fixture as in §58 and alarm A01–A20. New cases cover failed allocations, retry counts, recovery without stops, queued open during a multi-step scan, cadence, marquee timing, stale taps, boundaries and mixed-page transport after unrelated browsing. The initial four-entry fixture completed too quickly to exercise the scan race. The final 69-folder fixture confirmed the overlap. All 77 private frames matched on the artwork run. check_lab.py, 10 check_regressions.py tests, check_locations.js, check_agenda.js, check_compiler_log.ps1 and whitespace checks passed.
+
+One Windows PowerShell 5.1 build per configuration with build.ps1 -SkipLibraryInstall -LocalStartupGifs and the pinned inputs, adding -ProtectedKey 0 for protected first. Same toolchain as §58. Deltas from corresponding §58 builds in bytes.
+
+| Mode | Sketch | Application | OTA remaining | Static RAM | Compile / total s |
+|---|---:|---:|---:|---:|---:|
+| Protected | 2242958 (+764) | 2243104 (+768) | 2475488 (−768) | 126080 (+8) | 531.04 / 539.14 |
+| Development | 2239606 (+756) | 2239760 (+768) | 2478832 (−768) | 126080 (+8) | 548.55 / 556.09 |
+
+Growth covers recovery UI, localization, diagnostics and transport/render logic. Compiler RAM remainder 201600 B. Unchanged catalog request 22324 B on demand in PSRAM by source comparison. No extra dynamic allocation, persistent writes, fonts or dependencies. Assets unchanged at 78 items, 1275184 B with 5016272 B free. Both passed check_artifacts.py with local regeneration, crash privacy, check_storage_elf.py, embedded revision and merged/full equality at 16777216 B. No compiler warnings. Expected private artwork and development NVS warnings only. Development outputs remain in build/. No archives.
+
+| SHA-256 | Value |
+|---|---|
+| Protected firmware.ino.bin | 860b163a035bcfad0b877a56a3ad1b41094cc1f90a31bfba9723585cdb49b0e6 |
+| Protected phosphor-full.bin | 680be104a66784c34822522dd9ae40c82351c685832550c94ba1956c514dbf4d |
+| Both assets.bin | 9710bd52683609ae0a6a046445f73869f4a0d8e8248d61a9101e7acbf54d397c |
+| Development firmware.ino.bin | dc67ac5df7ec225df4685fa9f0594495c3bf965a1595170054d49203870f20c9 |
+| Development phosphor-full.bin | 5c8b82c9880fab5f8b614a58bb1ffbd6cecc53c3da8e4826b1b98990c00dbd08 |
+
+[Consolidated physical acceptance](ROUND8_ACCEPTANCE.md) remains pending including touch comfort, audio continuity and runtime memory. Security and artwork restrictions remain open. No deployment, provisioning, publication or push. Stop before Round 9A pending authorization.
