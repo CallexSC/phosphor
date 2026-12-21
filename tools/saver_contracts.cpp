@@ -21,7 +21,22 @@ struct Preferences {
   int writes=0;
   bool fail=false;
   uint32_t saved=0;
-  unsigned putUInt(const char*,uint32_t v){++writes; if(fail)return 0; saved=v; return 4;}
+  bool enabled=false;
+  int h=7,m=30;
+  void putBool(const char*,bool value){enabled=value;}
+  void putUChar(const char* key,int value){(!strcmp(key,"al_h")?h:m)=value;}
+  bool getBool(const char*,bool){return enabled;}
+  int getUChar(const char* key,int fallback){
+    return !strcmp(key,"al_h")?h:!strcmp(key,"al_m")?m:fallback;
+  }
+  uint32_t last=0;
+  uint32_t getUInt(const char* key,uint32_t){assert(!strcmp(key,"al_last"));return last;}
+  unsigned putUInt(const char* key,uint32_t v){
+    ++writes;
+    if(fail)return 0;
+    (!strcmp(key,"al_last")?last:saved)=v;
+    return 4;
+  }
 } prefs;
 uint32_t nowMs=1234;
 uint32_t millis(){return nowMs;}
@@ -29,12 +44,13 @@ uint32_t esp_random(){return 5;}
 enum class Phase {Idle,Running,Done};
 uint32_t egg_end_ms,egg_done_ms,egg_beep_ms;
 constexpr uint32_t EGG_RING_MS=30000;
-enum class ToneSource {TimerEnd};
-void Radio_Beep(ToneSource,int,int,int,int){}
+enum class ToneSource {TimerEnd,Alarm,AlarmToggle};
+int tones;
+void Radio_Beep(ToneSource source,int,int,int=1,int=0){if(source==ToneSource::Alarm) ++tones;}
 Phase phase=Phase::Idle;
-bool ringing, setup, modal, radio_by_alarm;
-uint32_t ring_start_ms,ring_beep_ms;
-struct DateTime {int hour,minute,second;};
+bool setup, modal, validTime=true, display_on_=true;
+bool Clock_Usable(){return validTime;}
+struct DateTime {int year,month,day,hour,minute,second;};
 namespace settings {
 constexpr int NIGHT_DIM_PCT=5;
 int nightMode(){return 0;}
@@ -44,7 +60,7 @@ struct Board {
   int dim=-1;
   bool lit=true;
   int displayOn(){return lit;}
-  void setDisplayOn(bool){}
+  void setDisplayOn(bool on){display_on_=on;}
   void setDim(int pct){dim=pct;}
   int dimLevel(){return dim;}
 };
@@ -62,10 +78,16 @@ void resetStorageUI(){++resets;}
 bool modal(){return ::modal;}
 }
 int settingsTaps;
-bool Radio_On(){return true;}
+enum class RadioState {Off,Playing};
+bool stream=true,localPlaying;
+int plays,stops;
+RadioState Radio_State(){return stream?RadioState::Playing:RadioState::Off;}
+bool Radio_On(){return stream;}
 int Radio_Station(){return 0;}
-void Radio_Play(int){assert(false);}
-void Radio_RampVolume(int){assert(false);}
+void Radio_Play(int){++plays;localPlaying=false;}
+void Radio_Stop(){++stops;}
+void Radio_SetVolume(int v){assert(v==30);}
+void Radio_RampVolume(int ms){assert(ms==60000);}
 bool pageInRing(int){return true;}
 int SettingsUi_CycleMin(){return 1;}
 int leaks, stirs, lastGesture, touch_travel_;
@@ -76,10 +98,14 @@ int touch_x0_,touch_y0_,touch_x_,touch_y_;
 uint32_t touch_down_ms_;
 constexpr int LONG_PRESS_MS=650,SWIPE_MIN_PX=50,VSWIPE_MIN_PX=34;
 void Apps_Touch(bool,int,int){++leaks;}
-bool consumeDown,display_on_=true;
+bool consumeDown;
 constexpr int LOW=0,PWR_PIN=1;
-int digitalRead(int){return 1;}
-struct FakeWake {bool off=false;bool touchAllowed(bool,uint32_t){return true;}} wake_;
+constexpr int BOOT_PIN=0,BUTTON_DEBOUNCE_MS=30,POWER_OFF_HOLD_MS=3000;
+bool pwr_armed_=true,pwr_held_;
+int pressed=-1,shutdowns;
+int digitalRead(int pin){return pressed!=pin;}
+void powerOff(){++shutdowns;}
+struct FakeWake {void shutdown(uint32_t){} bool off=false;bool touchAllowed(bool,uint32_t){return true;}} wake_;
 void deliberateWake(){display_on_=true;}
 
 // Deterministic ESP32 and storage inputs for the production sampler.
@@ -629,7 +655,7 @@ int main(){
   assert(drag(160,-100)==-1 && state.mode==Mode::Settings);
   pageTick();
   assert(Apps_FullScreen() && returnPage==Mode::Md349);
-  dimTick({12,0,1});
+  dimTick({2026,12,20,12,0,1});
   assert(banner_prompt && bannerOn() && !lowbatt_armed && board().dim==-1);
   auto tapRow=[](){poll(true,50,ROW_Y);poll(false,50,ROW_Y);};
   int taps=settingsTaps;
@@ -643,10 +669,10 @@ int main(){
   assert(cur==&APP_MD349 && md::libraryPage && md::lastIndex==7);
   assert(player::requests==requests && player::resets==resets);
   state.charging=true;
-  dimTick({12,0,2});
+  dimTick({2026,12,20,12,0,2});
   assert(!lowbatt_dim && lowbatt_armed && board().dim==-1);
   state.charging=false;
-  dimTick({12,0,3});
+  dimTick({2026,12,20,12,0,3});
   tapRow(); // MD-349 itself is full screen and hides the prompt.
   assert(banner_prompt && !lowbatt_dim && board().dim==-1);
   const App lamp={"lamp","Lamp","Lamp",nullptr,false,true};
@@ -662,9 +688,9 @@ int main(){
   pageTick();
   assert(!cur);
   state.charging=true;
-  dimTick({12,0,4});
+  dimTick({2026,12,20,12,0,4});
   state.charging=false;
-  dimTick({12,0,5});
+  dimTick({2026,12,20,12,0,5});
   assert(banner_prompt && bannerOn());
   tapRow();
   assert(!banner_prompt && lowbatt_dim && board().dim==20);
@@ -693,5 +719,92 @@ int main(){
   fclose(f);
   sample.valid=false;
   drawWeather();
+  {
+    using namespace displayAccess;
+    ui={}; boot_={}; touching_=isolate_=false;
+    engine={}; phase=Phase::Idle; ringing=priorityOverlay=radio_by_alarm=false;
+    tones=plays=stops=0;
+    state.mode=Mode::App;
+    display_on_=false;
+    alarm_on=true; alarm_h=23; alarm_m=35;
+    savePrefs();
+    DateTime at{2026,12,20,23,35,0};
+    auto acknowledge=[&](){
+      poll(true,100,100); poll(false,0,0);
+      assert(!ringing);
+      for(at.second=0;at.second<60;++at.second){tick(at);assert(!ringing);}
+      at.second=0;
+    };
+    // A01-A05, A09, A12, A15, A16. Keep an existing stream.
+    assert(displayTime::hour(23,false)==11 && !strcmp(displayTime::suffix(23,false)," PM"));
+    assert(displayTime::hour(23,true)==23);
+    for(int minute:{35,40,45,55}){
+      if(minute==55){tapClock(500,100);assert(!alarm_on);tapClock(500,100);}
+      for(int n=0;n<2 && alarm_m!=minute;++n) tapClock(570,130);
+      assert(alarm_m==minute);
+      at.minute=minute;
+      tick(at);
+      if(!ringing){fprintf(stderr,"Missed 23:%02d\n",minute);return 1;}
+      assert(ringing && display_on_ && !ui.locked && !radio_by_alarm);
+      nowMs+=12001; tick(at);
+      assert(tones==1 && !plays && !stops);
+      tones=0;
+      acknowledge();
+    }
+    // A20. Restore the persisted schedule and guard in the just-acknowledged minute.
+    tapClock(500,100); tapClock(500,100);
+    alarm_on=false; alarm_h=alarm_m=lastAlarmMinute=0;
+    loadAlarm(); tick(at);
+    assert(alarm_on && alarm_h==23 && alarm_m==55 && !ringing);
+    int writes=prefs.writes;
+
+    // A06, A10, A13, A19. Same time tomorrow under visible manual lock.
+    ++at.day;
+    state.mode=Mode::Weather;
+    accessAction(Sleep); accessAction(Wake);
+    tick(at); saverTick();
+    assert(ui.locked && ringing && presentation(state.mode)==Mode::Clock);
+    pressed=BOOT_PIN; checkButtons(nowMs); checkButtons(nowMs+=35);
+    pressed=-1; checkButtons(++nowMs); checkButtons(nowMs+=35);
+    tick(at); saverTick();
+    assert(ui.locked && display_on_ && !ringing && state.mode==Mode::Weather);
+    accessAction(Unlock);
+
+    // A07, A11, A14, A19. Automatic dark lock across midnight.
+    tapClock(500,125); tapClock(570,125);
+    ui.options.automatic=true; ui.options.delayIndex=0;
+    nowMs+=30001; tick(at);
+    assert(ui.locked && !display_on_);
+    at={2026,12,22,0,0,0};
+    validTime=false; tick(at); assert(!ringing);
+    validTime=true; tick(at);
+    assert(ringing && display_on_ && ui.locked);
+    pressed=PWR_PIN; checkButtons(nowMs);
+    pressed=-1; checkButtons(nowMs+=50); tick(at); saverTick();
+    assert(!ringing && !display_on_ && ui.locked && !shutdowns);
+    accessAction(Unlock);
+
+    // A08, A17, A18. Local playback yields to the alarm station request.
+    // No network or successful stream. The fallback must request tones.
+    stream=false; localPlaying=true;
+    tapClock(570,125); at.minute=5;
+    state.mode=Mode::Md349; engine.current=1;
+    tick(at); saverTick();
+    assert(!engine.current && ringing && presentation(state.mode)==Mode::Clock);
+    assert(!localPlaying && radio_by_alarm && plays==1);
+    nowMs+=12001; tick(at); assert(tones==1);
+    acknowledge(); saverTick();
+    assert(stops==1 && !radio_by_alarm && state.mode==Mode::Md349);
+    assert(prefs.writes==writes+3);
+
+    // Failed persistence must still suppress repeats in RAM. PWR hold retains shutdown.
+    prefs.fail=true; tapClock(570,125); at.minute=10;
+    tick(at); assert(ringing);
+    pressed=PWR_PIN; checkButtons(nowMs); checkButtons(nowMs+=3000);
+    pressed=-1; checkButtons(++nowMs);
+    assert(shutdowns==1 && ringing); // Fake powerOff records the call only.
+    acknowledge();
+    puts("Alarm A01-A20 scheduler, input, display, storage and audio requests passed.");
+  }
   puts("Settings, battery prompt, MD-349 lifecycle, saver pools, timing, contact and Snow motion passed.");
 }

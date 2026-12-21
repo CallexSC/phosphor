@@ -154,7 +154,7 @@ void SaverPreview()
 static bool ringing = false;
 static uint32_t ring_start_ms = 0, ring_beep_ms = 0;
 static bool radio_by_alarm = false;
-static int fired_day = -1;
+static uint32_t lastAlarmMinute = 0;
 #define ALARM_MAX_MS (30 * 60 * 1000UL)
 #define ALARM_RADIO_GRACE_MS 12000
 
@@ -1005,6 +1005,7 @@ void Gadget_Begin(uint16_t *canvas, I2cMasterBus *bus, void (*amp)(bool))
   alarm_on = prefs.getBool("al_on", false);
   alarm_h = prefs.getUChar("al_h", 7);
   alarm_m = prefs.getUChar("al_m", 30);
+  lastAlarmMinute = prefs.getUInt("al_last", 0);
   egg_set_s = constrain(prefs.getUShort("egg", 600), 0, 99 * 60);
   Radio_Begin(bus, amp);
   Radio_SetVolume(prefs.getUChar("volume", 30));
@@ -1221,10 +1222,15 @@ void Gadget_Tick(const DateTime &now)
   if (!startup::active()) hintTick();  // keep the full first-visit hint after boot
   dimTick(now);
   SettingsUi_Tick();
-  int day = now.year * 400 + now.month * 32 + now.day;
-  if (Clock_Usable() && alarm_on && !ringing && now.hour == alarm_h && now.minute == alarm_m && fired_day != day) {
-    fired_day = day;
-    startAlarm();
+  if (Clock_Usable() && alarm_on && !ringing && now.hour == alarm_h && now.minute == alarm_m) {
+    // Identify one local calendar minute, including across edits, repeated hours and restarts.
+    uint32_t day = now.year * 400u + now.month * 32u + now.day;
+    uint32_t occurrence = day * 1440u + now.hour * 60u + now.minute;
+    if (occurrence != lastAlarmMinute) {
+      lastAlarmMinute = occurrence;
+      startAlarm();
+      prefs.putUInt("al_last", occurrence);  // Keep the RAM guard even if storage is unavailable.
+    }
   }
   if (ringing) {
     uint32_t t = millis() - ring_start_ms;
