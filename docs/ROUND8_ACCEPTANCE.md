@@ -1,6 +1,6 @@
 # MD-349 consolidated physical acceptance
 
-See [Round 9B operator results](ROUND9B_ACCEPTANCE.md) for accepted recursive playback, SD recognition, navigation and marquee coverage. Empty folders, large catalogues and peak replacement memory remain open. Avoid pause tests pending [R10-A01](ROUND10_ACCEPTANCE.md).
+See [Round 9B operator results](ROUND9B_ACCEPTANCE.md) for accepted recursive playback, SD recognition, navigation and marquee coverage. Empty folders, large catalogues and peak replacement memory remain open. Use the corrected [Round 10 candidate](ROUND10_ACCEPTANCE.md) for pause tests and paused queue recovery.
 
 ## Original checklist
 

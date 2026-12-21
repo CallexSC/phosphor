@@ -1953,3 +1953,27 @@ Operator accepted development v2.0.3-107-gc498393 after independent review. Conf
 At 588c72a, audited the shared seven-pose cache, radio timing, DiagnosticsPanel, SDK heap semantics and allocation owners. See [Round 10 evidence and physical checklist](ROUND10_ACCEPTANCE.md), including high-priority R10-A01, a source-level pause buffer overrun requiring separate correction. Wavy02 readings of 95% internal and 24% external heap used during background playback warrant byte and DMA measurements. No confirmed percentage defect or leak.
 
 MSVC host tools/radio_preview.py and tools/radio_proposals.h produced five native VFD frames with fixed beat and EQ. Classic PNG unchanged, all differences confined to the slot. Visual approval pending. R10.1–7 audit and proposals only, R10.8 design only, R10.9 freeze frames only, R10.10 investigation only. Phase B, motion testing, builds and hardware checks pending. No firmware or asset changes. Retain §67 artifacts.
+
+## 69. Round 10 approval, implementation and verification
+
+Operator approved all four new designs, Random pool and session policy, naming and diagnostics after 71aeb46. Separately authorized R10-A01. Fixed pause bounds first at 08b91d3, then integrated R10.1–R10.10 at 134da1b. [Acceptance and allocation inventory](ROUND10_ACCEPTANCE.md). Visual approval covers stills. Source, host and both build gates passed. No Wavy02 validation of this revision yet.
+
+- Audio.cpp clears both buffers using tracked byte sizes. Guarded MSVC check_audio_pause.py passed for three source types. No allocation growth or codec changes. Retest on the corrected candidate, including paused recovery.
+- RadioFace.cpp preserves original geometry and reuses one packed cache. Radio.cpp advances a listening-session counter on fresh play. SettingsUi.cpp stores a separate ui/dancers byte only on successful Save. Classic defaults safely. Clipping in Gadget and ClockFaces protects long titles on new designs. No new frame buffer, task, timer, per-frame allocation or intentional PSRAM growth.
+- DiagnosticsPanel.h clarifies byte-addressable heaps and shows internal DMA free, minimum and largest. Diagnostics.cpp adds a paired numeric record at the existing cadence for both heap totals, external largest and DMA minimum. Percentage arithmetic retained with an invalid-sample guard. No allocation migration. Runtime heap, stack, timing and the earlier 95% reading require hardware measurements.
+- tools/radio_preview.py with production geometry matched all five approved PNGs byte for byte. Tested simulated beat, tempo, phase, stop, session retention, marquee, four themes and EN/TR. Supplemental MSVC probes compared all seven Classic masks to 588c72a, varied EQ and beat inputs from silence to high activity, checked 20 sessions, missing and all 256 persisted byte values and paired diagnostic masks. Native suite with pinned inputs passed including 77 RGB565 frames, settings Save/Cancel and write failure, percentage boundaries, keyboard ownership, alarm A01–A20, media and Agenda. Lab, ten regressions, browser JS, locations, compiler log, crash privacy and whitespace passed.
+
+Exactly two Windows PowerShell 5.1 builds of v2.0.3-111-g134da1b using build.ps1 -SkipLibraryInstall -LocalStartupGifs with pinned private inputs, protected first with -ProtectedKey 0. No retries or compiler warnings. Expected local artwork restriction and development ordinary NVS notices. Arduino CLI 1.6.0, ESP32 core 3.3.12, Python 3.14.6, esptool 5.7.0, U8g2 2.36.18, WiFiManager 2.0.17 and SensorLib 0.3.1 unchanged. Same OPI PSRAM and partitions. Byte deltas against §67 source c498393.
+
+| Mode | Sketch | Application | OTA remaining | Slot used | Compile / total s |
+|---|---:|---:|---:|---:|---:|
+| Protected | 2266366 (+3248) | 2266512 (+3248) | 2452080 | 48.03% | 526.36 / 533.06 |
+| Development | 2263034 (+3168) | 2263184 (+3168) | 2455408 | 47.96% | 524.12 / 531.83 |
+
+Both static RAM 126176 (+32), compiler remainder 201504. Assets 78 items, 1275184 B (+0), 20.27%, 5016272 B free. Both passed check_artifacts.py with local regeneration, partition checks, check_storage_elf.py, linked panic checks, expected storage mode, embedded revision and full/merged equality at 16777216 bytes. Development remains in build/. No archive, flash, provisioning, push or release. Round 7 remains separate.
+
+SHA-256 in order of firmware.ino.bin, phosphor-full.bin and shared assets.bin
+
+- Protected 43ab6b370ef279c8c6835ab90cb6f3bfdbe8c5d1fecb74fb6c3c81c868d73446 / d7061c4d645c9d01ae89ff9e3cdd6c7731a4a54f9e29d65bb9e5481f60931d39
+- Development e3037354267009ababcb2e541d37a9ce4f5b7ec50e9b279f169f93d374d224d1 / 0aa581d3e5bc3d67675dd9ae3192db2a90bfd2f38b02d7a1f8cc997e2eff726c
+- Assets 5056ef8ac6c3870f2fcdac1ab82593b0f383818ccb7a5fbd1d3563a95c84759e
