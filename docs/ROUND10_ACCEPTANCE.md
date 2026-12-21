@@ -119,3 +119,46 @@ Separate robustness issue for follow-up. openPrefs marks the handle open even if
 ### Paired physical comparison after separately authorized deployment
 
 Use the same Wavy02, Wi-Fi, volume, theme, track, card and station. Record version, uptime, foreground page and allocation errors. For every row capture internal and PSRAM capacity/free/minimum/largest and DMA free/minimum/largest in bytes, plus task margins. Use matched numeric pairs through at least one 30 s interval. Establish the original warm sequence M01 local, M02 explicit Stop, M03 radio, M04 explicit Stop. Cold boot for M05 connected idle, M06 same local file and M07 same file after repeated pause/resume with final state explicitly recorded. Add a separate verified Stop. Compare settled 30 s and 120 s readings, then repeat three cycles including both snow modes. Compare largest blocks independently of total free. Record new lows per boot and any dropout, failed allocation or downward trend. Keep release blocked pending adequate measured margins.
+
+## Independent Wavy02 baseline R10C (v2.0.3-114-g5f069ed)
+
+Owner captures, each with 280,168 B internal capacity. DMA is a subset, never additive.
+
+### 4.1 Internal RAM
+
+All memory quantities are in bytes.
+
+| ID | Workload | Used | Free | Minimum free | Largest block |
+|---|---|---:|---:|---:|---:|
+| R10C-M01 | Fresh boot, Wi-Fi connected, idle | 89% | 30,308 | 26,472 | 21,492 |
+| R10C-M02 | MD-349 playing | 91% | 24,716 | 24,120 | 16,372 |
+| R10C-M03 | MD-349 explicitly stopped | 89% | 30,308 | 24,120 | 21,492 |
+| R10C-M04 | 90s radio playing | 90% | 27,520 | 24,120 | 19,444 |
+| R10C-M05 | SYNTH radio playing | 90% | 27,472 | 24,120 | 18,420 |
+| R10C-M06 | Radio explicitly stopped | 89% | 30,152 | 24,120 | 21,492 |
+| R10C-M07 | MD-349 playing again | 91% | 24,552 | 24,120 | 16,372 |
+| R10C-M08 | MD-349 after repeated pause/resume | 91% | 24,552 | 24,120 | 16,372 |
+| R10C-M09 | MD-349 explicitly stopped again | 89% | 30,152 | 24,084 | 21,492 |
+| R10C-M10 | Cabin snow with background playback | 91% | 24,060 | 18,968 | 15,860 |
+| R10C-M11 | Snow globe with background playback | 91% | 24,108 | 18,968 | 15,860 |
+
+### 4.2 Internal DMA memory
+
+| ID | Free | Minimum free | Largest block |
+|---|---:|---:|---:|
+| R10C-M01 | 22,548 | 18,712 | 21,492 |
+| R10C-M02 | 16,956 | 16,360 | 16,372 |
+| R10C-M03 | 22,548 | 16,360 | 21,492 |
+| R10C-M04 | 19,760 | 16,360 | 19,444 |
+| R10C-M05 | 19,712 | 16,360 | 18,420 |
+| R10C-M06 | 22,392 | 16,360 | 21,492 |
+| R10C-M07 | 16,792 | 16,360 | 16,372 |
+| R10C-M08 | 16,792 | 16,360 | 16,372 |
+| R10C-M09 | 22,392 | 16,324 | 21,492 |
+| R10C-M10 | 16,300 | 11,208 | 15,860 |
+| R10C-M11 | 16,348 | 11,208 | 15,860 |
+
+
+Static recovery is reflected in roughly 11.6–12.1 KB more internal free across comparable historical workloads. Initial player DMA free rose from 4,884 to 16,956 B. First Stop exactly restores idle free. Radio Stop leaves a 156 B difference in both pools, stable after the next player cycle, insufficient evidence of a leak. Pause/resume leaves all six availability readings unchanged. Both Snow scenes retain about 24 KB internal free. Lowest DMA minimum 11,208 B, smallest current largest DMA block 15,860 B.
+
+Historical M01–M08 stand separately including unresolved M02/M08 attribution and missing comparable contiguous DMA data. These snapshots cannot establish long-term leak freedom, PSRAM lifetime, decoder ownership, audible continuity or causes of SYNTH or startup incidents. Acceptance remains open.
