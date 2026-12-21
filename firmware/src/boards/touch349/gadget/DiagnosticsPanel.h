@@ -24,6 +24,13 @@ static int page, offset;
 static bool fresh;
 static uint32_t sampled;
 struct Volume { uint32_t used, total; };
+// All three changing values belong to the same heap_caps_get_info snapshot.
+static bool validHeap(const multi_heap_info_t &info, uint32_t capacity)
+{
+  return capacity && info.total_free_bytes <= capacity &&
+         info.minimum_free_bytes <= info.total_free_bytes &&
+         info.largest_free_block <= info.total_free_bytes;
+}
 struct Data {
   int load[2];
   float chip;
@@ -82,14 +89,14 @@ static void sample()
     multi_heap_info_t info{};
     heap_caps_get_info(&info, caps);
     uint32_t total = heap_caps_get_total_size(caps);
-    data.heap = info.total_free_bytes<=total ? Volume{total - info.total_free_bytes, total} : Volume{};
+    data.heap = validHeap(info,total) ? Volume{total - info.total_free_bytes, total} : Volume{};
     data.minimum = info.minimum_free_bytes;
     data.largest = info.largest_free_block;
     if (page == Ram) {
       constexpr uint32_t dma = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
       heap_caps_get_info(&info,dma);
       uint32_t capacity = heap_caps_get_total_size(dma);
-      data.dmaValid = capacity && info.total_free_bytes<=capacity;
+      data.dmaValid = validHeap(info,capacity);
       data.dmaFree = info.total_free_bytes;
       data.dmaMin = info.minimum_free_bytes;
       data.dmaLargest = info.largest_free_block;

@@ -416,6 +416,9 @@ void recursivePlayback(){
   CHECK(listing().tree==TreeResult::LimitReached && stops==before && snapshot().count==5);
   rejectNext=true;all();
   CHECK(playing && listing().tree==TreeResult::Missing && snapshot().count==5 && snapshot().index==3);
+  act(Action::Toggle); CHECK(snapshot().mode==Mode::Paused);
+  rejectNext=true;all();
+  CHECK(!rejectNext && snapshot().mode==Mode::Paused && snapshot().count==5 && snapshot().index==3);
   all();CHECK(playing && snapshot().count==3 && !strcmp(snapshot().name,"01.mp3"));
   library();first();CHECK(listing().active==0);
   all();CHECK(snapshot().count==2 && playing);

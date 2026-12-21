@@ -65,14 +65,14 @@ src = "\n".join([
     bool RetroPicture_Draw(const char*){return false;}
     bool RetroWorld_Draw(){return false;}
     int Radio_Volume(){return 30;}
-    String Radio_Title(){return longTitle ? "Long radio station track information to test scrolling text" : "Night Drive - Afterglow";}
+    String Radio_Title(){return longTitle ? "Very Long Artist and Collaborators - Long radio station track information to test scrolling text" : "Night Drive - Afterglow";}
     String two(int){return "08";}
     String hhmm(int){return "21:45";}
     void drawVolumeBar(int,int){}
     void screen(){
       int now=0,st=7,volume_shown_ms=0,VOLUME_SHOW_MS=0;
       auto rs=Radio_State();
-      struct {String name;int group;} s{"NEON FM",3};
+      struct {String name;int group;} s{longTitle?"VERY LONG INTERNATIONAL RADIO STATION NAME FM":"NEON FM",3};
       String gname=settings::group(s.group).key;
     """,
     part("Gadget.cpp","  if (theme::current() != theme::VFD) {\n    if (theme::current() == theme::AMIGA) {\n      if (!RetroPicture_Draw(\"radio_amiga", "// The sky over"),

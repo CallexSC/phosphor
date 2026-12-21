@@ -284,6 +284,12 @@ int main(){
   assert(diagnostics::percent({0,1})==0 && diagnostics::percent({UINT32_MAX,UINT32_MAX})==100);
   assert(diagnostics::percent({959,1000})==95 && diagnostics::percent({1,3})==33);
   invalidHeap=true;
+  assert(!diagnostics::validHeap({0,0,0},0));
+  assert(diagnostics::validHeap({0,0,0},100));
+  assert(diagnostics::validHeap({100,100,100},100));
+  assert(!diagnostics::validHeap({101,0,0},100));
+  assert(!diagnostics::validHeap({50,51,10},100));
+  assert(!diagnostics::validHeap({50,10,51},100));
   diagnostics::selectPage(diagnostics::Ram); diagnostics::sample();
   assert(!diagnostics::data.dmaValid && !diagnostics::data.heap.total);
   diagnostics::selectPage(0); invalidHeap=false;

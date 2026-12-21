@@ -19,9 +19,11 @@ src = r"""
 #include <cstring>
 #include <memory>
 
-#define xSemaphoreTake(...) true
+bool available=true,held=false;
+bool take(){assert(!held);return held=available;}
+#define xSemaphoreTake(...) take()
 #define pdTRUE true
-#define xSemaphoreGive(...)
+#define xSemaphoreGive(...) do {assert(held);held=false;} while(0)
 enum {AUDIO_LOCALFILE=1,ST_WEBSTREAM,ST_WEBFILE};
 struct Buffer {
 
@@ -45,17 +47,31 @@ SIZES
 bool pauseResume() PAUSE
 }
 int main(){
+  m_dataMode=AUDIO_LOCALFILE;
+  m_f_running=true;
+  assert(pauseResume() && !m_f_running && !held);
+  assert(pauseResume() && m_f_running && !held);
   for(int mode=1;mode<=3;mode++){
     m_dataMode=m_streamType=mode;
     m_validSamples=123;
     m_f_running=true;
     ALLOC
     assert(m_outBuff.allocated_size==16384 && m_samplesBuff48K.allocated_size==262144);
-    assert(pauseResume() && !m_f_running && !m_validSamples);
-    m_outBuff.verify(0); m_samplesBuff48K.verify(0);
-    ALLOC
-    assert(pauseResume() && m_f_running);
+    auto *out=m_outBuff.get(), *samples=m_samplesBuff48K.get();
+    available=false;
+    assert(!pauseResume() && m_f_running && m_validSamples==123 && !held);
     m_outBuff.verify(0x55); m_samplesBuff48K.verify(0x55);
+    available=true;
+    for(int i=0;i<32;++i){
+      memset(out,1,m_outBuff.allocated_size);
+      memset(samples,1,m_samplesBuff48K.allocated_size);
+      m_validSamples=123;
+      assert(pauseResume() && !m_f_running && !m_validSamples && !held);
+      m_outBuff.verify(0); m_samplesBuff48K.verify(0);
+      assert(pauseResume() && m_f_running && !held);
+      assert(out==m_outBuff.get() && samples==m_samplesBuff48K.get());
+      m_outBuff.verify(0); m_samplesBuff48K.verify(0);
+    }
   }
 }
 """.replace("CLEAR",clear).replace("SIZES",sizes).replace("PAUSE",pause).replace("ALLOC",alloc)
