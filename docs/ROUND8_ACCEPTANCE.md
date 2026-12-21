@@ -1,0 +1,11 @@
+# MD-349 consolidated physical acceptance
+
+All checks pending. Record board, revision, build mode, theme, language, card and results. Use disposable media and synthetic names. Retain every earlier open check including [Round 13 alarm and lock retests](ROUND13_ACCEPTANCE.md) and [Round 12 diagnostics](ROUND12_ACCEPTANCE.md). Keep private artwork local.
+
+- [ ] **MD01–05** Start a track, tap Library, descend at least two folders, scroll and return with Player. Reopen at the same rows. Enter a child beyond entry 64 and use Parent to find it again. Check Root, Refresh, page keys, index and cancellation. Reboot should clear the session.
+- [ ] **MD06–10** Put identically named tracks in two folders. Check the playing and paused markers only on the correct path. Browse the other folder and return without a skip, pause or restart. Check volume keys and swipes, previous and next, natural end across pages, repeat one, repeat all and shuffle against the original folder and separately the index. Select a different track and verify queue transfer.
+- [ ] **MD11–12** Try empty, unsupported-only, deep and large folders, scrolling long names, invalid files and stale index entries. Check missing tracks leave active playback alone. With playback stopped test index create, update and rebuild on disposable media.
+- [ ] **MD13–15** Check absent card, safe eject, removal during read-only browsing, playing and paused, then retry with the same and a different card. Verify decoder shutdown, no stale rows or automatic restart, refreshed statistics and recovery. Avoid removal during writes.
+- [ ] **MD16–19** Change pages, shortcut into Settings and back, run both savers, sleep, lock and wake. Check continuity and no stray input. Test radio takeover and alarm interruption, tone fallback, dismissal, volume restoration and no automatic local resume.
+- [ ] **MD20** Repeat navigation and recovery in English and Turkish across themes. Inspect glyphs, truncated names, scrolling, hit targets and edge gestures on glass.
+- [ ] During long playback repeat scans, EOF, page transitions and remounts. Record audible glitches, worst response times, heap, largest blocks, PSRAM, DMA, task stack margins and allocation failures before, during and after cleanup. Keep unresolved issues open for qualification.

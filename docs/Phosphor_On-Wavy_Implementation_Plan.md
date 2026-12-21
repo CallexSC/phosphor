@@ -1,6 +1,7 @@
 # Phosphor — On-Wavy Implementation Plan
 
-**Date:** 20 December 2026  
+**Date:** 21 December 2026
+
 **Baseline:** v2.0.3-71-g9dd16f7; Round 5 development firmware physically accepted (28/28 checks). Protected hardware qualification remains outstanding.
 
 ## Execution order
@@ -10,10 +11,16 @@
 | 1 | 6 | Navigation and everyday usability |
 | 2 | 11 | Hackers startup personalization |
 | 3 | 12 | Diagnostics and physical acceptance corrections |
-| 4 | 8 | MD-349 usability |
-| 5 | 9 | Agenda usability |
-| 6 | 10 | Radio personalization and CAT |
-| 7 | 7 | Battery and power management |
+| 4 | 13 | Display, access control and alarm correction |
+| 5 | 8 | MD-349 usability |
+| 6 | 9A | Agenda readability and navigation |
+| 7 | 9B | Agenda appointment management |
+| 8 | 10 | Radio personalization and CAT |
+| 9 | 7 | Battery and power management |
+| 10 | Consolidated physical acceptance | All pending checks and retests |
+| 11 | Golden master qualification | Separate approval required |
+
+The operator authorized Round 8 without an intermediate flash. Carry physical checks forward unless a genuine hardware dependency, significant regression or unresolved feasibility issue requires earlier testing. Stop after Round 8 pending separate authorization.
 
 Round numbers are retained for traceability. Completion of all rounds before Christmas is not mandatory.
 
@@ -65,7 +72,7 @@ Wavy02 confirmed the Round 6 Settings shortcuts, including during radio and MD-3
 - R12.8–12 cover BOOT debounce, localized themed brightness, GitHub legibility and compatibility mapping to Classic.
 - R12.13 requires regression, dual-build and artifact verification plus [Wavy02 acceptance](ROUND12_ACCEPTANCE.md). Record results in DEVNOTES §52. Preserve the local artwork restriction.
 
-Round 12 corrections retire BOOT reset and cache storage statistics. Independent Round 13 covers display and access control. See DEVNOTES for progress. Wavy02 acceptance and separate direction are required before Round 8. After Round 13 acceptance the order is 8 → 9A → 9B → 10 → 7 → golden master qualification.
+Round 12 corrections retire BOOT reset and cache storage statistics. Independent Round 13 covers display and access control. See DEVNOTES for progress. The updated execution order above supersedes the intermediate hardware gate.
 
 Round 12 corrections reached host checkpoint 54abe22. See DEVNOTES §§53–55.
 
@@ -73,7 +80,7 @@ Round 12 corrections reached host checkpoint 54abe22. See DEVNOTES §§53–55.
 
 Source 6d940e1 with input correction 7102160 passed host tests, production rendering and both local firmware builds. Includes BOOT gestures, backlight-off locking, themed swipe, optional BOOT double-click, brightness, auto-lock and Personal settings. Wavy02 passed the tested display controls. The repeated alarm failure blocks golden master approval. See [corrective acceptance](ROUND13_ACCEPTANCE.md) and DEVNOTES §57.
 
-PIN protection and recovery remain unavailable pending resolution of §54. No recovery code, enrollment or Secure Boot work. Preserve the separate hardware and release gates. Stop before Round 8.
+PIN protection and recovery remain unavailable pending resolution of §54. No recovery code, enrollment or Secure Boot work. Preserve the separate hardware and release gates. See the alarm correction below.
 
 ## Lab Round 8 — MD-349 usability
 
@@ -87,6 +94,8 @@ PIN protection and recovery remain unavailable pending resolution of §54. No re
 | R8.6 | Highlight currently playing track |
 | R8.7 | Preserve playback while browsing |
 | R8.8 | Verify shuffle, repeat, SD removal and background playback |
+
+R8.1–R8.8 passed source, host and dual-build verification at e440edd. Session-only navigation preserves the playback source. See DEVNOTES §58 for production-renderer previews, costs and simulated coverage. [Physical acceptance](ROUND8_ACCEPTANCE.md) remains open. Stop before 9A.
 
 Keep new codecs and broader format compatibility outside this round. Preserve volume controls and existing playback functionality.
 
@@ -190,6 +199,7 @@ Voltage recovery after shutdown and rest: +40 mV. Green status LED remains lit w
 | Secure Boot and full flash encryption | Deferred until public release preparation; preserve owner-controlled USB reflashing |
 | Irreversible eFuse provisioning | Requires separate explicit approval |
 | Upstream move reminder | Deferred review; no confirmed regression |
+| MD-349 hardware follow-up | Measure large-folder scan latency under decode, PSRAM recovery and rapid card changes during [consolidated acceptance](ROUND8_ACCEPTANCE.md). Revisit scheduling only if measurements warrant it. |
 | Additional codecs and M4A compatibility | Separate media compatibility work |
 | Release qualification | Separate physical testing, regression and release approval |
 
@@ -208,6 +218,7 @@ BOOT ownership and recovery semantics; gesture coexistence with player volume; H
 - [x] Reproduce the missed 23:40 alarm after a successful 23:35 touch dismissal on the original scheduler.
 - [x] Trace the date-only guard to pre-Round 13 firmware. In 1d4a10d, remember the last scheduled local minute across acknowledgement, edits, toggles and restart.
 - [x] Run A01–A20 with simulated time, inputs, storage and audio. Exercise lit, dark, locked and saver states and all acknowledgement paths.
-- [ ] Independently review the diff and repeat [alarm acceptance on Wavy02](ROUND13_ACCEPTANCE.md). Verify real sound, wake, recurrence and restoration. Turkish localization and extended endurance testing remain pending.
+- [x] Independent alarm correction diff review passed per operator.
+- [ ] Repeat [alarm acceptance on Wavy02](ROUND13_ACCEPTANCE.md). Verify real sound, wake, recurrence and restoration. Turkish localization and extended endurance testing remain pending.
 
-Stop at the corrective checkpoint. Round 8 requires separate operator direction.
+Round 8 authorization supersedes the previous stop. Physical alarm acceptance remains open.

@@ -1773,3 +1773,37 @@ Compiler RAM remainder 202688 B. Assets unchanged at 78 items, 1275184 B with 50
 | Both assets.bin | `3c168b78a6200927fbfd5f40b11de2715cf39b23a6e970bbcad8df28412d6dd9` |
 
 Pending independent diff review, [Wavy02 retest](ROUND13_ACCEPTANCE.md), physical sound, lock and restart checks, endurance and runtime measurements. Golden master remains blocked. Local artwork redistribution remains uncleared. No push, deployment, enrollment or provisioning. Stop before Round 8 pending separate direction.
+
+## 58. Lab Round 8 — MD-349 usability (2026-12-21)
+
+Started clean at a1e223c on christmas-2026. Operator confirmed independent review of the Round 13 alarm correction and authorized Round 8 without flashing. The current handoff supersedes the old stop and reading requirement. Physical alarm acceptance remains pending.
+
+### R8.1–8 source and verification
+
+- The radio task owns the decoder and FAT operations. Previously Md349.cpp offered a single deck cursor plus a catalog menu. LocalPlayer.cpp halted the engine before moving the same catalog used by EOF, repeat and shuffle. Leaving the app already preserved playback. Radio takeover, alarm policy, Settings shortcuts, saver, access and storage owners remain unchanged.
+- e440edd separates the three-row library from the transport. MediaCard and LocalPlayer headers and implementations retain the browser page and window for the mounted session across Player, app exit and EOF. Parent ranks the child again to restore its window, including beyond the first page. Root rereads at the top. No history writes. Explicit deck folder changes, index maintenance, shutdown, faults and remount invalidate browser state. No reboot restoration.
+- Only a fresh track selection transfers the idle page to the deck, subject to radio intent. Exact paths distinguish repeated leaves. Stale rows are rejected by revision, missing tracks show a warning and missing directories fall back to root. Manual playing transport skips folders within the existing page wrap. Automatic sequencing, repeat and shuffle retain the active source. Index writes require stopped playback. Card failures during browsing return to the worker for decoder stop before unmount. There is still no card-detect pin. Detection depends on probes or I/O errors, so use safe eject before swapping.
+- One extra catalog allocated lazily in PSRAM, 22,324 B requested by openBrowser in the development ELF (0x5700 + 52), capped at 32 KiB including 64 records. Reused across navigation, freed with browser invalidation. Only idle metadata and entries copy, excluding FAT handle storage. Allocation failure leaves the player usable and prompts library re-entry. No additional task, font, asset, dependency or persistent store. A fixed three-row snapshot with folder and names costs 1,020 B in that ELF plus temporary copies on existing stacks. Streaming browser steps check elapsed time after each entry and yield after four entries or 1 ms. Individual FAT calls can take longer. No render-time enumeration. Runtime peaks, fragmentation, stack margins and audio timing remain unmeasured.
+- tools/check_native.py and tools/media_contracts.cpp exercise production media, player, MD-349 gestures and VFD drawing with simulated FAT, decoder, radio, clock and level data. MD01–15 and MD20 cover folder and player transitions, page restoration, duplicate names, stale taps, long and empty entries, replacement, read faults, volume, repeat and shuffle. Existing pagination, 10,000-track index, corruption and write-failure tests passed. MD16–19 combine actual app exit/re-entry with the separate saver fixture for page, shortcut, lock, display and alarm routing. Alarm A01–A20 passed. Continuous audio still needs a device test.
+- Six 640 × 172 PNGs from the actual renderer are local in `.git/round8-previews/md349-*.png`. Set PHOSPHOR_PREVIEWS to an output directory before running python -B tools/check_native.py to regenerate. The run with PHOSPHOR_TEST_GIFS also matched all 77 private startup frames at RGB565 precision. Passed check_lab.py, all 10 check_regressions.py tests, check_locations.js, check_agenda.js, check_compiler_log.ps1 and whitespace checks.
+
+### Firmware v2.0.3-94-ge440edd
+
+Windows PowerShell 5.1 build.ps1 -SkipLibraryInstall -LocalStartupGifs with the pinned private inputs, protected first with -ProtectedKey 0, development second. One successful build each. Same tools as §57. Deltas from each corresponding §57 configuration in bytes.
+
+| Mode | Sketch | Application | OTA remaining | Static RAM | Compile / total s |
+|---|---:|---:|---:|---:|---:|
+| Protected | 2242194 (+6632) | 2242336 (+6624) | 2476256 (−6624) | 126072 (+1080) | 519.85 / 526.79 |
+| Development | 2238850 (+6616) | 2238992 (+6608) | 2479600 (−6608) | 126072 (+1080) | 515.41 / 522.37 |
+
+Application growth covers independent navigation, rendering and localization. The fixed listing accounts for 1020 of 1080 additional static bytes. Compiler RAM remainder 201608 B. Assets unchanged at 78 items and 1275184 B with 5016272 B free. Both payloads after the revision header match the starting development pack. No compiler warnings. Expected private artwork and ordinary development NVS warnings only. Both passed check_artifacts.py with local regeneration, crash privacy, check_storage_elf.py, mode and embedded revision checks and 16777216 B merged/full equality. Development output remains in build/. No additional firmware archives.
+
+| SHA-256 | Value |
+|---|---|
+| Protected firmware.ino.bin | `76421168de3807510afd62e6f89150ebae4a5bc97d7217cd8007bc0f688764b0` |
+| Protected phosphor-full.bin | `76fb1e55ff31a0e44a791259484fe16887dd23671c76c5b346eab9782d936416` |
+| Both assets.bin | `394263be9d7c6b51dcc45e21b8c141cd6b828bf57b92bfc2eb4b6b9902d237f1` |
+| Development firmware.ino.bin | `55997f40c196850b173802d58a72200b1f42ec3dea3376a5344970adc93a65f4` |
+| Development phosphor-full.bin | `8851fd115b27aba150d0ab7c653299b81c5a31746bb0137a5d31cfe0368d87a9` |
+
+[Consolidated acceptance](ROUND8_ACCEPTANCE.md) remains pending along with earlier open hardware, alarm, security and release gates. Local artwork redistribution remains uncleared. No flashing, provisioning, release or push. Stop here. Round 9A needs separate operator authorization.
