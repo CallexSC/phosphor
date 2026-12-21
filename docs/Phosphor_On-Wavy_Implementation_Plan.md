@@ -2,7 +2,16 @@
 
 **Date:** 21 December 2026
 
-**Baseline:** v2.0.3-71-g9dd16f7; Round 5 development firmware physically accepted (28/28 checks). Protected hardware qualification remains outstanding.
+**Baseline:** v2.0.3-71-g9dd16f7; Round 5 development firmware physically accepted (28/28 checks). Protected hardware qualification remains outstanding. Hardware baseline: The Waveshare ESP32-S3 Touch LCD 3.49 has 8 MiB PSRAM. The existing OPI PSRAM configuration is intentional and correct.
+
+Confirmed hardware baseline
+- ESP32-S3, revision 0.2
+- 16 MiB flash
+- 8 MiB PSRAM
+- OPI PSRAM configuration
+- 640 × 172 touchscreen
+- ES8311 audio codec
+- Mono speaker, microSD and RTC
 
 ## Execution order
 

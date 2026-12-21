@@ -4,6 +4,17 @@
 **Target:** Waveshare ESP32-S3-Touch-LCD-3.49 V2, Case A  
 **Branch:** `christmas-2026`
 
+## HARDWARE BASELINE
+
+Confirmed hardware baseline
+- ESP32-S3, revision 0.2
+- 16 MiB flash
+- 8 MiB PSRAM
+- OPI PSRAM configuration
+- 640 × 172 touchscreen
+- ES8311 audio codec
+- Mono speaker, microSD and RTC
+
 ## 1. Mission and source of truth
 
 Implement the approved custom Phosphor firmware for three Christmas gifts using one firmware image with independent runtime configuration. Prioritize secure, reliable offline operation and Wi-Fi management, then the MD-349 local audio player, then appointments if time permits. The device requiring international shipment takes priority; appointments must not delay shipping. Preserve all existing working Phosphor functionality, GPL-3.0 attribution and license obligations.
