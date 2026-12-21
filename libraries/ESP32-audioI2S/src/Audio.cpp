@@ -3040,29 +3040,18 @@ size_t Audio::process_m3u8_ID3_Header(uint8_t* packet) {
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
 uint32_t Audio::stopSong() {
-    // Local file lifetime belongs to the task feeding loop(). A decoder
-    // failure requests stop, never closes FAT handles during a read.
-    bool local = m_dataMode == AUDIO_LOCALFILE;
-    if (local && xTaskGetCurrentTaskHandle() == m_audioTaskHandle) {
+    // Owner order: optional recursive connection lock, then decoder mutex.
+    // Decoder never takes the connection lock or waits on itself. Leave
+    // file/socket close and destruction to the owner even after decode errors.
+    if (xTaskGetCurrentTaskHandle() == m_audioTaskHandle) {
         m_f_running = false;
         return 0;
     }
-    if (local) xSemaphoreTake(mutex_audioTask, portMAX_DELAY);
-    m_f_lockInBuffer = true; // wait for the decoding to finish
-    uint8_t maxWait = 0;
-    while (m_f_audioTaskIsDecoding) {
-        vTaskDelay(1);
-        maxWait++;
-        if (maxWait > 100) break;
-    } // in case of error wait max 100ms
+    while (xSemaphoreTake(mutex_audioTask, portMAX_DELAY) != pdTRUE) vTaskDelay(1);
+    m_f_running = false;
+    m_f_stream = false;
     uint32_t currTime = getAudioCurrentTime();
-    if (m_f_running) {
-        m_f_running = false;
-        if (m_client->connected()) {
-            info(*this, evt_info, "Closing web file \"%s\"", m_lastHost.c_get());
-            m_client->stop();
-        }
-    }
+    if (m_client && m_client->connected()) m_client->stop();
     // A paused or failed local file still owns a descriptor.
     if (m_audiofile) m_audiofile.close();
     memset(m_filterBuff, 0, sizeof(m_filterBuff)); // Clear FilterBuffer
@@ -3075,7 +3064,9 @@ uint32_t Audio::stopSong() {
     m_streamType = ST_NONE;
     m_playlistFormat = FORMAT_NONE;
     m_f_lockInBuffer = false;
-    if (local) xSemaphoreGive(mutex_audioTask);
+    m_plCh.count = 0;
+    if (audio_source_stopped) audio_source_stopped();
+    xSemaphoreGive(mutex_audioTask);
     return currTime;
 }
 // —————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————————
@@ -7326,22 +7317,14 @@ void Audio::audioTask() {
 }
 
 void Audio::performAudioTask() {
-    if (!m_f_running) return;
-    if (!m_f_stream) return;
-    if (m_codec == CODEC_NONE) return; // wait for codec is  set
-    if (m_codec == CODEC_OGG) return;  // wait for FLAC, VORBIS or OPUS
+    if (!m_f_running || !m_f_stream) return;
     if (xSemaphoreTake(mutex_audioTask, pdMS_TO_TICKS(300)) != pdTRUE) return;
-    if (!m_f_running || m_dataMode == AUDIO_LOCALFILE) {
-        // At most one local decode/output step per lock acquisition.
-        if (m_f_running) playAudioData();
-        xSemaphoreGive(mutex_audioTask);
-        return;
+    // Revalidate after waiting. One bounded output step also lets Stop
+    // acquire the mutex if I2S repeatedly consumes zero bytes.
+    if (m_f_running && m_f_stream && m_codec != CODEC_NONE && m_codec != CODEC_OGG) {
+        if (m_dataMode != AUDIO_LOCALFILE && m_validSamples) playChunk();
+        else playAudioData();
     }
-    while (m_validSamples) {
-        vTaskDelay(20 / portTICK_PERIOD_MS);
-        playChunk();
-    } // I2S buffer full
-    playAudioData();
     xSemaphoreGive(mutex_audioTask);
 }
 uint32_t Audio::getHighWatermark() {

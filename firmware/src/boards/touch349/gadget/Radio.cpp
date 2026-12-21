@@ -38,7 +38,7 @@ uint32_t Radio_Session() { return listeningSession.load(); }
 static volatile int want_station = 3;
 static volatile int station = 3;
 static char want_url[256] = "", url_cur[256] = "";  // set by the UI thread, copied by the radio task
-static volatile RadioState rstate = RadioState::Off;
+static std::atomic<RadioState> rstate{RadioState::Off};
 static volatile int volume_pct = 60;
 static volatile uint32_t ramp_start_ms = 0, ramp_ms = 0;
 
@@ -395,6 +395,8 @@ void Radio_Beep(ToneSource source, int hz, int ms, int count, int gap_ms)
 }
 
 static std::atomic<bool> decoded{false};
+// Under the decoder mutex, including library-internal reconnects.
+void audio_source_stopped() { decoded.store(false); }
 // Called by the audio library with every decoded block (48 kHz stereo, after volume).
 void audio_process_i2s(int16_t *outBuff, int32_t validSamples, bool *continueI2S)
 {
@@ -435,7 +437,6 @@ static void connect(int idx)
   xSemaphoreGive(title_mx);
   amp(true);
   if (!audio->connecttohost(url_cur)) Diag_Event(DiagEvent::RadioConnectFail);
-  decoded.store(false); // discard progress from the previous source
 }
 
 static bool ownsStream(RadioState state)
@@ -508,7 +509,10 @@ static void radioTask(void *)
       portENTER_CRITICAL(&commandLock);
       bool play = want_on.load();
       int selected = want_station;
-      if (play) memcpy(url_cur, want_url, sizeof(url_cur));
+      if (play) {
+        memcpy(url_cur, want_url, sizeof(url_cur));
+        rstate = RadioState::Connecting;
+      }
       cmd_pending = false;
       portEXIT_CRITICAL(&commandLock);
       if (play) {
@@ -666,8 +670,10 @@ void Radio_Toggle()
 }
 
 RadioState Radio_State() { return cmd_pending ? (want_on ? RadioState::Connecting : RadioState::Off) : (RadioState)rstate; }
-bool Radio_Busy() { return want_on || localSound; }
-bool Radio_On() { return want_on; }
+// want_on retains the listening session through exhaustion. Pending
+// commands (including Stop) and draining still own the engine.
+bool Radio_On() { return want_on && Radio_State() != RadioState::Failed; }
+bool Radio_Busy() { return cmd_pending || draining || localSound || ownsStream(rstate) || Radio_On(); }
 int Radio_Station() { return station; }
 
 String Radio_Title()

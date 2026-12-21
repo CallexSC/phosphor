@@ -51,6 +51,26 @@ with tempfile.TemporaryDirectory() as work:
     for flags in ([], ["/DPHOSPHOR_REQUIRE_PROTECTED_NVS"]):
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
+    vendor = body(root / "libraries/ESP32-audioI2S/src/Audio.cpp")
+    def segment(s, start, end):
+        return s[s.index(start):s.index(end, s.index(start))]
+    watch = segment(radio, "if (decoded.exchange", "\n    }\n    if (beepActive")
+    lifecycle = (root / "tools/audio_transition.cpp").read_text()
+    for key, code in {
+        "STATE": enum + segment(radio,"static std::atomic<bool> cmd_pending","static volatile int volume_pct")
+            + "\n" + segment(radio,"#define STALL_RECONNECT_MS","#define AMP_OFF")
+            + body(gadget/"RadioDancers.h"),
+        "PCM": segment(radio,"static std::atomic<bool> decoded","// ---------- stream"),
+        "ENGINE": segment(vendor,"uint32_t Audio::stopSong()", "\n}") + "\n}\n"
+            + segment(vendor,"void Audio::performAudioTask()", "uint32_t Audio::getHighWatermark"),
+        "COMMANDS": segment(radio,"static void connect(int","void Radio_Drain()")
+            + segment(radio,"void Radio_Play(int","String Radio_Title()"),
+        "POLL": commands + "if(ownsStream(rstate)){"+watch+"}",
+    }.items():
+        lifecycle = lifecycle.replace("// "+key,code)
+    Path(work,"test.cpp").write_text(lifecycle,encoding="utf-8")
+    subprocess.run(args,cwd=work,check=True)
+    subprocess.run([Path(work,"test.exe")],cwd=work,check=True,timeout=10)
     snow = body(gadget / "Snowglobe.cpp")
     diag = body(core / "Diagnostics.cpp")
     queue = body(core / "Diagnostics.h") + "\n" + diag[:diag.index("bool emit(")] + "}\n"

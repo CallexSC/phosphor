@@ -332,7 +332,7 @@ static int tempo_set = 1;  // 0 slow, 1 steps, 2 fast; with a little hysteresis
 static radioDancers::Style currentDancers()
 {
   auto &s = radioDancers::selection;
-  return s.saved==radioDancers::Random ? s.active(Radio_On(), Radio_Session()) : s.saved;
+  return s.saved==radioDancers::Random ? s.active(Radio_On() || Radio_State()==RadioState::Failed, Radio_Session()) : s.saved;
 }
 
 int RadioFace_TextEnd(int original)

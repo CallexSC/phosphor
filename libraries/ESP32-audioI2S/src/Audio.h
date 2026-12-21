@@ -35,6 +35,7 @@
     #define I2S_GPIO_UNUSED -1 // = I2S_PIN_NO_CHANGE in IDF < 5
 #endif
 
+extern __attribute__((weak)) void audio_source_stopped();
 extern __attribute__((weak)) void audio_process_i2s(int16_t* outBuff, int32_t validSamples, bool* continueI2S); // record audiodata or send via BT
 extern char                       audioI2SVers[];
 class Decoder; // prototype
@@ -441,7 +442,7 @@ class Audio {
     bool     m_f_unsync = false;         // set within ID3 tag but not used
     bool     m_f_exthdr = false;         // ID3 extended header
     bool     m_f_ssl = false;
-    bool     m_f_running = false;
+    std::atomic<bool> m_f_running{false};
     bool     m_f_firstCall = false;         // InitSequence for processWebstream and processLokalFile
     bool     m_f_firstLoop = false;         // InitSequence in loop()
     bool     m_f_firstCurTimeCall = false;  // InitSequence for calculateAudioTime
@@ -464,7 +465,7 @@ class Audio {
     bool     m_f_commFMT = false;           // false: default (PHILIPS), true: Least Significant Bit Justified (japanese format)
     bool     m_f_audioTaskIsRunning = false;
     bool     m_f_allDataReceived = false;
-    bool     m_f_stream = false;       // stream ready for output?
+    std::atomic<bool> m_f_stream{false};       // stream ready for output?
     bool     m_f_decode_ready = false; // if true data for decode are ready
     bool     m_f_eof = false;          // end of file
     bool     m_f_lockInBuffer = false; // lock inBuffer for manipulation
