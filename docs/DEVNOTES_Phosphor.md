@@ -1887,3 +1887,22 @@ R9.4/5/7/8 host checkpoint. Agenda.cpp adds Manage for all rows, including past 
 ## 63. Round 9B deletion and offline persistence
 
 R9.6/9 host checkpoint following bca5a95. Confirm against the saved record, reject stale generations, retain drafts on failure and require redraw between screens. Native tests passed for title bounds, sorting, confirmation, cancellation, stale input, repeated taps, failed rename and offline reopen after deletion. Geometry regression now checks both keyboard callers and the shared index. Firmware and physical checks pending.
+
+## 64. Combined Round 9B firmware verification
+
+From 046909d including 9a2eac5. Source 5833ce3, v2.0.3-103-g5833ce3. Native tests including A01–A20, MD-349 failures, dispatcher, Agenda and all 77 RGB565 frames passed. Lab, ten regressions, location and browser JS, compiler log and whitespace checks passed. Windows PowerShell build.ps1 -SkipLibraryInstall -LocalStartupGifs with pinned local inputs, protected first with -ProtectedKey 0. Two builds, no retries. Same OPI PSRAM configuration and partitions. Expected local artwork and ordinary development NVS notices. Deltas from §60 in bytes.
+
+| Mode | Sketch | Application | OTA remaining | Compile / total s |
+|---|---:|---:|---:|---:|
+| Protected | 2260554 (+16548) | 2260704 (+16544) | 2457888 | 524.14 / 530.97 |
+| Development | 2257202 (+16548) | 2257344 (+16544) | 2461248 | 516.27 / 522.97 |
+
+Both static RAM 126096 (unchanged), compiler remainder 201584. Assets 78 items, 1275184 (unchanged). Editor estimated 120 B per active Session in PSRAM. Runtime margins unmeasured. Both passed check_artifacts.py with local regeneration, crash privacy, check_storage_elf.py, embedded revision, mode and merged/full equality at 16777216 B. Development output remains in build/. No archive.
+
+SHA-256 for application, full image and shared assets
+
+- Protected 6436cdbde7c626e29a83ed33d49ac9860310010eb538f9b8d0a164e4792902f5 / ac0462649bd232e1ba4cb9a222e130520f6fec983edcf85fd4bd345d29acf350
+- Development b9f3d4403757cdcedb4dc5a901fbd1fb5b862a9d6872b1f527365ec9faab0baa / a682edf8f28282d6ea7e53ce414b6d0c69e27bcee614cee24a3810b83cae0ea8
+- Assets 38d6ff751b46a361b77c2b6ac89542c43b32e716e4841aae3604c3b1dfa9e4b6
+
+Stop for review. [Physical acceptance](ROUND9B_ACCEPTANCE.md) remains open including real keyboard rendering, reboot, alarm interruption and audio under load. No deployment, enrollment, publication or push.
