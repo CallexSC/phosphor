@@ -129,10 +129,20 @@ src = "\n".join([
               assert(lit>100);
             }
           }
-          longTitle=true;
           for(int offset=0;offset<30;offset++){
-            nowMs+=30; screen();
-            if(cachedStyle!=Classic) assert(RadioFace_TextEnd(348)<RADIO_SLOT_X-1);
+            nowMs+=30;
+            beat={true,158,offset%4,offset%2?0.01f:0.6f};
+            longTitle=false; clear(); screen();
+            memcpy(reference,pixels,sizeof pixels);
+            longTitle=true; clear(); screen();
+            if(cachedStyle!=Classic){
+              assert(RadioFace_TextEnd(348)<RADIO_SLOT_X-1);
+              for(int y=27;y<=123;y++) for(int x=342;x<=420;x++)
+                assert(reference[y*W+x]==pixels[y*W+x]);
+            }
+            if(theme::cur==theme::AMIGA)
+              for(int y=96;y<128;y++) for(int x=16;x<336;x++)
+                assert(reference[y*W+x]==pixels[y*W+x]);
           }
           playback=RadioState::Off; screen();
           for(auto &row:cells.v) for(auto v:row) assert(!v || v==2);

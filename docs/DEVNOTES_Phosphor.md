@@ -1985,3 +1985,18 @@ A/B. Deployed development hash matched. M01–M07 establish tight internal/DMA m
 Host gate passed with pinned GIFs via check_native.py including round10_contracts.cpp failure injection and watchdog wrap, startup_contracts.cpp preference reload, 77 RGB565 frames, alarm, media and Agenda tests. Consolidated builds pending. Retest both snow modes, reconnect and M01–M07 on Wavy02. Round 7 untouched.
 
 C. After 4bcb3b2, DiagnosticsPanel.h checks capacity and same-snapshot minimum and largest against free. Host tests passed for invalid snapshots, reused pause storage and lock failure, paused queue rollback, all theme/language long station and metadata paths, native suite with GIFs, ten regressions, lab and both JS suites. No visual or session policy changes. Consolidated builds next.
+
+D. Exactly one protected and one development Windows PowerShell 5.1 build of v2.0.3-114-g5f069ed, in that order. Same pinned tool versions as §69 checked, build.ps1 -SkipLibraryInstall -LocalStartupGifs with local approved inputs and -ProtectedKey 0 only for protected. No compiler warnings or retries. Expected local-only artwork and development ordinary NVS notices. Both passed check_artifacts.py with local regeneration, partition digest/layout, bootloader, crash privacy and check_storage_elf.py mode checks. OPI retained. No change to firmware after this build. Host-only additions exercise orphaned HeapDetail under overwrite and pixel isolation for metadata. Native and radio reruns passed. Classic PNG hash unchanged.
+
+|Mode|Sketch vs §69|Application vs §69|OTA free|Compile / total seconds|
+|---|---:|---:|---:|---:|
+|Protected|2266830 (+464)|2266976 (+464)|2451616|543.24 / 550.22|
+|Development|2263506 (+472)|2263648 (+464)|2454944|528.21 / 535.02|
+
+Both static RAM 114424 vs 126176 (-11752), compiler remainder 213256. Assets 78 items, 1275184 B unchanged, 5016272 free. No physical savings claimed. Full images 16777216 B each. SHA-256 for application then full image, shared assets last.
+
+- Protected ccea27c44e2b8d2a4105d93e576b19ea10692703bb9c6ba2f0984083ff4956f9 / c5cd0fa2a2ec764ebe1e963fc53c20bf51103667cb3b1d5e76c24c6744491582
+- Development d6b9e837cea269dc6a067d7842554627280caffe2d47bfd193e6113540439b5f / 926f4784145e1e7ebe9d29408d0eeb1a1f4cba353ea2c9e38cbc6a6a6e035aa8
+- Assets 80f0b4ebc712fa9e9d22550698c271a8e88ff91a8d98483ffb5ff3e786a5bec9
+
+Development remains in build/. Resume with ROUND10_ACCEPTANCE.md physical return and ROUND9B_ACCEPTANCE.md. Verify hashes before any separately authorized deployment. No push, device operation, provisioning, release or Round 7 work.

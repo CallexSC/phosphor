@@ -18,7 +18,32 @@ void release(void *p){if(p)--live; std::free(p);}
 #undef free
 // LIMITS
 enum class RadioState {Connecting,Playing,Failed};
-enum class DiagEvent {RadioGap,RadioStall};
+using portMUX_TYPE=int;
+constexpr int portMUX_INITIALIZER_UNLOCKED=0;
+bool locked;
+void portENTER_CRITICAL(int*){assert(!locked);locked=true;}
+void portEXIT_CRITICAL(int*){assert(locked);locked=false;}
+constexpr int MALLOC_CAP_INTERNAL=1,MALLOC_CAP_8BIT=2,MALLOC_CAP_SPIRAM=4,MALLOC_CAP_DMA=8;
+struct multi_heap_info_t {uint32_t total_free_bytes,minimum_free_bytes,largest_free_block;};
+void heap_caps_get_info(multi_heap_info_t *i,uint32_t caps){*i={caps*10,caps,caps*2};}
+uint32_t heap_caps_get_total_size(uint32_t caps){return caps*20;}
+uint64_t esp_timer_get_time(){return uint64_t(now)*1000;}
+// QUEUE
+void checkQueue(){
+  enabled=true;
+  for(now=1;now<=25;++now) Diag_Memory(DiagPhase::RadioChange);
+  enqueue({26,DiagEvent::Stack,{}});
+  assert(buffer.count==48 && buffer.overwritten==3);
+  Record a,b;
+  assert(pop(b) && b.event==DiagEvent::HeapDetail && b.ms==2); // orphan
+  for(int t=3;t<=25;++t){
+    assert(pop(a) && pop(b) && a.ms==t && b.ms==t);
+    assert(a.event==DiagEvent::Memory && b.event==DiagEvent::HeapDetail);
+    assert(a.v[0]==int(DiagPhase::RadioChange) && b.v[0]==a.v[0]);
+    assert(a.v[1]==30 && a.v[4]==60 && a.v[6]==90 && b.v[3]==12 && b.v[4]==9);
+  }
+  assert(pop(a) && a.event==DiagEvent::Stack && !pop(a) && !locked);
+}
 RadioState rstate=RadioState::Connecting;
 std::atomic<bool> decoded{false};
 int retries,station,connections,gaps,stalls;
@@ -34,6 +59,7 @@ void poll(){
   // WATCH
 }
 int main(){
+  checkQueue();
   uint8_t *p=nullptr,*m=nullptr;
   for(fail=1;fail<=3;++fail){
     calls=0; now+=5000;

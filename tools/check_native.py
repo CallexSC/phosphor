@@ -52,8 +52,12 @@ with tempfile.TemporaryDirectory() as work:
         subprocess.run(args[:1] + flags + args[1:], cwd=work, check=True)
         subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
     snow = body(gadget / "Snowglobe.cpp")
+    diag = body(core / "Diagnostics.cpp")
+    queue = body(core / "Diagnostics.h") + "\n" + diag[:diag.index("bool emit(")] + "}\n"
+    queue += diag[diag.index("void Diag_Memory("):diag.index("void Diag_Stack(")]
     fixture = (root / "tools/round10_contracts.cpp").read_text(encoding="utf-8")
-    Path(work, "test.cpp").write_text(fixture.replace("// ALLOCATE", snow[snow.index("struct Flake"):snow.index("static int spawned")])
+    Path(work, "test.cpp").write_text(fixture.replace("// QUEUE", queue)
+        .replace("// ALLOCATE", snow[snow.index("struct Flake"):snow.index("static int spawned")])
         .replace("// LIMITS", radio[radio.index("#define STALL_RECONNECT_MS"):radio.index("#define AMP_OFF")])
         .replace("// WATCH", radio[radio.index("if (decoded.exchange"):radio.index("\n    }\n    if (beepActive", radio.index("if (decoded.exchange"))]),
         encoding="utf-8")

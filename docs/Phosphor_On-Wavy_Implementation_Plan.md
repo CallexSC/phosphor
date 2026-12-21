@@ -244,3 +244,9 @@ BOOT ownership and recovery semantics; gesture coexistence with player volume; H
 - [ ] Repeat [alarm acceptance on Wavy02](ROUND13_ACCEPTANCE.md). Verify real sound, wake, recurrence and restoration. Turkish localization and extended endurance testing remain pending.
 
 Round 8 authorization supersedes the previous stop. Physical alarm acceptance remains open.
+
+## Round 10 corrective return from Wavy02
+
+- [x] Record [physical results, memory ownership and retest procedure](ROUND10_ACCEPTANCE.md) and [MD-349 observations](ROUND9B_ACCEPTANCE.md).
+- [x] Host validate PSRAM snow state, radio PCM watchdog, heap consistency, paired diagnostics under pressure, pause and queue recovery, startup reload and radio text bounds. See DEVNOTES §70.
+- [ ] Repeat M01–M07 plus explicit Stop, both snow scenes, SYNTH versus control including MD-349 transitions, Random lifecycle, startup preference and decoder observations. Investigate failed ui namespace opens separately. Physical margin, stutter cause, intermittent startup and two rejected MP3s remain open. No Round 7 work or deployment authorized here.
