@@ -1926,3 +1926,22 @@ Limits are 8 directory levels from root, 239 path bytes plus terminator, 50000 e
 Cancel, empty, missing and limit failures retain the previous queue. First-track metadata and header checks precede decoder handoff. Only a successful decoder open installs the candidate. If the single decoder rejects the open, the prior playing or paused file is reopened from the start when possible. Later decode failures retain normal invalid-track handling. Ejection and removal invalidate both queues.
 
 F02. Extended saver_fixture.py and saver_contracts.cpp with Device Name Save/Cancel and stationary holds on all three keyboards. Production keyboard unchanged. Native tests including media_contracts.cpp passed for the five-track parent and three-track artist, direct and nested tracks, unsupported files, sibling exclusion, queue ownership, exact highlighting, navigation, repeat, shuffle, cancellation, decoder rejection, allocation failure, 10000/10001 tracks and removal. Simulated peripherals only. All 77 RGB565 frames, alarm, Agenda, lab, ten regressions, location, browser, compiler log, connectivity and whitespace checks passed. Dual verification follows. Independent review and Wavy02 acceptance remain pending in ROUND9B_ACCEPTANCE.md.
+
+## 67. Consolidated Round 9B corrective verification
+
+Source c498393 including bdbe8ef, firmware v2.0.3-107-gc498393. Windows PowerShell 5.1 build.ps1 -SkipLibraryInstall -LocalStartupGifs with the pinned private inputs, protected first with -ProtectedKey 0, development second. Exactly two builds, both passed without retries or compiler warnings. Expected local artwork restriction and development ordinary NVS notices. Same hardware, OPI PSRAM and partitions. Byte deltas against §64 (5833ce3).
+
+| Mode | Sketch | Application | OTA remaining | Compile / total s |
+|---|---:|---:|---:|---:|
+| Protected | 2263118 (+2564) | 2263264 (+2560) | 2455328 | 548.87 / 555.71 |
+| Development | 2259866 (+2664) | 2260016 (+2672) | 2458576 | 526.71 / 533.58 |
+
+Both static RAM 126144 (+48), compiler remainder 201536. Assets unchanged at 78 items and 1275184 bytes (20.27% of 6291456). Both passed check_artifacts.py with local regeneration, partition checks, crash privacy, check_storage_elf.py, embedded revision, expected mode and merged/full equality at 16777216 bytes. Development remains in build/. No archive.
+
+SHA-256 for application, full image and shared assets
+
+- Protected 8af2e41caf49eeca052d202c4c34ba6463b3d95a6b45ee1b865d86a1dda856b6 / 37410931300e22a17352b0754a66dae0fd7bccd030e89abfac4f5dd87b447149
+- Development 8d6134da1e6f2852a264b952759f8115a948e30592ad58af8322c5c020cd59ef / 4f4f7061db149dac38a3f20f656b68710009423d43ded5e376f72553ecf09f85
+- Assets 3570af434451a7583e63826aba7f87614005c9441303e41a6e0bbdbf110dba11
+
+Pending independent diff review and [Wavy02 acceptance](ROUND9B_ACCEPTANCE.md), especially runtime headroom and audio continuity during large tree replacement. No deployment, enrollment, push or release approval.
