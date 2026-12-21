@@ -65,13 +65,13 @@ Wavy02 confirmed the Round 6 Settings shortcuts, including during radio and MD-3
 - R12.8–12 cover BOOT debounce, localized themed brightness, GitHub legibility and compatibility mapping to Classic.
 - R12.13 requires regression, dual-build and artifact verification plus [Wavy02 acceptance](ROUND12_ACCEPTANCE.md). Record results in DEVNOTES §52. Preserve the local artwork restriction.
 
-Round 12 corrections retire BOOT reset and cache storage statistics. Independent Round 13 covers display and access control. See DEVNOTES for progress. Wavy02 acceptance and separate direction are required before Round 8. Remaining order is 12 → 13 → 8 → 9 → 10 → 7.
+Round 12 corrections retire BOOT reset and cache storage statistics. Independent Round 13 covers display and access control. See DEVNOTES for progress. Wavy02 acceptance and separate direction are required before Round 8. After Round 13 acceptance the order is 8 → 9A → 9B → 10 → 7 → golden master qualification.
 
 Round 12 corrections reached host checkpoint 54abe22. See DEVNOTES §§53–55.
 
 ## Lab Round 13 — Display and Access Control
 
-Source 6d940e1 with input correction 7102160 passed host tests, production rendering and both local firmware builds. Includes BOOT gestures, backlight-off locking, themed swipe, optional BOOT double-click, brightness, auto-lock and Personal settings. Awaiting independent review and [Wavy02 acceptance](ROUND13_ACCEPTANCE.md).
+Source 6d940e1 with input correction 7102160 passed host tests, production rendering and both local firmware builds. Includes BOOT gestures, backlight-off locking, themed swipe, optional BOOT double-click, brightness, auto-lock and Personal settings. Wavy02 passed the tested display controls. The repeated alarm failure blocks golden master approval. See [corrective acceptance](ROUND13_ACCEPTANCE.md) and DEVNOTES §57.
 
 PIN protection and recovery remain unavailable pending resolution of §54. No recovery code, enrollment or Secure Boot work. Preserve the separate hardware and release gates. Stop before Round 8.
 
@@ -203,21 +203,11 @@ Operate within the usual five-hour Codex usage windows where possible. Reserve c
 
 BOOT ownership and recovery semantics; gesture coexistence with player volume; Hackers asset rights and visual suitability; battery ADC accuracy and charge termination; safe CPU scaling; TLS memory consumption and certificate trust. These are investigation gates, not confirmed implementation results.
 
-### Outstanding defect — Alarm reliability (2026-12-21)
+### Round 13 alarm correction (2026-12-21)
 
-- [ ] Investigate scheduled alarms failing after an initially
-      successful alarm and acknowledgement.
-- [ ] Verify alarm rearming after acknowledgement, time changes,
-      and disabling/re-enabling the alarm.
-- [ ] Verify repeated alarms with the display unlocked, locked,
-      dark and during screensaver operation.
-- [ ] Confirm acknowledgement through touch, BOOT and PWR.
-- [ ] Add regression coverage for repeated alarm triggering.
+- [x] Reproduce the missed 23:40 alarm after a successful 23:35 touch dismissal on the original scheduler.
+- [x] Trace the date-only guard to pre-Round 13 firmware. In 1d4a10d, remember the last scheduled local minute across acknowledgement, edits, toggles and restart.
+- [x] Run A01–A20 with simulated time, inputs, storage and audio. Exercise lit, dark, locked and saver states and all acknowledgement paths.
+- [ ] Independently review the diff and repeat [alarm acceptance on Wavy02](ROUND13_ACCEPTANCE.md). Verify real sound, wake, recurrence and restoration. Turkish localization and extended endurance testing remain pending.
 
-Discovered during Round 13 physical acceptance on Wavy02,
-development firmware v2.0.3-89-g7102160.
-
-Root cause unconfirmed. Do not assume the lock screen is responsible.
-
-All other tested Round 13 display access functionality passed.
-Turkish localization and extended endurance testing remain pending.
+Stop at the corrective checkpoint. Round 8 requires separate operator direction.

@@ -725,10 +725,11 @@ int main(){
     engine={}; phase=Phase::Idle; ringing=priorityOverlay=radio_by_alarm=false;
     tones=plays=stops=0;
     state.mode=Mode::App;
-    display_on_=false;
     alarm_on=true; alarm_h=23; alarm_m=35;
     savePrefs();
-    DateTime at{2026,12,20,23,35,0};
+    DateTime at{2026,12,20,23,34,0};
+    accessAction(Sleep); tick(at);
+    assert(ui.locked && !display_on_ && !ringing);
     auto acknowledge=[&](){
       poll(true,100,100); poll(false,0,0);
       assert(!ringing);
@@ -745,11 +746,16 @@ int main(){
       at.minute=minute;
       tick(at);
       if(!ringing){fprintf(stderr,"Missed 23:%02d\n",minute);return 1;}
-      assert(ringing && display_on_ && !ui.locked && !radio_by_alarm);
+      assert(display_on_ && ui.locked==(minute==35) && !radio_by_alarm);
       nowMs+=12001; tick(at);
       assert(tones==1 && !plays && !stops);
       tones=0;
-      acknowledge();
+      acknowledge(); saverTick();
+      if(minute==35){
+        assert(ui.locked && !display_on_ && state.mode==Mode::App);
+        accessAction(Unlock);
+        state.mode=Mode::Clock;
+      } else assert(!ui.locked && display_on_);
     }
     // A20. Restore the persisted schedule and guard in the just-acknowledged minute.
     tapClock(500,100); tapClock(500,100);
@@ -797,8 +803,17 @@ int main(){
     assert(stops==1 && !radio_by_alarm && state.mode==Mode::Md349);
     assert(prefs.writes==writes+3);
 
+    // Dark without lock stays awake. A successful alarm station needs no fallback.
+    state.mode=Mode::Clock; display_on_=false; tones=0;
+    tapClock(570,125); at.minute=10;
+    tick(at); assert(ringing && display_on_ && !ui.locked && radio_by_alarm);
+    stream=true; nowMs+=12001; tick(at);
+    assert(!tones);
+    acknowledge(); assert(display_on_ && stops==2);
+    stream=false;
+
     // Failed persistence must still suppress repeats in RAM. PWR hold retains shutdown.
-    prefs.fail=true; tapClock(570,125); at.minute=10;
+    prefs.fail=true; tapClock(570,125); at.minute=15;
     tick(at); assert(ringing);
     pressed=PWR_PIN; checkButtons(nowMs); checkButtons(nowMs+=3000);
     pressed=-1; checkButtons(++nowMs);

@@ -1,6 +1,15 @@
 # Round 13 · Wavy02 display and access acceptance
 
-**Pending on hardware.** Use this checklist after a separately authorized installation. Record board revision, firmware version, storage variant, theme, language, uptime, power source and results. Keep matching application and local artwork packs private. Retain the verified backup. No enrollment, flashing or provisioning is part of this checklist.
+**Corrective retest pending.** Wavy02 passed the tested display controls on development v2.0.3-89-g7102160. The alarm failed after its first dismissal. See DEVNOTES §56 for coverage and exceptions. Use this checklist after a separately authorized installation. Record board revision, firmware version, storage variant, theme, language, uptime, power source and results. Keep matching application and local artwork packs private. Retain the verified backup. No enrollment, flashing or provisioning is part of this checklist.
+
+## Alarm retest on development v2.0.3-92-g1d4a10d
+
+For each run record local date/time, lock and backlight state, first sound and latency, dismissal input and final screen. Check for one alert per scheduled minute and no action leaking through the release.
+
+- [ ] Set 11:35 PM, let the locked display go dark and wait. Confirm visible wake and sound. Touch to dismiss and confirm dark lock returns. Unlock deliberately. Repeat at 11:40 and 11:45 PM, then disable, enable and set 11:55 PM the same day. Stay in each dismissed minute long enough to check for repeats.
+- [ ] Use 24-hour time. Repeat on an awake app, a saver, visible manual lock, automatic dark lock and unlocked dark display. Alternate touch, BOOT and PWR taps. Confirm locks remain locked and restore their prior visibility. Unlocked dark wakes and stays lit. Check PWR hold separately under the usual safe shutdown conditions.
+- [ ] Test an existing station, MD-349 playback and offline valid RTC time. Listen past the 12 s grace period for fallback tones where applicable. Existing radio should continue. MD-349 yields to the alarm station request. Check that dismissal stops alarm-owned radio and restores volume.
+- [ ] Restart with a future alarm set, then restart within its dismissed minute. Verify retained settings, no duplicate, a new scheduled minute, 23:55 to 00:00 rollover and unchanged-time next-day recurrence. Check timer overlap and timeout separately.
 
 ## Inputs and privacy
 

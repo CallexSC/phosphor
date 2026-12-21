@@ -1,7 +1,9 @@
 # Phosphor — Development Notes
 
-**Last updated:** 2026-12-18
-**Status:** Wavy01 dispatched; Round 1 and Round 2 implemented and host/build verified (latest integrated source `714a0d4`). Physical acceptance remains pending. Current Golden Master RC scope and reconciled backlog: §38. Deployment remains developer-controlled.
+**Last updated:** 2026-12-21
+**Status:** Round 13 alarm correction in §57 awaits independent review and Wavy02 retest. Golden master remains blocked.
+
+**Earlier status:** Wavy01 dispatched; Round 1 and Round 2 implemented and host/build verified (latest integrated source `714a0d4`). Physical acceptance remains pending. Current Golden Master RC scope and reconciled backlog: §38. Deployment remains developer-controlled.
 
 **Historical Christmas status:** Corrected Day 3 development firmware `4d42d7e` physically running on Wavy01; basic functional acceptance and logical test-data cleanup passed on December 15. E1/E2 protected build compiled but not enrolled; S1–S3 implemented and partially hardware-validated. Developer explicitly deferred irreversible enrollment for the Christmas gift; development storage limitations must be disclosed. No general production/security release approval. See sections 26–33, especially section 33 for current evidence, outstanding sanitization and packaging gates, and next-session handoff. Earlier schedules, checklists and pending-test statements are historical unless reaffirmed there.
 
@@ -1728,3 +1730,46 @@ check_artifacts.py with local regeneration, check_crash_privacy.py and check_sto
 | .git/round13-development-7102160/SHA256SUMS | `c5f0e1793908c2a7cb0e31adf838bfb6c61c46686ae160537dbf8f25a4410b4c` |
 
 Pending independent source review, Wavy02 acceptance, runtime measurements, protected hardware qualification and artwork clearance. No flash, OTA, enrollment, Secure Boot changes, push, release or distribution.
+
+## 57. Round 13 corrective checkpoint — repeated alarms (2026-12-21)
+
+### Evidence and correction
+
+Wavy02 report from 20 December, recorded in §56. Initial clean christmas-2026 HEAD cf0b3fb, firmware unchanged since 7102160. In firmware/src/boards/touch349/gadget/Gadget.cpp, Gadget_Tick set fired_day before startAlarm at 23:35. Touch reached Touch349Board::accessTouch → accessAction(Acknowledge) → Gadget_ButtonPressed → stopAlarm. This cleared ringing and released alarm-owned audio. The guard still equalled today's date. Neither tapClock, the hold toggle nor Gadget_Command updated that guard, so 23:40, 23:45 and 23:55 all failed before wake or sound. The same guard exists at 54abe22 before Round 13. The original host run stopped at the first missed time with `Missed 23:40`.
+
+Firmware source 1d4a10d750d19cdc052c9fce0df99636f018ddf5, v2.0.3-92-g1d4a10d. Gadget_Tick now compares the last local calendar minute only after matching an enabled schedule against usable time. The existing date code has 400 slots per year and 32 per month. Multiplying by 1440 and adding the minute of day fits uint32_t over the supported RTC years. A different scheduled minute can ring immediately when due. Dismissal, editing away and back, toggling in the same minute or repeating that local time after a clock adjustment cannot replay the last occurrence. This tracks one occurrence, with no history of earlier schedules after another fires. No catch-up for skipped minutes or second simultaneous alarm. Manual ring commands do not mark scheduled occurrences.
+
+Gadget_Begin restores gadget/al_last alongside al_on, al_h and al_m. Previously only the schedule survived restart. One new uint32 preference write per scheduled start supports same-minute reboot suppression, including restart during ringing. Active ringing remains transient. Missing key defaults to zero. A failed write or interrupted commit leaves cross-restart suppression uncertain, while RAM still prevents repeats during that boot. No retry loop or new settings writes on acknowledgement. One 32-bit value replaces the old int, with scalar stack temporaries, no new task, buffer or application heap allocation. NVS occupancy, write latency and runtime memory remain unmeasured.
+
+### Lifecycle review
+
+- firmware.ino calls board().tick before render throttling. Touch349Board::tick calls Gadget_Tick before lock, touch and inactivity returns. Radio_Shutdown suppresses alerts during actual shutdown. Clock_Usable gates local time independently of connectivity. DisplayTime.h formats the same 0–23 hour used by taps and HH:MM commands.
+- startAlarm wakes the display. Startup yields, saverTick inhibits the saver, Touch349Ui prioritizes alerts, and presentation selects the clock over locked or saver content. Ordinary unlocked alarms select Clock. Locked alerts preserve the page. Touch and BOOT acknowledge through accessAction, PWR tap calls Gadget_ButtonPressed directly. A completed timer takes the first button acknowledgement if both are pending. A prior dark lock darkens again once all alerts clear. A dark unlocked screen stays awake. PWR hold retains shutdown.
+- Existing Radio.cpp policy retained. Radio_On reports station intent. Existing radio continues with alarm tones after the 12 s grace period. Otherwise startAlarm requests the station with a 60 s ramp. This includes MD-349 playback, which yields through player::yieldToRadio. No automatic SD resume added. Without a playing alarm station, tone requests repeat at intervals over 2 s after grace. Dismissal or 30 min timeout stops alarm-owned radio and restores saved volume. Actual audibility, decoder handoff and timing require hardware.
+
+### Verification
+
+tools/check_native.py passed on MSVC. tools/saver_fixture.py extracts production scheduling, preference fields, edits, alert handling, BOOT/PWR polling and display control for tools/saver_contracts.cpp. Simulated inputs cover A01–A05 and A09/A12 (all four times, toggle, touch and repeated seconds), A06–A08/A10–A11/A19 (locks, saver, buttons, shutdown dispatch and restoration), A13–A15 (recurrence, midnight and display format), A16–A18 (radio and local playback requests, no stream with valid time), A20 (preference reload and rearming). Also checked invalid time and failed persistence. Follow-up host-only assertions cover the exact locked-dark start, unlocked darkness and successful station. Audio, power, GPIO, time and preference backends are simulated. No claim of physical verification.
+
+Passed check_regressions.py (10), check_lab.py, check_agenda.js, check_locations.js, check_compiler_log.ps1 and git diff --check. Native coverage also includes media ownership, timekeeping, startup, settings, rendering, storage, shutdown and tone mixing.
+
+### Local build evidence
+
+Windows PowerShell 5.1, build.ps1 -SkipLibraryInstall -LocalStartupGifs with the same pinned private inputs as 7102160. Protected first with -ProtectedKey 0, development second. One successful build each. Firmware and packaging inputs unchanged from 1d4a10d. Deltas in bytes against 7102160.
+
+| Variant | Sketch B | Application B | OTA free B | Static RAM B | Compile / total s |
+|---|---:|---:|---:|---:|---:|
+| Protected | 2235562 (+52) | 2235712 (+48) | 2482880 (−48) | 124992 (0) | 531.01 / 538.26 |
+| Development | 2232234 (+68) | 2232384 (+64) | 2486208 (−64) | 124992 (0) | 518.55 / 525.23 |
+
+Compiler RAM remainder 202688 B. Assets unchanged at 78 items, 1275184 B with 5016272 B free. Both payloads after the revision header match 7102160. No partition changes or compiler warnings. Expected private artwork notice and development ordinary NVS warning. Both passed check_artifacts.py with local regeneration, check_crash_privacy.py and check_storage_elf.py. Verified embedded revision, merged/full equality at 16777216 B and storage mode before reusing build/. Only the development output remains there. No new firmware archives.
+
+| SHA-256 | Value |
+|---|---|
+| Protected firmware.ino.bin | `4724728dbc33d6ecd173d4fe9f21a53d99685ca2eec1ddfaa65a07924f980f83` |
+| Protected phosphor-full.bin | `4523bdea090a950957cb8849f03839ce4de0c6c3f1c8e337e03d6760fd5ab31d` |
+| Development firmware.ino.bin | `8b0d5773c22e7f7a0738dd0d66cb69093cd1babc68392ce6967bca47a87b82a5` |
+| Development phosphor-full.bin | `ca3352a9987a688a1f12533259e3821eb49b64b41ef32797645af11e75a3acdc` |
+| Both assets.bin | `3c168b78a6200927fbfd5f40b11de2715cf39b23a6e970bbcad8df28412d6dd9` |
+
+Pending independent diff review, [Wavy02 retest](ROUND13_ACCEPTANCE.md), physical sound, lock and restart checks, endurance and runtime measurements. Golden master remains blocked. Local artwork redistribution remains uncleared. No push, deployment, enrollment or provisioning. Stop before Round 8 pending separate direction.
