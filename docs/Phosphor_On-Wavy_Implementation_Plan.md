@@ -20,7 +20,7 @@
 | 10 | Consolidated physical acceptance | All pending checks and retests |
 | 11 | Golden master qualification | Separate approval required |
 
-The operator authorized Round 9A without an intermediate flash. Carry physical checks forward unless a genuine hardware dependency, significant regression or unresolved feasibility issue requires earlier testing. Stop after Round 9A pending independent review and separate authorization.
+The operator authorized Round 9A without an intermediate flash. Carry physical checks forward unless a genuine hardware dependency, significant regression or unresolved feasibility issue requires earlier testing. Round 9A review passed with findings. Pause at the correction checkpoint pending continuation approval.
 
 Round numbers are retained for traceability. Completion of all rounds before Christmas is not mandatory.
 
@@ -120,7 +120,9 @@ R8-F04 in 523f3d6 routes rejected opens through MediaCard. BrowserBusy identifie
 **Milestone 9A:** Readability and navigation (R9.1–R9.3).  
 **Milestone 9B:** On-device appointment management (R9.4–R9.9).
 
-R9.1–R9.3 implemented at 523f3d6. Larger selected title and time, stationary reading holds, clipped scrolling, adjacent appointment preview and single-step navigation passed host verification and both firmware builds. See DEVNOTES §60 and [Round 9A acceptance](ROUND9A_ACCEPTANCE.md). Independent review and physical acceptance remain open. No Round 9B work authorized.
+R9.1–R9.3 implemented at 523f3d6. Larger selected title and time, stationary reading holds, clipped scrolling, adjacent appointment preview and single-step navigation passed host verification and both firmware builds. See DEVNOTES §60 and [Round 9A acceptance](ROUND9A_ACCEPTANCE.md). Review corrections at 9a2eac5 passed host checks. Firmware and physical acceptance remain open. See DEVNOTES §61 and [Round 9B acceptance](ROUND9B_ACCEPTANCE.md).
+
+Round 9B paused under the usage rule before R9.4–R9.9. Resume with creation and editing together using keyboard reuse and date/time entry (R9.4, R9.5, R9.7, R9.8), then confirmed deletion (R9.6), then offline and persistence checks (R9.9). Include corrections in the single final protected and development build pair. Stop before Round 10.
 
 Keep Agenda fully usable offline. Browser authentication improvements belong to the separate local web interface workstream.
 
