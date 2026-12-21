@@ -1,4 +1,4 @@
-"""Phase A only. Run from repository root with an output directory argument."""
+"""Exercise production companions. Run from repository root with an output directory argument."""
 import os
 from pathlib import Path
 import re
@@ -23,7 +23,7 @@ fixture = fixture.replace("} prefs;", "void begin(const char*,bool){} void end()
 fixture = fixture.replace("using std::string::string;", """
   using std::string::string;
   void toUpperCase(){for(auto &c:*this)c=toupper(c);}
-  String substring(int i,int n){return substr(i,n-i);}
+  String substring(int i,int n) const {return substr(i,n-i);}
 """)
 src = "\n".join([
     fixture, part("Vfd.h"), part("VfdFont.h"), part("Vfd.cpp"),
@@ -34,7 +34,12 @@ src = "\n".join([
     part("Theme.cpp","Id current()", "Id fromName("), part("Theme.cpp","void decorate()", "#endif"),
     """
     enum class RadioState {Off,Playing,Connecting,Failed};
-    RadioState Radio_State(){return RadioState::Playing;}
+    RadioState playback=RadioState::Playing;
+    RadioState Radio_State(){return playback;}
+    bool Radio_On(){return playback!=RadioState::Off;}
+    uint32_t serial=1,draws=0;
+    uint32_t Radio_Session(){return serial;}
+    uint32_t esp_random(){return draws++;}
     struct RadioBeat {bool on; int bpm,count; float phase;};
     RadioBeat beat{true,116,8,0.42f};
     RadioBeat Radio_Beat(){return beat;}
@@ -48,10 +53,19 @@ src = "\n".join([
       int stationCount(){return 24;} int groupCount(){return 7;}
     }
     """,
-    part("RadioFace.h","","void RadioFace_Command"),
+    part("RadioDancers.h"), part("RadioFace.h","","void RadioFace_Command"),
     part("RadioFace.cpp","","void RadioFace_Command"), "#endif",
+    part("ThemeFonts.h"),part("ThemeFonts.cpp"),part("ClockFaces.h","struct RadioFaceData","struct WeatherFace"),
+    part("ClockFaces.cpp","using px::rgb;", "void bigTime("),
+    part("ClockFaces.cpp","void panel(","void atariTime("), "}",
+    part("ClockFaces.cpp","String MachineFit(","int MachineTextWidth("),
+    part("ClockFaces.cpp","void RadioFaces_Draw(","void RadioFaces_Border("),
     """
-    String Radio_Title(){return "Night Drive - Afterglow";}
+    bool longTitle=false,radio_world=false;
+    bool RetroPicture_Draw(const char*){return false;}
+    bool RetroWorld_Draw(){return false;}
+    int Radio_Volume(){return 30;}
+    String Radio_Title(){return longTitle ? "Long radio station track information to test scrolling text" : "Night Drive - Afterglow";}
     String two(int){return "08";}
     String hhmm(int){return "21:45";}
     void drawVolumeBar(int,int){}
@@ -61,22 +75,14 @@ src = "\n".join([
       struct {String name;int group;} s{"NEON FM",3};
       String gname=settings::group(s.group).key;
     """,
-    part("Gadget.cpp",'  clear();\n  text(("CH "',"// The sky over"),
+    part("Gadget.cpp","  if (theme::current() != theme::VFD) {\n    if (theme::current() == theme::AMIGA) {\n      if (!RetroPicture_Draw(\"radio_amiga", "// The sky over"),
     """
-    """, Path("tools/radio_proposals.h").read_text(), """
     uint16_t pixels[W*H], reference[W*H];
     int main(){
       vfd::begin(pixels); theme::apply();
       const char *names[]={"classic.raw","male.raw","female.raw","slay.raw","cat.raw"};
       for(int d=0;d<5;d++){
-        if(d){
-          Cells g;
-          proposal(g,d,0);
-          for(int y=0;y<CH;y++){
-            poses[STEP_A][y]=0;
-            for(int x=0;x<CW;x++) if(g.v[y][x]) poses[STEP_A][y]|=1u<<x;
-          }
-        }
+        radioDancers::selection.set(radioDancers::decode(d<3?d:d+1));
         screen();
         if(!d) memcpy(reference,pixels,sizeof pixels);
         int lit=0,changed=0;
@@ -88,6 +94,49 @@ src = "\n".join([
         assert(lit && (!d || changed));
         printf("%s %d lit cells, %d changed pixels\\n",names[d],lit,changed);
         auto f=fopen(names[d],"wb"); assert(f && fwrite(pixels,sizeof pixels,1,f)==1); fclose(f);
+      }
+      using namespace radioDancers;
+      selection.set(Random);
+      for(int i=0;i<6;i++){
+        ++serial;
+        for(int frame=0;frame<50;frame++){
+          if(frame==15) nowMs+=30000; // leave page while audio continues
+          playback=frame==25 ? RadioState::Connecting : RadioState::Playing;
+          RadioFace_DrawSlot();
+          assert(cachedStyle==i%3 && draws==i+1);
+        }
+        playback=RadioState::Off; RadioFace_DrawSlot();
+        assert(cachedStyle==Classic && draws==i+1);
+      }
+      for(int t=0;t<theme::COUNT;t++) for(bool tr:{false,true}){
+        theme::cur=theme::Id(t); theme::apply(); settings::turkish=tr;
+        for(int d=0;d<Count;d++){
+          selection.set(decode(d));
+          playback=RadioState::Playing;
+          for(int bpm:{0,75,116,158,80,150,115,0}){
+            for(int n=0;n<4;n++) for(float phase:{0.01f,0.24f,0.6f}){
+              nowMs+=bpm?50:2100;
+              beat={bpm!=0,bpm,n,phase};
+              clear(); RadioFace_DrawSlot();
+              int hop=bpm && bpm>=95 && phase<(bpm>134?0.3f:0.18f);
+              Pose expected=!bpm?STILL:bpm<95?(phase>=0.5f?SWAY_C:n%2?SWAY_R:SWAY_L):
+                            bpm>134 && n==2?SPIN:n%2?STEP_B:STEP_A;
+              int lit=0;
+              for(int y=0;y<CH;y++) for(int x=0;x<CW;x++){
+                int on=y+hop<CH && (poses[expected][y+hop]>>x&1);
+                assert(cells.v[y][x]==on); lit+=on;
+              }
+              assert(lit>100);
+            }
+          }
+          longTitle=true;
+          for(int offset=0;offset<30;offset++){
+            nowMs+=30; screen();
+            if(cachedStyle!=Classic) assert(RadioFace_TextEnd(348)<RADIO_SLOT_X-1);
+          }
+          playback=RadioState::Off; screen();
+          for(auto &row:cells.v) for(auto v:row) assert(!v || v==2);
+        }
       }
     }
     """

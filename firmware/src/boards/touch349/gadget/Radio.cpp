@@ -33,6 +33,8 @@ static portMUX_TYPE commandLock = portMUX_INITIALIZER_UNLOCKED;
 static std::atomic<bool> cmd_pending{false}, localSound{false};
 static std::atomic<bool> want_on{false}, draining{false};
 static std::atomic<uint32_t> playIntent{0};
+static std::atomic<uint32_t> listeningSession{0};
+uint32_t Radio_Session() { return listeningSession.load(); }
 static volatile int want_station = 3;
 static volatile int station = 3;
 static char want_url[256] = "", url_cur[256] = "";  // set by the UI thread, copied by the radio task
@@ -617,6 +619,7 @@ void Radio_Play(int idx)
   portENTER_CRITICAL(&commandLock);
   strlcpy(want_url, settings::station(idx).url.c_str(), sizeof(want_url));
   want_station = idx;
+  if (!want_on) ++listeningSession;
   station = idx;
   ++playIntent;
   want_on = true;
@@ -630,6 +633,7 @@ void Radio_PlayUrl(const char *url)
   portENTER_CRITICAL(&commandLock);
   strlcpy(want_url, url, sizeof(want_url));
   want_station = -1;
+  if (!want_on) ++listeningSession;
   ++playIntent;
   want_on = true;
   cmd_pending = true;

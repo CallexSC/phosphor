@@ -17,6 +17,7 @@ void Radio_SetShutdown(bool off);
 bool Radio_Ready();
 void Radio_Drain();
 uint32_t Radio_Intent();
+uint32_t Radio_Session();
 bool Radio_TakeLocal(uint32_t intent);  // radio task only
 
 void Radio_Play(int station);  // index into settings::station()

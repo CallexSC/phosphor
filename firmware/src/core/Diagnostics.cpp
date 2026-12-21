@@ -37,7 +37,7 @@ void enqueue(const Record &r) {
   portENTER_CRITICAL(&mux);
   // Snapshots are explicitly scheduled by callers; stack samples have distinct task IDs.
   const uint32_t now = static_cast<uint32_t>(r.ms);
-  if (r.event != DiagEvent::Memory && r.event != DiagEvent::Stack &&
+  if (r.event != DiagEvent::Memory && r.event != DiagEvent::HeapDetail && r.event != DiagEvent::Stack &&
       buffer.seen[id] && now-buffer.last[id] < 1000) {
     ++buffer.suppressed;
   } else {
@@ -85,6 +85,10 @@ void drain(void *) {
           m = snprintf(line+n, sizeof(line)-n,
             "phase=%ld int=%ld min=%ld largest=%ld psram=%ld psmin=%ld dma=%ld dmalargest=%ld",
             (long)r.v[0],(long)r.v[1],(long)r.v[2],(long)r.v[3],(long)r.v[4],(long)r.v[5],(long)r.v[6],(long)r.v[7]);
+        } else if (r.event == DiagEvent::HeapDetail) {
+          m = snprintf(line+n,sizeof(line)-n,
+            "phase=%ld inttotal=%ld pstotal=%ld pslargest=%ld dmamin=%ld",
+            (long)r.v[0],(long)r.v[1],(long)r.v[2],(long)r.v[3],(long)r.v[4]);
         } else if (r.event == DiagEvent::Boot) {
           m = snprintf(line+n,sizeof(line)-n,"boot reset_reason=%ld v2=%ld firmware=%s",(long)r.v[0],(long)r.v[1],FW_VERSION);
         } else {
@@ -131,9 +135,19 @@ void Diag_Memory(DiagPhase phase) {
   constexpr uint32_t ps=MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT;
   constexpr uint32_t dma=MALLOC_CAP_INTERNAL|MALLOC_CAP_DMA;
   Record r{}; r.ms=esp_timer_get_time()/1000; r.event=DiagEvent::Memory;
-  r.v[0]=(int32_t)phase; r.v[1]=heap_caps_get_free_size(in); r.v[2]=heap_caps_get_minimum_free_size(in);
-  r.v[3]=heap_caps_get_largest_free_block(in); r.v[4]=heap_caps_get_free_size(ps); r.v[5]=heap_caps_get_minimum_free_size(ps);
-  r.v[6]=heap_caps_get_free_size(dma); r.v[7]=heap_caps_get_largest_free_block(dma); enqueue(r);
+  multi_heap_info_t info{};
+  heap_caps_get_info(&info,in);
+  r.v[0]=(int32_t)phase; r.v[1]=info.total_free_bytes; r.v[2]=info.minimum_free_bytes;
+  r.v[3]=info.largest_free_block;
+  heap_caps_get_info(&info,ps);
+  r.v[4]=info.total_free_bytes; r.v[5]=info.minimum_free_bytes;
+  const auto psLargest=info.largest_free_block;
+  heap_caps_get_info(&info,dma);
+  r.v[6]=info.total_free_bytes; r.v[7]=info.largest_free_block; enqueue(r);
+  // Keep the original record format and correlate by phase and sample timestamp.
+  r.event=DiagEvent::HeapDetail;
+  r.v[1]=heap_caps_get_total_size(in); r.v[2]=heap_caps_get_total_size(ps);
+  r.v[3]=psLargest; r.v[4]=info.minimum_free_bytes; enqueue(r);
 }
 void Diag_Stack(DiagTask task) {
   if (enabled && PHOSPHOR_DIAG_LEVEL >= 4)

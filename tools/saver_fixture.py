@@ -81,7 +81,7 @@ def run_saver(root, work, args, body):
         gadget("static void tapClock(", "static void tapRadio("),
         gadget("static void timerTick()", "static void timerStartPause()"),
         "void pageTick(){", gadget("  saverTick();", "  Study_Tick();"), "}",
-        "#undef PAGES", ui("enum Item", "struct HelpPage"), "static int sel = ITEM_COUNT;",
+        "#undef PAGES", part("RadioDancers.h"), ui("enum Item", "struct HelpPage"), "static int sel = ITEM_COUNT;",
         part("../Touch349Ui.cpp", "static void brightnessPanel", "void Touch349Board::drawLevelOverlay"),
         # ESP32 size_t is 32 bits. Only peripheral reads are simulated.
         part("AccessPanel.h"), part("StorageRevision.h"), part("DiagnosticsPanel.h").replace("size_t used, total", "uint32_t used, total"),

@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "SettingsUi.h"
+#include "RadioDancers.h"
 #include "AccessPanel.h"
 #include "DiagnosticsPanel.h"
 #include "Startup.h"
@@ -33,7 +34,7 @@ using namespace vfd;
 // Items and texts
 // ---------------------------------------------------------------------------------------------------------------------
 
-enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, SAVER, DIAGNOSTICS, LOCK_SCREEN, ITEM_COUNT };
+enum Item : uint8_t { THEME, CLOCK, UNITS, LANG, BRIGHT, CITY, CYCLE, HOLIDAYS, NIGHT, PAGES, HELP, WIFI, ABOUT, SD_CARD, SET_TIME, TIME_ZONE, STARTUP, DEVICE_NAME, SAVER, DIAGNOSTICS, LOCK_SCREEN, RADIO_DANCERS, ITEM_COUNT };
 
 struct ItemText {
   const char *en, *tr;            // in the list
@@ -62,6 +63,7 @@ static const ItemText ITEMS[ITEM_COUNT] = {
   { "SCREENSAVER", "KORUYUCU", nullptr, nullptr },
   { "DIAGNOSTICS", "TANILAMA", nullptr, nullptr },
   { "LOCK SCREEN", "KİLİT EKRANI", nullptr, nullptr },
+  { "RADIO DANCERS", "RADYO DANSÇILARI", nullptr, nullptr },
 };
 
 // The tutorial, one screen per page of it. Lines fit the panel (33 glyphs at size 2).
@@ -155,6 +157,7 @@ void SettingsUi_LoadSaver()
 {
   openPrefs();
   saver::engine.config = saver::Config::decode(prefs.getUInt("saver", 0));
+  radioDancers::selection.set(radioDancers::decode(prefs.getUChar("dancers",0)));
   displayAccess::ui.options = displayAccess::Options::decode(prefs.getUInt("lockUI",0));
   displayAccess::ui.activity = millis();
 }
@@ -437,9 +440,9 @@ static constexpr Category categories[] = {
   {"STORAGE", "DEPOLAMA", 1, {SD_CARD},
    {{"CHECK, MOUNT OR EJECT", "THE SD CARD."},
     {"SD KARTIN DURUMUNA BAKIN,", "KARTI BAĞLAYIN VEYA", "GÜVENLE ÇIKARIN."}}},
-  {"PERSONAL", "KİŞİSEL", 3, {DEVICE_NAME, STARTUP, LOCK_SCREEN},
-   {{"DEVICE NAME, STARTUP", "AND LOCK SCREEN."},
-    {"CİHAZ ADI, AÇILIŞ VE", "KİLİT EKRANI."}}},
+  {"PERSONAL", "KİŞİSEL", 4, {DEVICE_NAME, STARTUP, LOCK_SCREEN, RADIO_DANCERS},
+   {{"DEVICE NAME, STARTUP,", "LOCK SCREEN AND", "RADIO DANCERS."},
+    {"CİHAZ ADI, AÇILIŞ,", "KİLİT EKRANI VE", "RADYO DANSÇILARI."}}},
   {"SYSTEM", "SİSTEM", 3, {ABOUT, HELP, DIAGNOSTICS},
    {{"VIEW DEVICE INFORMATION", "AND GET HELP."},
     {"CİHAZ BİLGİLERİNİ VE", "YARDIMI GÖRÜNTÜLEYİN."}}},
@@ -447,6 +450,7 @@ static constexpr Category categories[] = {
 static constexpr int roots = sizeof(categories)/sizeof(categories[0]);
 static int root, row, top;
 static bool inside, choosing, saveError;
+static radioDancers::Style dancerDraft;
 
 static void navigate(int index, bool enter)
 {
@@ -464,10 +468,16 @@ static void navigate(int index, bool enter)
   row = constrain(index, 0, int(categories[root].count));
   if (!row) inside = false;
   sel = row ? categories[root].items[row-1] : ITEM_COUNT;
+  if (sel == RADIO_DANCERS) dancerDraft = radioDancers::selection.saved;
   if (sel == DIAGNOSTICS && enter) diagnostics::selectPage(1);
 }
 
 static const char *itemName(Item id) { return L(ITEMS[id].en, ITEMS[id].tr); }
+
+static int itemScale(Item id)
+{
+  return id==RADIO_DANCERS && textWidth(itemName(id),2)>=DIV_X-LIST_X-20 ? 1 : 2;
+}
 
 static void drawList()
 {
@@ -482,7 +492,8 @@ static void drawList()
                       : L(categories[i].en, categories[i].tr);
     bool focus = id == (diag ? diagnostics::page : inside ? row : root);
     if (focus) sprite(ARROW, 7, LIST_X, y, 2, HOT, true);
-    text(name, LIST_X + 18, y, 2, focus ? LIT_INK : DIM_INK);
+    int scale = inside && !diag && id ? itemScale(cat.items[id-1]) : 2;
+    text(name, LIST_X + 18, y+(scale==1 ? 4 : 0), scale, focus ? LIT_INK : DIM_INK);
   }
   rect(DIV_X, 12, 1, H - 24, GHOST);
   if (diag) rect(DIV_X-1, 42+24*diagnostics::offset, 3, 94, DIM);
@@ -575,6 +586,33 @@ static void tap(int x, int y)
   if (close) choosing = false;
 }
 }  // namespace saverUI
+
+static void drawDancers()
+{
+  const char *names[] = {L("CLASSIC","KLASİK"), L("MALE/MALE","ERKEK/ERKEK"),
+                         L("FEMALE/FEMALE","KADIN/KADIN"), L("RANDOM","RASTGELE"), "SLAY", L("CAT","KEDİ")};
+  for (int i=0;i<radioDancers::Count;i++) saverUI::button(i,names[i],i==dancerDraft);
+  saverUI::button(6,L("CANCEL","İPTAL"));
+  saverUI::button(7,saveError ? L("SAVE FAILED","KAYIT HATA") : L("SAVE","KAYDET"),
+                  dancerDraft!=radioDancers::selection.saved);
+}
+
+static void tapDancers(int x,int y)
+{
+  using namespace radioDancers;
+  x -= PX0;
+  y -= 8;
+  constexpr int w=saverUI::pitch, h=saverUI::height;
+  if (x<0 || y<0 || x>=2*w || y>=4*h || x%w>=w-5 || y%h>=h-4) return;
+  int index = 2*(y/h) + x/w;
+  saveError = false;
+  if (index<Count) dancerDraft = radioDancers::Style(index);
+  else if (index==6) dancerDraft = selection.saved;
+  else if (dancerDraft!=selection.saved) {
+    saveError = prefs.putUChar("dancers",dancerDraft)!=1;
+    if (!saveError) selection.set(dancerDraft);
+  }
+}
 
 // A line of text centered in the panel at the biggest size that fits between the arrows.
 static void centered(const char *s, int y, int max_p, const Ink &ink)
@@ -800,6 +838,7 @@ void SettingsUi_Draw()
   if (sel == LOCK_SCREEN) return displayAccess::settingsPanel(saveError);
   if (sel == DIAGNOSTICS) return diagnostics::line(16,itemName(DIAGNOSTICS),L("OPEN >","AÇ >"));
   if (sel == SAVER) return saverUI::draw();
+  if (sel == RADIO_DANCERS) return drawDancers();
   clip(PX0 - 4, 0, W, H);
   if (sel == HELP) {
     const HelpPage &h = HELP_PAGES[help_page];
@@ -982,6 +1021,7 @@ void SettingsUi_Tap(int x, int y)
     return;
   }
   if (sel == SAVER) return saverUI::tap(x,y);
+  if (sel == RADIO_DANCERS) return tapDancers(x,y);
   if (sel == WIFI) {
     if (Net_SetupActive()) Net_TogglePortal();
     else wifiui::open();

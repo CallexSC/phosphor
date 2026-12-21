@@ -550,8 +550,9 @@ static void drawRadio(const DateTime &now)
         if (!line.length()) line = L("LIVE", "CANLI YAYIN");
         break;
     }
-    int w = textWidth(line.c_str(), 2), box = right + 12 - 16;
-    clip(16, 70, right + 12, 100);
+    int end = RadioFace_TextEnd(right + 12);
+    int w = textWidth(line.c_str(), 2), box = end - 16;
+    clip(16, 70, end, 100);
     if (w <= box) {
       text(line.c_str(), 16, 80, 2, ink);
     } else {

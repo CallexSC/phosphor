@@ -387,11 +387,12 @@ void RadioFaces_Draw(const RadioFaceData &f)
   const uint16_t green = atari ? rgb(184, 252, 184) : rgb(154, 210, 132);
   const bool slot = RadioFace_Slot();
   const int right = slot ? 336 : 400;
+  const int textEnd = RadioFace_TextEnd(right + 12);
   if (amiga) {
     panel(8, 4, right + 6, 126);
     panel(422, 4, 210, 126);
   }
-  clip(16, 4, right + 12, 130);
+  clip(16, 4, textEnd, 130);
   label(f.channel, 16, 10, amiga ? ORANGE : dim, amiga);
   label(f.genre, max(96, 16 + textWidth(f.channel.c_str(), 2) + 14), 10, accent, amiga);  // 8 px fonts run longer
   label(MachineFit(f.station, slot ? 13 : 16), 16, 38, bright, amiga, 3);
@@ -403,9 +404,9 @@ void RadioFaces_Draw(const RadioFaceData &f)
   } else {
     uint16_t ink = f.failed ? (atari ? rgb(224, 136, 136) : amiga ? ORANGE : rgb(154, 103, 89))
                             : atari ? peach : amiga ? WHITE : grey;
-    int width = textWidth(f.line.c_str(), 2), box = right + 12 - 16;
+    int width = textWidth(f.line.c_str(), 2), box = textEnd - 16;
     int span = width + 60, off = width > box ? (millis() / 30) % span : 0;
-    clip(16, 70, right + 12, 100);
+    clip(16, 70, textEnd, 100);
     int ly = amiga ? 74 : 80;  // the Amiga tracker rows start higher than the dial
     label(f.line, 16 - off, ly, ink, amiga);
     if (width > box) label(f.line, 16 - off + span, ly, ink, amiga);
@@ -421,7 +422,7 @@ void RadioFaces_Draw(const RadioFaceData &f)
     uint32_t now = millis();
     if (f.playing && last) tick += min(uint32_t(200), uint32_t(now - last));
     last = now;
-    clip(16, 96, right + 12, 128);
+    clip(16, 96, textEnd, 128);
     for (int k = 0; k < 2; k++) {
       int row = (tick / 150 + k) % 64, y = 96 + k * 16;
       if (!k) rect(16, y, right - 4, 16, ORANGE);

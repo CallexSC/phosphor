@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "RadioFace.h"
+#include "RadioDancers.h"
 #include <Preferences.h>
 #include <math.h>
 #include "Radio.h"
@@ -204,15 +205,96 @@ static void buildPose(Cells &g, Pose p)
   }
 }
 
-// Poses are built once, 26 bits a row.
-static uint32_t poses[POSE_COUNT][CH];
-static bool poses_built = false;
+static void partner(Cells &g, int x, int sign, bool skirt, int b, Pose p)
+{
+  auto X = [=](int d){return x+sign*d;};
+  g.disc(x+.5f,6.5f+b,skirt?2.4f:2.6f);
+  if(skirt) g.disc(X(-2)+.5f,4.5f+b,1.3f);
+  int w=skirt?1:2;
+  g.rect(x-w,10+b,2*w+1,9);
+  int hands = p==STILL ? 18 : p<=SWAY_R ? 12 : 2;
+  g.line(X(w),11+b,12.5f,hands,skirt?1:2);
+  g.line(X(-w),11+b,X(-5),p==SPIN?9:15-b,skirt?1:2);
+  g.line(X(-5),p==SPIN?9:15-b,X(-4),p==SPIN?5:18-b,skirt?1:2);
+  if(skirt){
+    for(int y=17;y<=24;y++){
+      int r=1+(y-17)/2;
+      g.rect(x-r, y, 2*r+1,1);
+    }
+  }
+  g.line(X(-1),skirt?25:19,X(p==STILL?-1:-3+b),p==SPIN?28:31,skirt?1:2);
+  g.line(X(1),skirt?25:19,X(p==STILL?1:2+b),31,skirt?1:2);
+}
 
-static void buildPoses()
+static void buildAlternative(Cells &g, radioDancers::Style design, Pose p)
+{
+  using namespace radioDancers;
+  const int b = p==STEP_B || p==SWAY_L || p==SPIN;
+  const int sway = p==SWAY_L ? -1 : p==SWAY_R ? 1 : 0;
+  g.clear();
+  if(design==Men || design==Women){
+    partner(g,6+sway,1,design==Women,b,p);
+    partner(g,19+sway,-1,design==Women,1-b,p);
+    g.rect(12,p==STILL?17:p<=SWAY_R?11:1,2,2);
+  }else if(design==Slay){
+    // Solo disco point, hand at hip, flares and four-point glints.
+    g.disc(12+sway,6+b,3);
+    g.line(9,10+b,5,15,2);
+    g.line(5,15,11,18,2);
+    int hand = p==STILL ? 17 : p<=SWAY_R ? 10-sway*3 : b ? 7 : 3;
+    g.line(14,11+b,21,hand,2);
+    g.line(21,hand,21,hand-2);
+    const float top[][2]={{8,10},{16,10},{15,15},{17,20},{10,20},{11,16}};
+    g.poly(top,6);
+    g.line(12,20,6,29,3);
+    g.line(15,20,17+b,29,3);
+    for(int i=0;i<4;i++){
+      g.rect(5-i,28+i,4+i,1);
+      g.rect(16+b,28+i,3+i,1);
+    }
+    if(p!=STILL) for(int x:{3,22}){
+      int y=x==3?5+b:21-b;
+      g.line(x-2,y,x+2,y); g.line(x,y-3,x,y+3); g.rect(x-1,y-1,3,3);
+    }
+  }else{
+    // Head tilt via beat bob, negative-space eyes and whiskers, curled tail.
+    int y=10+b;
+    for(int i=0;i<7;i++){
+      g.rect(4,2+i+b,i+1,1); g.rect(18-i,2+i+b,i+1,1);
+    }
+    g.rect(4,y-4,15,10); g.rect(3,y-2,17,6);
+    g.rect(6,y+6,11,1);
+    for(int x:{7,14}) g.rect(x,y-2,2,3,0);
+    g.rect(10,y+1,3,1,0); g.set(11,y+2,0);
+    for(int x:{0,18}){
+      g.rect(x,y+2,5,1); g.rect(x,y+4,5,1);
+    }
+    g.rect(8,18+b,7,10); g.disc(11.5f,25,5);
+    g.line(9,25,8,30,3); g.line(13,25,14,30,3);
+    g.rect(6,30,4,2); g.rect(13,30,4,2);
+    g.line(15,28,21,28,2); g.line(21,28,24,25,2);
+    g.line(24,25,24,20+b,2); g.line(24,20+b,21,20+b,2);
+    g.line(21,20+b,21,22+b,2);
+    int paw = p==STILL ? 27 : p<=SWAY_R ? 22+sway*3 : b ? 23 : 19;
+    g.line(8,21,4,23,2); g.line(4,23,2,paw,2); g.disc(2,paw,1.7f);
+  }
+  if(p==SPIN && (design==Cat || design==Slay)){
+    for(auto &row:g.v) for(int i=0;i<CW/2;i++){
+      uint8_t tmp=row[i]; row[i]=row[CW-1-i]; row[CW-1-i]=tmp;
+    }
+  }
+}
+
+// Keep only the active set, 26 bits a row.
+static uint32_t poses[POSE_COUNT][CH];
+static radioDancers::Style cachedStyle = radioDancers::Count;
+
+static void buildPoses(radioDancers::Style style)
 {
   static Cells g;
   for (int p = 0; p < POSE_COUNT; p++) {
-    buildPose(g, (Pose)p);
+    if (style == radioDancers::Classic) buildPose(g, (Pose)p);
+    else buildAlternative(g, style, (Pose)p);
     for (int j = 0; j < CH; j++) {
       uint32_t row = 0;
       for (int i = 0; i < CW; i++)
@@ -220,7 +302,7 @@ static void buildPoses()
       poses[p][j] = row;
     }
   }
-  poses_built = true;
+  cachedStyle = style;
 }
 
 static Cells cells;
@@ -247,9 +329,22 @@ static void drawCells()
 
 static int tempo_set = 1;  // 0 slow, 1 steps, 2 fast; with a little hysteresis
 
+static radioDancers::Style currentDancers()
+{
+  auto &s = radioDancers::selection;
+  return s.saved==radioDancers::Random ? s.active(Radio_On(), Radio_Session()) : s.saved;
+}
+
+int RadioFace_TextEnd(int original)
+{
+  // The new silhouettes can reach the leftmost halo. Keep Classic's original marquee.
+  return slot==DANCERS && currentDancers()!=radioDancers::Classic ? RADIO_SLOT_X-2 : original;
+}
+
 static void dancers()
 {
-  if (!poses_built) buildPoses();
+  auto style = currentDancers();
+  if (style != cachedStyle) buildPoses(style);
   RadioBeat b = Radio_Beat();
   bool playing = Radio_State() == RadioState::Playing;
   static uint32_t on_ms = 0;  // a beat lost for a moment (a break in the song) does not stop the dance at once

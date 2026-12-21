@@ -24,7 +24,12 @@ struct Preferences {
   bool enabled=false;
   int h=7,m=30;
   void putBool(const char*,bool value){enabled=value;}
-  void putUChar(const char* key,int value){(!strcmp(key,"al_h")?h:m)=value;}
+  int dancers=0;
+  unsigned putUChar(const char* key,int value){
+    if(!strcmp(key,"dancers")){if(fail)return 0; dancers=value;}
+    else (!strcmp(key,"al_h")?h:m)=value;
+    return 1;
+  }
   bool getBool(const char*,bool){return enabled;}
   int getUChar(const char* key,int fallback){
     return !strcmp(key,"al_h")?h:!strcmp(key,"al_m")?m:fallback;
@@ -111,7 +116,8 @@ void deliberateWake(){display_on_=true;}
 // Deterministic ESP32 and storage inputs for the production sampler.
 #define CONFIG_FREERTOS_RUN_TIME_STATS_USING_ESP_TIMER 1
 #define CONFIG_FREERTOS_SMP 0
-constexpr int ESP_OK=0, MALLOC_CAP_INTERNAL=1, MALLOC_CAP_SPIRAM=2, MALLOC_CAP_8BIT=4;
+constexpr int ESP_OK=0, MALLOC_CAP_INTERNAL=1, MALLOC_CAP_SPIRAM=2, MALLOC_CAP_8BIT=4, MALLOC_CAP_DMA=8;
+bool invalidHeap;
 namespace diagnostics { int reads; }
 struct {
   const char *getChipModel(){return "ESP32-S3";}
@@ -125,10 +131,12 @@ float temperatureRead(){return 42.5f;}
 struct multi_heap_info_t {uint32_t total_free_bytes, minimum_free_bytes, largest_free_block;};
 void heap_caps_get_info(multi_heap_info_t *out,uint32_t caps){
   ++diagnostics::reads;
-  assert(caps==5 || caps==6);
+  assert(caps==5 || caps==6 || caps==9);
+  if(invalidHeap){*out={UINT32_MAX,0,0};return;}
+  if(caps==9){*out={31000,14000,8192};return;}
   *out=caps==5 ? multi_heap_info_t{101200,79000,45056}:multi_heap_info_t{7241728,6955000,6815744};
 }
-uint32_t heap_caps_get_total_size(uint32_t caps){return caps==5?197600:8388608;}
+uint32_t heap_caps_get_total_size(uint32_t caps){return caps==5?197600:caps==9?80000:8388608;}
 bool esp_psram_is_initialized(){return true;}
 uint32_t esp_psram_get_size(){return 8388608;}
 int esp_flash_get_physical_size(void*,uint32_t *n){*n=16777216;return ESP_OK;}
@@ -167,6 +175,7 @@ void capture(const char *name){
   clear();
   drawList();
   if(sel==LOCK_SCREEN) displayAccess::settingsPanel(saveError);
+  if(sel==RADIO_DANCERS) drawDancers();
   if(sel==SAVER) saverUI::draw();
   else if(sel==CLOCK || sel==THEME) panel();
   theme::decorate();
@@ -271,6 +280,14 @@ int main(){
   assert(diagnostics::loadPercent(750000,1000000)==25);
   assert(diagnostics::loadPercent(1000001,1000000)<0);
   assert(diagnostics::percent({0,0})<0);
+  assert(diagnostics::percent({1,0})<0 && diagnostics::percent({101,100})<0);
+  assert(diagnostics::percent({0,1})==0 && diagnostics::percent({UINT32_MAX,UINT32_MAX})==100);
+  assert(diagnostics::percent({959,1000})==95 && diagnostics::percent({1,3})==33);
+  invalidHeap=true;
+  diagnostics::selectPage(diagnostics::Ram); diagnostics::sample();
+  assert(!diagnostics::data.dmaValid && !diagnostics::data.heap.total);
+  diagnostics::selectPage(0); invalidHeap=false;
+  assert(radioDancers::decode(6)==radioDancers::Classic && radioDancers::decode(255)==radioDancers::Classic);
   Engine e;
   assert(!e.tick(0,false,esp_random) && !e.tick(3600000,false,esp_random));
   e.config.enabled=true;
@@ -311,7 +328,7 @@ int main(){
       theme::cur=theme::Id(themeId);
       theme::apply();
       bool seen[ITEM_COUNT]={};
-      static_assert(roots==8 && ITEM_COUNT==21);
+      static_assert(roots==8 && ITEM_COUNT==22);
       for(int i=0;i<roots;++i){
         navigate(i,false);
         int scroll=top;
@@ -340,6 +357,23 @@ int main(){
         for(int j=0;j<categories[i].count;++j){
           tapAt(50,ROW_Y+(j+1)*ROW_H);
           assert(sel==categories[i].items[j] && !seen[sel]);
+          if(sel==RADIO_DANCERS){
+            for(int id=5;id>=0;--id){
+              int x=PX0+20+(id%2)*202, y=18+(id/2)*40;
+              int old=prefs.dancers;
+              tapAt(x,y);
+              assert(dancerDraft==id && prefs.dancers==old);
+              tapAt(PX0+20,146);
+              assert(dancerDraft==old && radioDancers::selection.saved==old);
+              tapAt(x,y);
+              prefs.fail=true; tapAt(PX0+240,146); prefs.fail=false;
+              assert(saveError && prefs.dancers==old && radioDancers::selection.saved==old);
+              tapAt(PX0+240,146);
+              assert(!saveError && prefs.dancers==id && radioDancers::selection.saved==id);
+            }
+            snprintf(name,sizeof name,"radio-settings-%d",themeId);
+            capture(name);
+          }
           if(sel==LOCK_SCREEN){
             auto &u=displayAccess::ui;
             snprintf(name,sizeof name,"access-settings-%d",themeId);
@@ -374,13 +408,13 @@ int main(){
               assert(diag::page==k);
               int before=diag::reads;
               clear(); drawList(); diag::draw(); diag::draw();
-              assert(diag::reads==before+1);
+              assert(diag::reads==before+(k==2?2:1));
               if(k==1){
                 assert(d.load[0]==-1 && d.load[1]==-1);
                 nowMs+=1000; clear(); drawList(); diag::draw();
                 assert(diag::reads==before+2 && d.load[0]==29 && d.load[1]==12);
               }
-              if(k==2) assert(d.heap.used==96400);
+              if(k==2) assert(d.heap.used==96400 && d.dmaValid && d.dmaFree==31000 && d.dmaMin==14000 && d.dmaLargest==8192);
               if(k==3) assert(d.heap.used==1146880 && d.physical==8388608);
               theme::decorate();
               snprintf(name,sizeof name,"diagnostic-%d-%d",themeId,k);
@@ -420,7 +454,7 @@ int main(){
             saveFrame(name);
           }
           seen[sel]=true;
-          assert(textWidth(itemName(Item(sel)),2)<DIV_X-LIST_X-20);
+          assert(textWidth(itemName(Item(sel)),itemScale(Item(sel)))<DIV_X-LIST_X-20);
         }
         tapAt(50,ROW_Y);
         assert(!inside && root==i && top==scroll && sel==ITEM_COUNT);

@@ -29,6 +29,8 @@ struct Data {
   float chip;
   uint32_t mhz, seconds, physical, minimum, largest, revision, reset;
   Volume heap, volumes[4];
+  uint32_t dmaFree, dmaMin, dmaLargest;
+  bool dmaValid;
   const char *model, *slot;
 };
 static Data data;
@@ -80,9 +82,18 @@ static void sample()
     multi_heap_info_t info{};
     heap_caps_get_info(&info, caps);
     uint32_t total = heap_caps_get_total_size(caps);
-    data.heap = {total - info.total_free_bytes, total};
+    data.heap = info.total_free_bytes<=total ? Volume{total - info.total_free_bytes, total} : Volume{};
     data.minimum = info.minimum_free_bytes;
     data.largest = info.largest_free_block;
+    if (page == Ram) {
+      constexpr uint32_t dma = MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA;
+      heap_caps_get_info(&info,dma);
+      uint32_t capacity = heap_caps_get_total_size(dma);
+      data.dmaValid = capacity && info.total_free_bytes<=capacity;
+      data.dmaFree = info.total_free_bytes;
+      data.dmaMin = info.minimum_free_bytes;
+      data.dmaLargest = info.largest_free_block;
+    }
     if (page == Psram) data.physical = esp_psram_is_initialized() ? esp_psram_get_size() : 0;
   } else if (page == Storage) {
     auto *v = data.volumes;
@@ -192,8 +203,8 @@ static void draw()
   } else {
     int pct=percent(d.heap);
     snprintf(b,sizeof b,"%d%%",pct);
-    line(9,name(page),pct<0 ? na() : b);
-    bar(350,11,190,pct);
+    line(9,page==Ram ? L("INTERNAL HEAP","DAHİLİ ÖBEK") : L("PSRAM HEAP","PSRAM ÖBEK"),pct<0 ? na() : b);
+    bar(418,11,122,pct);
     const char *labels[]={L("HEAP","ÖBEK"),L("USED","DOLU"),L("FREE","BOŞ"),
                           L("MIN FREE","EN AZ BOŞ"),L("LARGEST","EN BÜYÜK")};
     uint32_t values[]={d.heap.total,d.heap.used,d.heap.total-d.heap.used,d.minimum,d.largest};
@@ -201,7 +212,12 @@ static void draw()
       snprintf(b,sizeof b,"%u B",unsigned(values[i]));
       line(31+i*21,labels[i],pct<0 ? na() : b);
     }
-    if (page==Psram) {
+    if (page==Ram) {
+      text(L("INTERNAL DMA (B)   FREE / MIN FREE / LARGEST",
+             "DAHİLİ DMA (B)   BOŞ / EN AZ BOŞ / EN BÜYÜK"),226,139,1,DIM_INK);
+      snprintf(b,sizeof b,"%u / %u / %u",unsigned(d.dmaFree),unsigned(d.dmaMin),unsigned(d.dmaLargest));
+      text(d.dmaValid ? b : na(),226,153,1,HOT_INK);
+    } else if (page==Psram) {
       auto c=startup::counts();
       snprintf(b,sizeof b,L("DECODER  ALLOC %u  FREE %u  LIVE %u","ÇÖZÜCÜ  AYIR %u  BIRAK %u  AÇIK %u"),
                unsigned(c.allocated),unsigned(c.released),unsigned(c.allocated-c.released));

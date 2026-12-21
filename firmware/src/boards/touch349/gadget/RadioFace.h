@@ -12,6 +12,7 @@ constexpr int RADIO_SLOT_Y = 28;
 
 bool RadioFace_Slot();             // false = no companion: the page uses the room (longer name, wider dial)
 void RadioFace_DrawSlot();
+int RadioFace_TextEnd(int original);
 void RadioFace_DrawEq();
 bool RadioFace_Hold(int x, int y);  // long press on the radio page; true = it was on the slot or the equalizer
 void RadioFace_Command(const String &arg);  // HTTP /cmd name=radioface: eq, comp, eq<n>, comp<n>
