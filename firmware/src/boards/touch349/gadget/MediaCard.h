@@ -23,6 +23,14 @@ inline bool available(Nav nav, const Details &d)
     default: return false;
   }
 }
+// Scoped access on the radio worker only. Deck selected by default.
+bool openBrowser();
+bool hasBrowser();
+bool browserPending();
+void swapBrowser();
+void closeBrowser();
+void chooseBrowserPage();
+const char *folder();
 Details details();
 bool canNavigate(Nav nav, int index);
 void navigate(Nav nav, int index);
@@ -35,7 +43,7 @@ void open(bool remount);
 void eject();
 void remount();
 uint32_t generation();
-void browseStep(int &index);
+void browseStep(int &index, bool streaming = false);
 bool healthy(bool force = false);
 void fail();
 void release();

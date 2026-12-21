@@ -9,7 +9,7 @@ namespace player {
 enum class Mode : uint8_t { Browse, Playing, Paused, Ended, Invalid, Unavailable };
 enum class Storage : uint8_t { Idle, Mount, Eject };
 enum class Order : uint8_t { Linear, One, Loop, Shuffle };
-enum class Action : uint8_t { None, Open, Close, Retry, Toggle, Previous, Next, Stop, Cycle, Up, Back, Forward, Root, Library, Update, Rebuild };
+enum class Action : uint8_t { None, Open, Close, Retry, Toggle, Previous, Next, Stop, Cycle, Up, Back, Forward, Root, Library, Update, Rebuild, Browser };
 struct View {
   media::State card = media::State::Checking;
   Mode mode = Mode::Browse;
@@ -22,6 +22,17 @@ struct View {
   char name[240]{};
   uint32_t elapsed = 0, duration = 0, bitrate = 0, rate = 0;
 };
+enum class Browse : uint8_t { Open, Parent, Root, Earlier, Later, PageBack, PageNext, Index, First, Second, Third };
+struct Listing {
+  media::Details details{};
+  uint32_t revision = 0, selection = 0;
+  bool ready = false, busy = false, stale = false, earlier = false, later = false;
+  int first = 0, active = -1;
+  char folder[240]{};
+  struct Row { bool directory; char name[240]; } rows[3]{};
+};
+Listing listing();
+void browse(Browse command, uint32_t revision);
 View snapshot();
 void storage(Storage action, uint32_t generation);
 void booted();

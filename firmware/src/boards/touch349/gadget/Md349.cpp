@@ -3,6 +3,7 @@
 #include "Apps.h"
 #include "Radio.h"
 #include "Theme.h"
+#include "Settings.h"
 
 namespace {
 using namespace vfd;
@@ -17,30 +18,31 @@ void icon(int x, int y, uint16_t color)
   }
 }
 
-bool confirming, meterLive, storagePage, libraryPage;
+bool confirming, meterLive, storagePage, libraryPage, options;
+uint32_t drawn, selected, scrolledAt, libraryEpoch;
 player::Storage confirmStorage;
 uint32_t confirmEpoch, confirmTime;
 int lastIndex;
 uint32_t shownAt;
 
-void enter() { libraryPage = storagePage = false; player::resetStorageUI(); confirming = false; lastIndex = -1; player::request(Action::Open); }
+void enter() { options = libraryPage = storagePage = false; player::resetStorageUI(); confirming = false; lastIndex = -1; player::request(Action::Open); }
 void leave() { confirming = false; player::resetStorageUI(); }
 
 const char *cardText(media::State s)
 {
   switch (s) {
-    case media::State::Safe: return "SAFE TO REMOVE";
-    case media::State::Locked: return "SD FAULT - RESTART";
-    case media::State::Mounting: return "MOUNTING...";
-    case media::State::Ejecting: return "EJECTING...";
-    case media::State::Delayed: return "SD STALLED - WAIT";
-    case media::State::Mounted: return "READY";
-    case media::State::Ready: return "READY";
-    case media::State::NoCard: return "NO CARD";
-    case media::State::Error: return "CARD ERROR";
-    case media::State::Empty: return "NO TRACKS";
-    case media::State::Unsupported: return "V2 REQUIRED";
-    default: return "READING...";
+    case media::State::Safe: return L("SAFE TO REMOVE","ÇIKARILABİLİR");
+    case media::State::Locked: return L("SD FAULT - RESTART","SD HATASI - YENİDEN BAŞLAT");
+    case media::State::Mounting: return L("MOUNTING...","BAĞLANIYOR...");
+    case media::State::Ejecting: return L("EJECTING...","ÇIKARILIYOR...");
+    case media::State::Delayed: return L("SD STALLED - WAIT","SD MEŞGUL - BEKLE");
+    case media::State::Mounted: return L("READY","HAZIR");
+    case media::State::Ready: return L("READY","HAZIR");
+    case media::State::NoCard: return L("NO CARD","KART YOK");
+    case media::State::Error: return L("CARD ERROR","KART HATASI");
+    case media::State::Empty: return L("NO TRACKS","PARÇA YOK");
+    case media::State::Unsupported: return L("V2 REQUIRED","V2 GEREKLİ");
+    default: return L("READING...","OKUNUYOR...");
   }
 }
 
@@ -108,9 +110,9 @@ void deck(const player::View &v, Ink ink)
   text(line, 12, 65, 2, label);
   const char *ext = strrchr(v.name, '.');
   int x = text(v.folder ? "DIR" : ext ? ext+1 : "", 205, 65, 2, ink);
-  if (v.mode == Mode::Invalid) text("INVALID TRACK", x+14, 65, 2, ink);
-  else if (v.mode == Mode::Ended) text("END", x+14, 65, 2, ink);
-  else if (v.mode == Mode::Paused) text("PAUSED", x+14, 65, 2, ink);
+  if (v.mode == Mode::Invalid) text(L("INVALID TRACK","GEÇERSİZ"), x+14, 65, 2, ink);
+  else if (v.mode == Mode::Ended) text(L("END","SON"), x+14, 65, 2, ink);
+  else if (v.mode == Mode::Paused) text(L("PAUSED","DURAKLATILDI"), x+14, 65, 2, ink);
   else if (v.mode == Mode::Playing) {
     if (v.bitrate >= 1000 && v.bitrate < 10000000) {
       snprintf(line, sizeof(line), "%lu KBPS", (unsigned long)v.bitrate/1000);
@@ -120,7 +122,7 @@ void deck(const player::View &v, Ink ink)
       snprintf(line, sizeof(line), "%lu HZ", (unsigned long)v.rate);
       text(line, x+8, 65, 2, label);
     }
-  } else text("BROWSE", x+14, 65, 2, label);
+  } else text(L("BROWSE","SEÇİM"), x+14, 65, 2, label);
 
   int progress = v.duration ? uint64_t(min(v.elapsed, v.duration))*56/v.duration : 0;
   for (int i = 0; i < 56; ++i) rect(12+8*i, 94, 6, 6, i < progress ? ink.c : edge);
@@ -130,14 +132,14 @@ void deck(const player::View &v, Ink ink)
     for (int j = 0; j < 10; ++j)
       rect(477+11*i, 96-6*j, 8, 4, j < levels[i] ? ink.c : rgb(22, 43, 45));
 
-  const char *buttons[] = {"PREV", v.folder ? "OPEN" : v.mode == Mode::Playing ? "PAUSE" : "PLAY", "NEXT", "STOP", "VOL-", "VOL+"};
+  const char *buttons[] = {L("PREV","ÖNCEKİ"), v.folder ? L("OPEN","AÇ") :
+    v.mode == Mode::Playing ? L("PAUSE","DURAKLAT") : L("PLAY","ÇAL"),
+    L("NEXT","SONRAKİ"), L("STOP","DUR"), "VOL-", "VOL+"};
   for (int i = 0; i < 6; ++i) transport(i).draw(buttons[i], ink, i == 1);
 }
 
 constexpr Key library{350,0,105,30};
 Key option(int i) { return {10+156*(i%4), 65+52*(i/4), 150, 46}; }
-constexpr Action choices[] = {Action::Up, Action::Back, Action::Forward, Action::Root,
-                              Action::Library, Action::Update, Action::Rebuild, Action::None};
 bool enabledOption(int i, const media::Details &d)
 {
   constexpr media::Nav nav[] = {media::Nav::Up, media::Nav::Back, media::Nav::Forward,
@@ -145,21 +147,84 @@ bool enabledOption(int i, const media::Details &d)
   return i == 7 || media::available(nav[i],d);
 }
 
-void catalog(const player::View &v, Ink ink)
+using player::Browse;
+constexpr Key deckKey{510,6,122,36}, menuKey{510,46,122,37},
+              parentKey{510,87,122,37}, rootKey{510,128,122,37},
+              earlier{440,46,64,57}, later{440,108,64,57};
+Key row(int i) { return {8,46+i*41,426,37}; }
+
+bool maintenance(const player::View &v)
 {
-  const auto &d = v.details;
+  return v.mode != Mode::Playing && v.mode != Mode::Paused;
+}
+
+void catalog(const player::View &v, const media::Details &d, Ink ink)
+{
   char line[80];
-  snprintf(line,sizeof(line),"%s  PAGE %d   %lu/%lu MIB FREE AT MOUNT",d.indexed ? "LIBRARY" : "FOLDERS",
+  snprintf(line,sizeof(line),L("PAGE %d   %lu/%lu MIB FREE AT MOUNT","SAYFA %d   %lu/%lu MIB BOŞ (BAĞLAMA)"),
            d.page+1,(unsigned long)d.available,(unsigned long)d.capacity);
-  if (!d.capacity) snprintf(line,sizeof(line),"PAGE %d   SPACE N/A",d.page+1);
-  text(line,12,9,2,ink);
-  snprintf(line,sizeof(line),"%s%d TRACKS  %d DIR  %d SKIP",d.problem ? "CHECK INDEX  " : "",
-           d.tracks,d.folders,d.skipped);
-  text(line,12,35,2,label);
-  const char *names[] = {"UP","PAGE -","PAGE +","ROOT","LIBRARY","UPDATE",
-                         d.tracks ? "REBUILD" : "CREATE","CLOSE"};
+  text(d.capacity ? line : L("SPACE N/A","ALAN BİLİNMİYOR"),12,9,2,ink);
+  snprintf(line,sizeof(line),L("%d TRACKS  %d SKIP","%d PARÇA  %d ATLANDI"),d.tracks,d.skipped);
+  text(!maintenance(v) ? L("STOP PLAYBACK TO UPDATE","GÜNCELLEME İÇİN ÇALMAYI DURDUR") :
+       d.problem ? L("CHECK INDEX","DİZİNİ KONTROL ET") : line,12,35,2,label);
+  const char *names[] = {L("PARENT","ÜST"),L("PAGE -","SAYFA -"),L("PAGE +","SAYFA +"),
+    L("ROOT","KÖK"),L("INDEX","DİZİN"),L("UPDATE","GÜNCELLE"),
+    d.tracks ? L("REBUILD","YENİLE") : L("CREATE","OLUŞTUR"),L("BACK","GERİ")};
   for (int i=0; i<8; ++i)
-    if (enabledOption(i,d)) option(i).draw(names[i],ink,i==4);
+    if (enabledOption(i,d) && ((i!=5 && i!=6) || maintenance(v))) option(i).draw(names[i],ink,i==4);
+}
+
+void marquee(const char *name, int x, int y, int end, Ink ink)
+{
+  int spill = textWidth(name,2)-(end-x);
+  int offset = spill > 0 ? constrain(int(((millis()-scrolledAt)/40)%(spill+80))-35,0,spill) : 0;
+  clip(x,y-5,end,y+20);
+  text(name,x-offset,y,2,ink);
+  noClip();
+}
+
+void browser(const player::View &v, const player::Listing &b, Ink ink)
+{
+  if (drawn != b.revision) scrolledAt = millis();
+  drawn = b.revision;
+  deckKey.draw(L("PLAYER","ÇALAR"),ink,true);
+  if (!b.ready || b.busy) {
+    center(b.busy ? L("READING...","OKUNUYOR...") : L("REOPEN LIBRARY","ARŞİVİ TEKRAR AÇ"),245,75,2,ink);
+    if (b.busy) rootKey.draw(L("CANCEL","İPTAL"),ink);
+    return;
+  }
+  if (options) { clear(glass); return catalog(v,b.details,ink); }
+  text(L("LIBRARY","ARŞİV"),12,16,2,ink);
+  rect(106,11,2,22,edge);
+  const char *title = b.details.indexed ? L("ALL TRACKS","TÜM PARÇALAR") :
+                      *b.folder ? b.folder : L("/ ROOT","/ KÖK");
+  marquee(b.stale ? L("TRACK MISSING","PARÇA YOK") : title,119,16,402,label);
+  char number[12];
+  snprintf(number,sizeof(number),"%04d",b.details.page*64+b.first+1);
+  if (*b.rows[0].name) text(number,423,16,2,label);
+  else center(L("NO TRACKS","PARÇA YOK"),220,95,2,label);
+  menuKey.draw(b.details.problem ? L("INDEX !","DİZİN !") : L("OPTIONS","SEÇENEK"),ink);
+  if (media::available(media::Nav::Up,b.details)) parentKey.draw(L("PARENT","ÜST DİZİN"),ink);
+  rootKey.draw(media::available(media::Nav::Root,b.details) ? L("ROOT","KÖK") : L("REFRESH","YENİLE"),ink);
+  if (b.earlier) earlier.draw("<<",ink);
+  if (b.later) later.draw(">>",ink);
+  for (int i=0; i<3; ++i) {
+    const auto &entry = b.rows[i];
+    if (!*entry.name) break;
+    auto k = row(i);
+    bool active = b.active == i;
+    rect(k.x,k.y,k.w,k.h,active ? ink.c : rgb(19,34,39));
+    Ink fg = active ? Ink{glass} : ink;
+    if (entry.directory) {
+      rect(20,k.y+11,12,4,ink.c);
+      frame(20,k.y+14,24,14,ink.c);
+    } else if (active) center(v.mode == Mode::Paused ? "II" : ">",32,k.y+11,2,fg);
+    else {
+      snprintf(number,sizeof(number),"%02d",b.first+i+1);
+      center(number,32,k.y+11,2,label);
+    }
+    marquee(entry.name,59,k.y+11,425,fg);
+  }
 }
 
 void draw(const DateTime &)
@@ -170,16 +235,21 @@ void draw(const DateTime &)
   Ink ink = phosphor();
   text("PHOSPHOR", 12, 11, 2, label);
   text("MD-349", 124, 11, 2, ink);
-  const char *order[] = {"SEQUENCE", "REPEAT ONE", "REPEAT ALL", "SHUFFLE"};
+  const char *order[] = {L("SEQUENCE","SIRALI"), L("REPEAT ONE","TEK TEKRAR"), L("REPEAT ALL","TÜM TEKRAR"), L("SHUFFLE","KARIŞIK")};
   text("DIGITAL AUDIO SYSTEM", 215, 2, 1, label);
   text(order[int(v.order)], 215, 14, 2, ink);
-  if (v.card != State::Ready && v.card != State::Empty) libraryPage = false;
-  if (libraryPage) { clear(glass); return catalog(v,ink); }
+  if (libraryEpoch != v.generation ||
+      (v.card != State::Ready && v.card != State::Empty && v.card != State::Checking)) libraryPage = false;
+  if (libraryPage) {
+    auto b = player::listing();
+    if (b.selection == selected) { clear(glass); return browser(v,b,ink); }
+    libraryPage = false;
+  }
   if (v.card == State::Ready || v.card == State::Empty)
-    library.draw(v.details.problem ? "INDEX !" : "LIBRARY",ink);
+    library.draw(L("LIBRARY","ARŞİV"),ink);
   if (storagePage) {
     clear(glass);
-    Key{12,52,170,54}.draw("BACK", ink);
+    Key{12,52,170,54}.draw(L("BACK","GERİ"), ink);
     player::drawStorage();
     return;
   }
@@ -190,24 +260,24 @@ void draw(const DateTime &)
   rect(11, 30, 618, 1, edge);
 
   if (v.card != State::NoCard || v.mode == Mode::Unavailable) confirming = false;
-  if (v.mode == Mode::Unavailable) center("AUDIO BUSY - REOPEN", 320, 86, 2, label);
+  if (v.mode == Mode::Unavailable) center(L("AUDIO BUSY - REOPEN","SES MEŞGUL - TEKRAR AÇ"), 320, 86, 2, label);
   else if (confirming) {
-    center("Restart MP3 player?", 320, 56, 3, ink);
-    yes.draw("Yes", ink);
-    no.draw("No", ink);
+    center(L("Restart MP3 player?","Çalar yeniden başlasın mı?"), 320, 56, 3, ink);
+    yes.draw(L("Yes","Evet"), ink);
+    no.draw(L("No","Hayır"), ink);
   } else if (v.card == State::Checking) {
     char line[64];
-    snprintf(line,sizeof(line),"%d TRACKS  %d DIR  %d SKIP",v.details.tracks,v.details.folders,v.details.skipped);
-    center("LOADING LIBRARY",320,39,2,ink);
+    snprintf(line,sizeof(line),L("%d TRACKS  %d DIR  %d SKIP","%d PARÇA  %d DİZİN  %d ATLANDI"),v.details.tracks,v.details.folders,v.details.skipped);
+    center(L("LOADING LIBRARY","ARŞİV YÜKLENİYOR"),320,39,2,ink);
     center(line,320,63,2,ink);
-    yes.draw("CANCEL",ink);
+    yes.draw(L("CANCEL","İPTAL"),ink);
   } else if (v.card == State::Ready) deck(v, ink);
   else {
     lastIndex = -1;
-    center(v.card == State::Empty && v.details.problem ? "INDEX ERROR" : cardText(v.card), 320, 72, 3, ink);
+    center(v.card == State::Empty && v.details.problem ? L("INDEX ERROR","DİZİN HATASI") : cardText(v.card), 320, 72, 3, ink);
     if (canRetry(v.card)) {
       frame(retry.x, retry.y, retry.w, retry.h, edge);
-      center("TAP TO RETRY", 320, 111, 2, label);
+      center(L("TAP TO RETRY","TEKRAR DENE"), 320, 111, 2, label);
     }
   }
 }
@@ -217,11 +287,30 @@ bool gesture(Gesture g, int x, int y)
   if (g != Gesture::Tap) return false;
   auto v = player::snapshot();
   if (libraryPage) {
-    for (int i=0; i<8; ++i) if (option(i).hit(x,y)) {
-      if (!enabledOption(i,v.details)) return true;
-      libraryPage = false;
-      if (i<7) player::request(choices[i]);
-      break;
+    auto b = player::listing();
+    if (b.revision != drawn || selected != b.selection) return true;
+    if (!options && deckKey.hit(x,y)) { libraryPage = false; return true; }
+    if (!b.ready) return true;
+    if (options) {
+      constexpr Browse commands[] = {Browse::Parent,Browse::PageBack,Browse::PageNext,Browse::Root,Browse::Index};
+      for (int i=0; i<8; ++i) if (option(i).hit(x,y) && enabledOption(i,b.details)) {
+        if (i<5) player::browse(commands[i],drawn);
+        else if (i<7) {
+          if (!maintenance(v)) return true;
+          libraryPage = false;
+          player::request(i==5 ? Action::Update : Action::Rebuild);
+        }
+        options = false;
+        break;
+      }
+    } else if (rootKey.hit(x,y)) player::browse(Browse::Root,drawn);
+    else if (!b.busy) {
+      if (menuKey.hit(x,y)) options = true;
+      else if (parentKey.hit(x,y)) player::browse(Browse::Parent,drawn);
+      else if (earlier.hit(x,y)) player::browse(Browse::Earlier,drawn);
+      else if (later.hit(x,y)) player::browse(Browse::Later,drawn);
+      else for (int i=0; i<3; ++i)
+        if (row(i).hit(x,y) && *b.rows[i].name) player::browse(Browse(int(Browse::First)+i),drawn);
     }
     return true;
   }
@@ -249,6 +338,10 @@ bool gesture(Gesture g, int x, int y)
     return true;
   }
   if ((v.card == State::Ready || v.card == State::Empty) && library.hit(x,y)) {
+    options = false;
+    libraryEpoch = v.generation;
+    selected = player::listing().selection;
+    player::browse(Browse::Open,0);
     libraryPage = true;
     return true;
   }
@@ -272,7 +365,7 @@ bool gesture(Gesture g, int x, int y)
   }
   return true;
 }
-uint32_t interval() { return meterLive ? 66 : 150; }
+uint32_t interval() { return meterLive || libraryPage ? 66 : 150; }
 }
 
 namespace player {
@@ -298,12 +391,12 @@ void drawStorage()
 {
   View v = snapshot();
   if (millis() - confirmTime > 5000 || confirmEpoch != v.generation) resetStorageUI();
-  text("SD CARD", 226, 12, 2, label);
+  text(L("SD CARD","SD KART"), 226, 12, 2, label);
   text(cardText(v.card), 226, 40, 2, phosphor());
   if (!actionable(v.card)) return;
-  if (confirmStorage != Storage::Idle) text("TAP AGAIN TO CONFIRM", 226, 74, 2, label);
-  mountKey.draw(mounted(v.card) ? "REMOUNT" : "MOUNT", phosphor(), confirmStorage == Storage::Mount);
-  if (mounted(v.card)) ejectKey.draw("EJECT", phosphor(), confirmStorage == Storage::Eject);
+  if (confirmStorage != Storage::Idle) text(L("TAP AGAIN TO CONFIRM","ONAY İÇİN TEKRAR DOKUN"), 226, 74, 2, label);
+  mountKey.draw(mounted(v.card) ? L("REMOUNT","TEKRAR BAĞLA") : L("MOUNT","BAĞLA"), phosphor(), confirmStorage == Storage::Mount);
+  if (mounted(v.card)) ejectKey.draw(L("EJECT","ÇIKAR"), phosphor(), confirmStorage == Storage::Eject);
 }
 
 void tapStorage(int x, int y)

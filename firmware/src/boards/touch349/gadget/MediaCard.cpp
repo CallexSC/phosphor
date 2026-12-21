@@ -1,5 +1,7 @@
 #ifdef BOARD_TOUCH349
 #include "MediaCard.h"
+#include <utility>
+#include <cstddef>
 #include "../../../core/Diagnostics.h"
 #include <vfs_api.h>
 #include <esp_vfs_fat.h>
@@ -18,9 +20,7 @@ constexpr char root[] = "/music";
 using namespace music;
 struct Catalog {
   enum Job { Idle, Folder, Verify, Walk, Check, Load, Pick, Rank, Locate } job;
-  FF_DIR dirs[Depth+1];
   int openDirs, depth;
-  FIL file;
   bool opened, reverse, more, bounded, updating, rebuilding, validated, indexed, problem;
   bool foreign[2];
   int active, slot, page, examined, folders, skipped, cursor, librarySize;
@@ -30,8 +30,14 @@ struct Catalog {
   Header header;
   Record entries[Page], pivot, item, sample;
   char folder[Path], drive[Path+3];
+  bool restoring;
+  FF_DIR dirs[Depth+1];
+  FIL file;
 };
-Catalog *work;
+Catalog *work, *other;
+bool browsing, otherLimited;
+int otherTotal;
+State otherState;
 static_assert(sizeof(Catalog) <= 32768);
 sdmmc_card_t *card;
 int total;
@@ -84,6 +90,7 @@ void cancel()
 
 void discard()
 {
+  closeBrowser();
   cancel();
   free(work);
   work = nullptr;
@@ -148,8 +155,15 @@ const char *drive(const char *path)
 bool enterDir()
 {
   auto &w = *work;
-  if (w.openDirs > Depth || f_opendir(&w.dirs[w.openDirs], drive(*w.folder ? w.folder : "/")) != FR_OK)
-    return false;
+  if (w.openDirs > Depth) return false;
+  auto result = f_opendir(&w.dirs[w.openDirs], drive(*w.folder ? w.folder : "/"));
+  if (browsing && *w.folder && (result == FR_NO_PATH || result == FR_NO_FILE)) {
+    w.folder[0] = 0;
+    w.depth = w.page = 0;
+    w.restoring = w.reverse = w.bounded = false;
+    result = f_opendir(&w.dirs[0], drive("/"));
+  }
+  if (result != FR_OK) return false;
   ++w.openDirs;
   ++w.folders;
   return true;
@@ -221,6 +235,7 @@ bool openIndex(int slot, BYTE mode)
 void fallback(bool problem = true)
 {
   auto &w = *work;
+  w.restoring = false;
   w.problem = problem;
   w.folder[0] = 0;
   w.depth = w.page = 0;
@@ -418,7 +433,13 @@ void finishFolder(int &index)
     if (current == State::Checking) work->job = Catalog::Locate;
     return;
   }
-  if (w.job == Catalog::Locate && (index >= total ||
+  if (w.restoring && w.job == Catalog::Locate) {
+    w.restoring = false;
+    if (index >= total || strcmp(w.entries[index].path,w.sample.path)) {
+      index = w.page = 0;
+      return browse();
+    }
+  } else if (w.job == Catalog::Locate && (index >= total ||
       strcmp(w.entries[index].path,w.sample.path) ||
       w.entries[index].size != w.sample.size || w.entries[index].modified != w.sample.modified))
     return fail();
@@ -490,6 +511,57 @@ void step(int &index)
 }
 }
 
+// Copy only an idle catalog. FAT objects never migrate between contexts.
+static void copyPage(Catalog *dst, const Catalog *src)
+{
+  memcpy(dst,src,offsetof(Catalog,dirs));
+}
+
+bool hasBrowser() { return other != nullptr; }
+bool browserPending() { return other && otherState != State::Ready && otherState != State::Empty; }
+
+bool openBrowser()
+{
+  if (other) return true;
+  if (!work || work->job != Catalog::Idle || locked) return false;
+  other = static_cast<Catalog *>(ps_calloc(1,sizeof(Catalog)));
+  if (!other) return false;
+  copyPage(other,work);
+  otherTotal = total;
+  otherLimited = limited;
+  otherState = current;
+  return true;
+}
+
+void swapBrowser()
+{
+  std::swap(work,other);
+  std::swap(total,otherTotal);
+  std::swap(limited,otherLimited);
+  std::swap(current,otherState);
+  browsing = !browsing;
+}
+
+void closeBrowser()
+{
+  if (!other) return;
+  swapBrowser();
+  cancel();
+  swapBrowser();
+  free(other);
+  other = nullptr;
+}
+
+void chooseBrowserPage()
+{
+  copyPage(work,other);
+  total = otherTotal;
+  limited = otherLimited;
+  current = otherState;
+}
+
+const char *folder() { return work->folder; }
+
 bool captureSpace()
 {
   if (!spacePending) return false;
@@ -517,6 +589,8 @@ bool healthy(bool force)
 
 void fail()
 {
+  // The decoder may still hold a file. Stop it before unmount.
+  if (browsing) return report(State::Error);
   if (card && probeError == ESP_OK) healthy(true);
   bool missing = probeError == ESP_ERR_TIMEOUT || probeError == ESP_ERR_NOT_FOUND;
   if (!unmount()) return report(State::Locked);
@@ -565,13 +639,13 @@ void open(bool remount)
   beginIndex(false,false);
 }
 
-void browseStep(int &index)
+void browseStep(int &index, bool streaming)
 {
-  if (!work || work->epoch != epoch || !healthy(true)) return fail();
+  if (!work || work->epoch != epoch || !healthy(!streaming)) return fail();
   uint32_t start = millis();
-  for (int i=0; i<16 && current == State::Checking; ++i) {
+  for (int i=0; i<(streaming ? 4 : 16) && current == State::Checking; ++i) {
     step(index);
-    if (millis()-start >= 6) break;
+    if (millis()-start >= (streaming ? 1u : 6u)) break;
   }
 }
 
@@ -595,6 +669,7 @@ bool canNavigate(Nav nav, int index)
   if (current == State::Checking) return nav == Nav::Root;
   if (current != State::Ready && current != State::Empty) return false;
   if (nav == Nav::Enter) return directory(index);
+  if (browsing && nav == Nav::Root) return true;  // explicit reread at root
   return available(nav,details());
 }
 
@@ -614,8 +689,19 @@ void navigate(Nav nav, int index)
   }
   if (nav == Nav::Up) {
     if (w.indexed || !w.depth) return fallback(false);
+    // Reuse shuffle's rank pass to restore the page containing the child.
+    w.sample = {};
+    strcpy(w.sample.path,w.folder);
     *strrchr(w.folder,'/') = 0;
     --w.depth;
+    if (browsing) {
+      w.pivot = w.sample;
+      w.rank = 0;
+      w.restoring = true;
+      browse(true,true);
+      if (current == State::Checking && w.restoring) w.job = Catalog::Rank;
+      return;
+    }
     w.page = 0;
     return browse();
   }

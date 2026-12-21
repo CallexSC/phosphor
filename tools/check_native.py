@@ -112,8 +112,24 @@ with tempfile.TemporaryDirectory() as work:
     subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=10)
     media = crc + body(root / "libraries/ESP32-audioI2S/src/LocalDecode.h") + "\n".join(body(gadget / n) for n in
         ("MusicIndex.h", "MediaCard.h", "MediaCard.cpp", "LocalPlayer.h", "LocalPlayer.cpp"))
+    def section(name, start, end):
+        code = body(gadget / name)
+        return code[code.index(start):code.index(end, code.index(start))]
+
+    media += "\n".join([body(gadget / name) for name in ("Vfd.h", "VfdFont.h", "Vfd.cpp")] + [
+        "namespace px {", section("Px.h", "constexpr uint16_t rgb", "\n"),
+        section("Px.h", "enum class Theme", "\n"), "void setTheme(Theme) {} }",
+        section("Theme.h", "namespace theme", "Id fromName"), "}",
+        section("Theme.cpp", "namespace theme", "void begin("),
+        section("Theme.cpp", "Id current()", "Id fromName("), "}",
+        section("Gadget.h", "enum class Gesture", "void Gadget_Begin"),
+        section("Apps.h", "struct App {", "// Menu pages:"), body(gadget / "Md349.cpp")])
     fixture = (root / "tools/media_contracts.cpp").read_text(encoding="utf-8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", media), encoding="utf-8")
     subprocess.run(args, cwd=work, check=True)
     subprocess.run([Path(work, "test.exe")], cwd=work, check=True, timeout=30)
+    if out := os.getenv("PHOSPHOR_PREVIEWS"):
+        from saver_fixture import png
+        for file in Path(work).glob("md349-*.raw"):
+            png(Path(out, file.stem+".png"), file.read_bytes())
 print("Native ownership, recovery, storage, civil time and appointment checks passed.")

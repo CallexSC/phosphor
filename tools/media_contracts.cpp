@@ -130,6 +130,19 @@ struct Audio {
   int getBitRate(){return 0;}
   int getSampleRate(){return 0;}
 } audio;
+#include <cmath>
+#include <cstddef>
+using std::max;
+#define constrain(v,a,b) std::min(std::max((v),(a)),(b))
+struct Preferences {};
+struct DateTime {};
+namespace settings { bool turkish; }
+const char *L(const char *en,const char *tr){return settings::turkish?tr:en;}
+constexpr int RADIO_BANDS=14;
+void Radio_Levels(uint8_t *out){for(int i=0;i<14;++i)out[i]=1+(i*7)%10;}
+int volume=35;
+int Radio_Volume(){return volume;}
+void Radio_SetVolume(int v){volume=v;}
 // PRODUCTION
 using namespace player;
 using media::State;
@@ -206,6 +219,107 @@ void decoder(){
     d.error(-100); d.error(-1); d.output(0,128,64);
     CHECK(!d.complete(true,true,false,0,false));
   }
+}
+
+uint16_t pixels[640*172];
+void paint(const char *name=nullptr){
+  APP_MD349.draw({});
+  if(!name)return;
+  auto path=string("md349-")+name+".raw";
+  auto f=fopen(path.c_str(),"wb");
+  CHECK(f && fwrite(pixels,sizeof pixels,1,f)==1);
+  fclose(f);
+}
+void tap(int x,int y){
+  paint();
+  CHECK(APP_MD349.gesture(Gesture::Tap,x,y));
+  settle();
+  for(int n=0;n<10000 && listing().busy;++n)tick();
+  CHECK(!listing().busy);
+  paint();
+}
+
+void navigation(){
+  vfd::begin(pixels);
+  theme::apply();
+  files.clear(); tree["0:/"]={};
+  APP_MD349.enter(); settle();
+  tap(390,15); CHECK(listing().ready && !listing().rows[0].name[0]);
+  tap(560,20);
+  add("0:/","Empty",AM_DIR); add("0:/Empty","skip.txt");
+  add("0:/","Sessions",AM_DIR); add("0:/Sessions","Live",AM_DIR);
+  add("0:/","01 Night Signal.mp3"); add("0:/","02 Meridian.mp3");
+  for(int i=0;i<90;++i)add("0:/Sessions/Live",std::to_string(i+1)+" Set.mp3");
+  add("0:/Sessions/Live","01 Night Signal.mp3");
+  add("0:/Sessions/Live",string(180,'x')+".mp3");
+  card(Storage::Mount);
+  tap(390,15); paint("root");
+  tap(110,145); CHECK(playing && !libraryPage);
+  paint("player");
+  int before=stops;
+  tap(390,15); CHECK(listing().active==2); paint("playing");
+  tap(70,60); CHECK(!listing().rows[0].name[0]); paint("empty");
+  tap(570,103); CHECK(!listing().details.nested);
+  auto prior=listing().revision;
+  tap(70,105);
+  browse(Browse::First,prior);tick();
+  CHECK(!strcmp(listing().folder,"/Sessions"));
+  tap(70,60);
+  CHECK(!strcmp(listing().folder,"/Sessions/Live") && listing().active==-1);
+  settings::turkish=true; theme::cur=theme::C64; theme::apply();
+  paint("turkish");
+  tap(470,135); CHECK(listing().first==3);
+  tap(555,23); CHECK(!libraryPage && playing && stops==before);
+  APP_MD349.exit(); APP_MD349.enter(); settle();
+  tap(390,15); CHECK(listing().first==3 && !strcmp(listing().folder,"/Sessions/Live"));
+  tap(560,65); tap(395,85);
+  CHECK(listing().details.page==1 && playing && stops==before);
+  for(int n=0;n<24 && listing().later;++n)tap(470,135);
+  CHECK(strlen(listing().rows[0].name)==184);
+  now+=3100; paint("long");
+  tap(555,23); tap(264,137); CHECK(snapshot().index==3 && playing);
+  tap(60,137); CHECK(snapshot().index==2 && playing);
+  tap(60,137); CHECK(snapshot().index==3 && playing);
+  tap(264,137); CHECK(snapshot().index==2 && playing);
+  tap(160,137); CHECK(snapshot().mode==Mode::Paused);
+  tap(390,15); tap(550,105); CHECK(!strcmp(listing().folder,"/Sessions"));
+  CHECK(snapshot().mode==Mode::Paused);
+  tap(555,23); tap(160,137);
+  tap(575,135); CHECK(volume==40);
+  CHECK(!APP_MD349.gesture(Gesture::SwipeUp,200,80));
+  tap(390,15);
+  for(int i=0;i<3;++i){
+    act(Action::Cycle);
+    playing=false; eof(); tick(); tick(); settle(); tick();
+    CHECK(playing && !strncmp(media::path(snapshot().index),"/0",2));
+    CHECK(!strcmp(listing().folder,"/Sessions"));
+  }
+  tap(555,145); CHECK(!listing().details.nested);
+  tree["0:/"][2].fsize++;
+  before=stops; tap(70,145); CHECK(listing().stale && stops==before && playing);
+  tap(70,105); paint();
+  CHECK(APP_MD349.gesture(Gesture::Tap,70,60)); tick();
+  CHECK(descriptors && playing);
+  missing=true;now+=2000;tick();
+  CHECK(!playing && !descriptors && !listing().ready && snapshot().card==State::NoCard);
+  tree.clear(); add("0:/","Replacement.mp3"); missing=false;
+  card(Storage::Mount); paint(); tap(390,15);
+  CHECK(!playing && !strcmp(listing().rows[0].name,"Replacement.mp3"));
+  act(Action::Close);
+  tree.clear();
+  for(int n=0;n<68;++n)add("0:/",std::to_string(n)+" Album",AM_DIR);
+  string longFolder(160,'a');
+  add("0:/",longFolder,AM_DIR);
+  add("0:/"+longFolder,"music.mp3");
+  APP_MD349.enter();settle();tap(390,15);tap(560,65);tap(395,85);tap(470,135);
+  CHECK(listing().first==3 && listing().details.page==1);
+  tap(100,105); CHECK(strlen(listing().folder)==161);
+  tap(560,105); CHECK(listing().details.page==1 && listing().first==3);
+  tree.erase("0:/"+longFolder);
+  tap(100,105); CHECK(!listing().details.nested && !listing().details.page);
+  act(Action::Close);
+  tree.clear();settings::turkish=false;
+  puts("MD-349 browser, renderer, transport and replacement checks passed.");
 }
 
 int main(){
@@ -364,6 +478,7 @@ int main(){
   missing=true;now+=2000;tick();CHECK(!playing && snapshot().card==State::NoCard);
   missing=false;card(Storage::Mount);
   act(Action::Close);auto n=stops;card(Storage::Eject);card(Storage::Mount);CHECK(stops==n);
+  navigation();
   badUnmount=true;card(Storage::Eject);CHECK(snapshot().card==State::Locked);
   card(Storage::Mount);CHECK(snapshot().card==State::Locked);
   puts("Media ownership, catalog, pagination and FAT fault tests passed.");
