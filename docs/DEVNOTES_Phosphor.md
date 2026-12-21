@@ -1635,6 +1635,56 @@ Resolve recovery policy before implementation. One option is a separately enroll
 
 The continuation from ecc3d9e supersedes the broad stop in §54. Local implementation 6d940e1 and contact correction 7102160 are on christmas-2026. [Wavy02 acceptance](ROUND13_ACCEPTANCE.md) remains pending. Round 8 remains outside scope.
 
+## 56. Round 13 — Wavy02 Physical Acceptance (2026-12-21)
+
+Tested development firmware v2.0.3-89-g7102160 on Wavy02.
+Full flash backup verified before installation. Application and
+assets flashed successfully. Existing settings retained.
+
+### Results
+
+- General regression checks: PASS.
+- Manual locking and unlocking: PASS.
+- Animated swipe-to-unlock: PASS.
+- BOOT double-click unlocking: PASS.
+- Interactive brightness adjustment: PASS.
+- Lock screen settings and persistence: PASS.
+- Screensaver and auto-lock integration: PASS.
+- Background radio and MD-349 playback: PASS.
+- Timer and alert handling: PARTIAL PASS.
+- All four visual themes: PASS.
+- English localization: PASS.
+- Turkish localization: NOT TESTED.
+
+### Observations
+
+- Lock screen and brightness controls received particularly
+  positive usability feedback.
+- Settings exit gesture works more reliably with gentle swipes
+  and when initiated on the left side of the display.
+- Factory screen protector remains installed.
+- Physical BOOT button on Wavy02 is occasionally unreliable.
+- Exact inactivity timing was not independently measured.
+
+### Outstanding defect — Alarm reliability
+
+An initial alarm successfully woke the locked display and touch
+acknowledgement returned it to sleep.
+
+Subsequent scheduled alarms failed to trigger, including after
+disabling and re-enabling the alarm. Root cause remains unknown.
+The relationship to Round 13 display locking is not established.
+
+Investigate alarm scheduling, rearming, acknowledgement and
+interaction with locked/dark display states.
+
+### Acceptance
+
+Round 13 display access functionality accepted on Wavy02.
+Alarm reliability remains an outstanding functional defect.
+Extended endurance testing and Turkish localization remain pending.
+PIN authentication and protected NVS enrollment remain deferred.
+
 ### Controls and ownership
 
 - BootButton.h and Touch349Board implement a 20 ms minimum sampled press, 30 ms stable release, inclusive 300 ms second-press window and 3 s hold. Changes of display and priority context invalidate pending clicks. A stable BOOT press acknowledges an alert early and suppresses its release and following click. Physical polling gaps remain measurable. Short BOOT locks and darkens, wakes to the lock or dismisses brightness. Double-click from dark or visible lock requests unlock when enabled. Other doubles do nothing. Normal and saver holds open brightness. Startup holds are ignored while the presentation owns input. PWR retains its visibility and shutdown roles. No GPIO0 Wi-Fi reset.

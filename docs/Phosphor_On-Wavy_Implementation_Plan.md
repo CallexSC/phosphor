@@ -1,0 +1,223 @@
+# Phosphor — On-Wavy Implementation Plan
+
+**Date:** 20 December 2026  
+**Baseline:** v2.0.3-71-g9dd16f7; Round 5 development firmware physically accepted (28/28 checks). Protected hardware qualification remains outstanding.
+
+## Execution order
+
+| Order | Round | Focus |
+|---:|---|---|
+| 1 | 6 | Navigation and everyday usability |
+| 2 | 11 | Hackers startup personalization |
+| 3 | 12 | Diagnostics and physical acceptance corrections |
+| 4 | 8 | MD-349 usability |
+| 5 | 9 | Agenda usability |
+| 6 | 10 | Radio personalization and CAT |
+| 7 | 7 | Battery and power management |
+
+Round numbers are retained for traceability. Completion of all rounds before Christmas is not mandatory.
+
+## Lab Round 6 — Navigation and everyday usability
+
+| ID | Task |
+|---|---|
+| R6.1 | Change About screen GitHub destination to https://github.com/CallexSC/phosphor |
+| R6.2 | Audit distribution links; preserve Melih's upstream attribution and license notices |
+| R6.3 | Bottom-edge upward swipe to open Settings |
+| R6.4 | Top-edge downward swipe to return to the previous page when Settings was shortcut-opened |
+| R6.5 | Context-aware gesture restrictions |
+| R6.6 | Audit BOOT button assignments and recovery functions |
+| R6.7 | Manual screensaver activation and touch lock, conditional on safe button availability |
+| R6.8 | Remove the middle KIDD DIGITAL AUDIO SYSTEM startup screen; retain scan and deck presentations |
+
+### Acceptance requirements
+
+- Preserve ordinary Settings navigation when entered normally.
+- Shortcut-opened Settings restores the exact previous page and relevant state, without restarting playback or unnecessarily reinitializing applications.
+- Disable shortcut during running games, automatic or manually locked screensaver mode, startup, Settings itself and modal/password entry. Regular navigation to a screensaver presentation does not count as screensaver mode.
+- Gesture ownership must prevent accidental volume changes; preserve both players' existing volume controls. Abandon the shortcut if reliable coexistence cannot be achieved.
+- Downward dismissal starts at the top edge and respects unsaved edits.
+- Audit BOOT short/long presses and recovery functions before assigning a lock action. Preserve PWR shutdown and recovery functionality.
+- Manual lock reuses configured screensaver selection and rotation, preserves gyro interaction, audio and alarms, prevents accidental navigation, and supports deliberate swipe-to-unlock. Restore the previous page on unlock. No separate media lock screen or PIN in this round.
+
+## Lab Round 11 — Startup personalization
+
+| ID | Task |
+|---|---|
+| R11.1 | Inspect https://github.com/mainframed/Hackers-Plymouth assets and licensing |
+| R11.2 | Identify suitable startup presentations |
+| R11.3 | Assess adaptation to 640 × 172 without distortion |
+| R11.4 | Produce visual previews for approval |
+| R11.5 | Assess animation, asset storage and runtime costs |
+| R11.6 | Implement approved presentations |
+| R11.7 | Update startup selection and preview |
+| R11.8 | Verify startup interruption and timing behaviour |
+
+**Decision:** Retain CLASSIC (default), PHOSPHOR SYSTEM, KIDD MD-349 and the existing NONE opt-out. Add CRASH OVERRIDE and CEREAL KILLER using the approved 640 × 172 4-bit GIFs. Preserve stored values, cancellation, preview and first-render timing.
+
+**Corrective checkpoint:** Visual approval complete. Keep dd2f542 as the RLE reference. R11-F01–F05 at 193208b passed host and both build checks. The adaptive LZW pack uses 1,275,184 bytes (20.27%), recovering 2,666,754 bytes. Both movies share a metadata-driven player and use one transient 20 KiB dictionary in the confirmed 8 MiB PSRAM configuration. Full validation precedes selection and playback. Unchanged movie frames skip redundant transfers. Wavy02 passed primary visual and playback checks on both corrected movies. Extended memory recovery remains open. Keep artwork local pending redistribution clearance. See DEVNOTES §51 and ROUND11_ACCEPTANCE.md.
+
+## Lab Round 12 — Diagnostics and physical acceptance corrections
+
+Wavy02 confirmed the Round 6 Settings shortcuts, including during radio and MD-349 playback. Volume gestures coexist with some familiarization. The URL was small, BOOT taps sometimes appeared lost and longer presses could show an off-style Turkish brightness scale in English. The wrong KIDD stages survived. R12 supersedes R6.8 and the earlier KIDD retention decision. Retire that startup only. A future original retro cyberpunk pirate replacement remains separate backlog.
+
+- R12.1–7 cover System → Diagnostics, CPU, internal heap, PSRAM, storage, system and session decoder counters.
+- R12.8–12 cover BOOT debounce, localized themed brightness, GitHub legibility and compatibility mapping to Classic.
+- R12.13 requires regression, dual-build and artifact verification plus [Wavy02 acceptance](ROUND12_ACCEPTANCE.md). Record results in DEVNOTES §52. Preserve the local artwork restriction.
+
+Round 12 corrections retire BOOT reset and cache storage statistics. Independent Round 13 covers display and access control. See DEVNOTES for progress. Wavy02 acceptance and separate direction are required before Round 8. Remaining order is 12 → 13 → 8 → 9 → 10 → 7.
+
+Round 12 corrections reached host checkpoint 54abe22. See DEVNOTES §§53–55.
+
+## Lab Round 13 — Display and Access Control
+
+Source 6d940e1 with input correction 7102160 passed host tests, production rendering and both local firmware builds. Includes BOOT gestures, backlight-off locking, themed swipe, optional BOOT double-click, brightness, auto-lock and Personal settings. Awaiting independent review and [Wavy02 acceptance](ROUND13_ACCEPTANCE.md).
+
+PIN protection and recovery remain unavailable pending resolution of §54. No recovery code, enrollment or Secure Boot work. Preserve the separate hardware and release gates. Stop before Round 8.
+
+## Lab Round 8 — MD-349 usability
+
+| ID | Task |
+|---|---|
+| R8.1 | Audit existing library navigation |
+| R8.2 | Produce production-renderer previews of improved navigation |
+| R8.3 | Clearly distinguish library and playback views |
+| R8.4 | Improve folder and parent-folder navigation |
+| R8.5 | Remember library folder and scroll position |
+| R8.6 | Highlight currently playing track |
+| R8.7 | Preserve playback while browsing |
+| R8.8 | Verify shuffle, repeat, SD removal and background playback |
+
+Keep new codecs and broader format compatibility outside this round. Preserve volume controls and existing playback functionality.
+
+## Lab Round 9 — Agenda usability
+
+| ID | Task |
+|---|---|
+| R9.1 | Improve minimum readable font size |
+| R9.2 | Scroll long appointment titles |
+| R9.3 | Improve appointment selection and navigation |
+| R9.4 | On-device appointment creation |
+| R9.5 | On-device appointment editing |
+| R9.6 | On-device appointment deletion with confirmation |
+| R9.7 | Reuse existing keyboard infrastructure where appropriate |
+| R9.8 | Introduce intuitive date and time entry |
+| R9.9 | Verify offline operation and persistence |
+
+**Milestone 9A:** Readability and navigation (R9.1–R9.3).  
+**Milestone 9B:** On-device appointment management (R9.4–R9.9).
+
+Keep Agenda fully usable offline. Browser authentication improvements belong to the separate local web interface workstream.
+
+## Lab Round 10 — Radio personalization
+
+| ID | Task |
+|---|---|
+| R10.1 | Audit and separate existing dancer geometry |
+| R10.2 | Preserve original dancer appearance |
+| R10.3 | Male/male presentation |
+| R10.4 | Female/female presentation |
+| R10.5 | Random presentation |
+| R10.6 | SLAY presentation |
+| R10.7 | CAT presentation |
+| R10.8 | Dancer selection under personalization settings |
+| R10.9 | Production-renderer previews and audio-reactivity verification |
+
+Validate independent geometry before introducing new characters. CAT is a distinct selectable presentation. Preserve the existing classic presentation and playback performance.
+
+## Lab Round 7 — Battery and power management
+
+| ID | Task |
+|---|---|
+| R7.1 | Incorporate Wavy02 voltage measurements into lab records |
+| R7.2 | Audit ADC conversion and voltage measurement accuracy |
+| R7.3 | Add detailed battery diagnostics |
+| R7.4 | Investigate percentage jumps when connecting USB |
+| R7.5 | Investigate charging and fully charged state detection |
+| R7.6 | Improve battery percentage estimation where supported by evidence |
+| R7.7 | Add Battery Saver ON/OFF under Display settings |
+| R7.8 | Cap brightness at 5% after five continuous minutes in screensaver mode |
+| R7.9 | Restore appropriate brightness upon screensaver dismissal |
+| R7.10 | Investigate safe CPU frequency reduction (optional implementation) |
+
+### Wavy02 measurement baseline
+
+Battery: Samsung INR18650-35E, nominal 3500 mAh.
+
+| State | Measured voltage | Displayed charge |
+|---|---:|---:|
+| Running on battery for at least two hours at displayed 0% | 3.28 V | 0% |
+| Immediately after manual shutdown | 3.30 V | — |
+| After 20 minutes of rest | 3.32 V | — |
+| USB connected near depletion | Not measured | 5–6% |
+| After charging, powered off | 4.13 V | — |
+| After charging, running on battery | 4.12 V | 90% |
+| Connected to PC after charging | Not measured | 99% immediately |
+
+Voltage recovery after shutdown and rest: +40 mV. Green status LED remains lit when shut down while connected to USB, interpreted by the operator as charging; exact LED semantics and charge termination remain unverified.
+
+### Acceptance requirements
+
+- Compare raw ADC, calculated and filtered voltage, estimated percentage and detectable USB/charging state against physical measurements.
+- Do not infer full charge or safe discharge thresholds from these measurements alone; no speculative calibration or charging-limit changes.
+- Battery Saver applies on battery power after five continuous minutes of screensaver mode; rotation does not reset the timer. Bypass on USB power.
+- Never increase brightness to 5% if already lower. Respect Night Dim and restore the appropriate brightness on dismissal.
+- Preserve gyro interaction, animation, audio, alarms and Wi-Fi. CPU scaling is conditional on measured benefit and regression testing; brightness-only implementation is an acceptable checkpoint.
+- Verify 5% brightness and power-saving behaviour on physical hardware.
+
+## Codex execution policy
+
+- One round per assignment, starting from the last verified baseline.
+- Audit relevant code before modifying it; use independently testable milestones.
+- Prioritize mandatory requirements; defer optional work when necessary.
+- Commit verified milestones locally and maintain clean, resumable checkpoints.
+- Group full firmware builds at meaningful checkpoints; avoid redundant builds, exploration and reports without sacrificing verification.
+- Preserve existing accepted functionality; verify development and protected build artifacts as applicable without provisioning protected hardware.
+- Keep host verification distinct from physical acceptance and release approval.
+- Update DEVNOTES, backlog, milestone status, unresolved issues and handoff information.
+- Reserve capacity for independent diff review and corrections.
+- Do not assume Codex can inspect its remaining usage allowance. Control scope externally and stop at safe checkpoints rather than beginning work that cannot be completed.
+- No automatic pushes, releases or irreversible provisioning.
+
+## Separate workstreams and deferred scope
+
+| Workstream | Disposition |
+|---|---|
+| Phosphor utility app for Robin | Reserve dedicated capacity; do not consume all available usage on firmware |
+| Unified local web interface | Separate implementation plan; mirror on-device settings organization, include Agenda and account management |
+| HTTPS and local authentication | Feasibility first: certificate trust, TLS resources, user-defined credentials, salted password verifier, bounded sessions and physical recovery; no cloud dependency |
+| Protected NVS enrollment | Deferred until public release preparation; preserve existing groundwork |
+| Secure Boot and full flash encryption | Deferred until public release preparation; preserve owner-controlled USB reflashing |
+| Irreversible eFuse provisioning | Requires separate explicit approval |
+| Upstream move reminder | Deferred review; no confirmed regression |
+| Additional codecs and M4A compatibility | Separate media compatibility work |
+| Release qualification | Separate physical testing, regression and release approval |
+
+## Usage and Christmas planning
+
+Operate within the usual five-hour Codex usage windows where possible. Reserve capacity for reviews, corrections, hardware validation and Robin's utility app. Reassess after each round rather than promising completion of every round before Christmas.
+
+**Banked reset:** Full reset (weekly + five-hour), expires 26 December 2026 at 07:12 GMT+1. Retain as an emergency reserve for release-blocking issues, utility app capacity or necessary verification. Do not use automatically.
+
+## Open feasibility questions
+
+BOOT ownership and recovery semantics; gesture coexistence with player volume; Hackers asset rights and visual suitability; battery ADC accuracy and charge termination; safe CPU scaling; TLS memory consumption and certificate trust. These are investigation gates, not confirmed implementation results.
+
+### Outstanding defect — Alarm reliability (2026-12-21)
+
+- [ ] Investigate scheduled alarms failing after an initially
+      successful alarm and acknowledgement.
+- [ ] Verify alarm rearming after acknowledgement, time changes,
+      and disabling/re-enabling the alarm.
+- [ ] Verify repeated alarms with the display unlocked, locked,
+      dark and during screensaver operation.
+- [ ] Confirm acknowledgement through touch, BOOT and PWR.
+- [ ] Add regression coverage for repeated alarm triggering.
+
+Discovered during Round 13 physical acceptance on Wavy02,
+development firmware v2.0.3-89-g7102160.
+
+Root cause unconfirmed. Do not assume the lock screen is responsible.
+
+All other tested Round 13 display access functionality passed.
+Turkish localization and extended endurance testing remain pending.
