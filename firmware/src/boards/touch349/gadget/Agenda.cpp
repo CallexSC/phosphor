@@ -546,6 +546,11 @@ void draw(const DateTime &today)
     text(L("TAP TO END EDITING","BİTİRMEK İÇİN DOKUN"), 24, 130, 2, DIM_INK);
   }
 }
+bool editing()
+{
+  return session && session->editor.view != View::Upcoming && session->editor.view != View::All;
+}
+
 bool gesture(Gesture g, int x, int y)
 {
   if (session && session->ready && session->store.needsConsent) {
@@ -559,7 +564,7 @@ bool gesture(Gesture g, int x, int y)
   }
   auto &e = session->editor;
   if (!e.shown) return true;
-  if (e.view != View::Upcoming && e.view != View::All) {
+  if (editing()) {
     if (e.generation != session->store.current.generation) return true;
     if (g == Gesture::Tap) formTap(x,y);
     return true;
@@ -620,5 +625,6 @@ bool gesture(Gesture g, int x, int y)
 }
 }
 const App APP_AGENDA = {"agenda", "AGENDA", "AJANDA", agenda::icon, false, false,
-                        agenda::enter, agenda::leave, agenda::draw, agenda::gesture, agenda::tick, agenda::interval};
+                        agenda::enter, agenda::leave, agenda::draw, agenda::gesture, agenda::tick, agenda::interval,
+                        nullptr, agenda::editing};
 #endif

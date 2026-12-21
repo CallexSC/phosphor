@@ -97,7 +97,7 @@ void agendaView(){
   render("empty-tr");
   CHECK(book.store.open());
   auto press=[&](int x,int y=130){
-    agenda::gesture(Gesture::Tap,x,y);
+    CHECK(editorDispatch::Apps_Gesture(Gesture::Tap,x,y));
     render(nullptr);
   };
   using agenda::View;
@@ -106,7 +106,12 @@ void agendaView(){
   press(310); CHECK(e.view==View::Form);
   press(540); CHECK(e.error && !b.count);
   press(210); CHECK(e.view==View::Keys);
-  press(25,49); press(150,150); press(80,50);
+  auto swipe=[](Gesture g){return editorDispatch::Apps_Gesture(g,25,49);};
+  press(25,49);
+  CHECK(swipe(Gesture::SwipeRight) && swipe(Gesture::SwipeLeft));
+  CHECK(swipe(Gesture::SwipeUp) && swipe(Gesture::SwipeDown));
+  CHECK(e.view==View::Keys && !strcmp(e.input,"q"));
+  press(150,150); press(80,50);
   press(590,150); CHECK(!strcmp(e.draft.title,"qW"));
   press(210); press(25,49); press(40,150);
   CHECK(!strcmp(e.draft.title,"qW"));
@@ -115,7 +120,9 @@ void agendaView(){
   CHECK(!strcmp(e.draft.when,"2028-02-29T00:00"));
   press(125,72); CHECK(!strcmp(e.draft.when,"2029-02-28T00:00"));
   failRename=true; press(530); CHECK(e.error && !b.count);
+  CHECK(swipe(Gesture::SwipeLeft) && e.view==View::Form && !strcmp(e.draft.title,"qW"));
   failRename=false; press(530);
+  CHECK(!swipe(Gesture::SwipeLeft));
   CHECK(e.view==View::All && b.count==1 && !strcmp(b.rows[0].title,"qW"));
   press(410); press(125,72); press(90);
   CHECK(!strcmp(b.rows[0].when,"2029-02-28T00:00"));
@@ -129,7 +136,7 @@ void agendaView(){
   press(590,150); press(530);
   CHECK(b.count==2 && !agenda::selection);
   press(410); press(360);
-  CHECK(e.view==View::Confirm);
+  CHECK(e.view==View::Confirm && swipe(Gesture::SwipeRight));
   press(70); CHECK(e.view==View::Form && b.count==2);
   press(360); failRename=true; press(530);
   CHECK(e.error && b.count==2);

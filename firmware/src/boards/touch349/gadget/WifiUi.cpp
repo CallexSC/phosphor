@@ -202,6 +202,7 @@ void list(const NetworkStatus &n)
 }
 
 void begin(U8g2Canvas &canvas) { page = &canvas; }
+bool typing() { return screen == Screen::DeviceName || screen == Screen::SSID || screen == Screen::Password; }
 bool active() { return screen != Screen::Closed; }
 void close() { wipe(); screen = Screen::Closed; message = nullptr; }
 void editName(const char *name)
@@ -313,7 +314,7 @@ void draw()
     button(430, 46, 210, 62, "Save policy", true);
     button(0, 109, 320, 62, "Edit name / key");
     button(320, 109, 320, 62, "Connect", true);
-  } else if (screen == Screen::DeviceName || screen == Screen::SSID || screen == Screen::Password) keyboard();
+  } else if (typing()) keyboard();
   else if (screen == Screen::Wait) {
     label(n.revision == submitted ? "Working..." : resultText(n.result), 0, 34, W);
     button(200, 94, 240, 60, "Cancel");
@@ -346,7 +347,7 @@ void tap(int x, int y)
   touched = millis();
   message = nullptr;
   auto n = Net_Status();
-  if (screen == Screen::DeviceName || screen == Screen::SSID || screen == Screen::Password) return type(x, y);
+  if (typing()) return type(x, y);
   if (screen == Screen::Wait) {
     if (y >= 94 && x >= 200 && x < 440) {
       if (Net_Submit(NetAction::Cancel)) open();

@@ -4,6 +4,7 @@ class U8g2Canvas;
 namespace wifiui {
 void begin(U8g2Canvas &canvas);
 bool active();
+bool typing();
 void open();
 void editName(const char *name);
 void close();

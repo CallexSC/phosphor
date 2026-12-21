@@ -216,8 +216,8 @@ bool Apps_Gesture(Gesture g, int x, int y)
   syncPage();
   if (!cur) return false;
   if (g == Gesture::SwipeLeft || g == Gesture::SwipeRight) {
+    if (cur->swipes_locked && cur->swipes_locked()) return true;
     if (Apps_Page(state.mode)) return false;
-    if (cur->swipes_locked && cur->swipes_locked()) return true;  // a game in play: a sideways slide is no exit
     Apps_Close();
     return true;
   }

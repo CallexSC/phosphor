@@ -136,7 +136,13 @@ with tempfile.TemporaryDirectory() as work:
                       "void stop(){listener=-1;} bool start(){return false;} };",
                       "namespace { using namespace vfd;",
                       section("Agenda.cpp", "Session *session;", "void enter()"),
-                      section("Agenda.cpp", "uint32_t interval()", "const App APP_AGENDA")])
+                      section("Agenda.cpp", "uint32_t interval()", "const App APP_AGENDA"),
+                      "namespace agenda {void enter(){} void leave(){} void tick(){}}",
+                      "namespace editorDispatch {",
+                      section("Agenda.cpp", "const App APP_AGENDA", "#endif"),
+                      "auto *cur=&APP_AGENDA; struct {int mode;} state;",
+                      "void syncPage(){} bool Apps_Page(int){return true;} void Apps_Close(){abort();}",
+                      section("Apps.cpp", "bool Apps_Gesture(", "bool Apps_TouchDown("), "}"])
     media += (root / "tools/agenda_view.cpp").read_text(encoding="utf-8").replace("// VIEW", view)
     fixture = (root / "tools/media_contracts.cpp").read_text(encoding="utf-8")
     Path(work, "test.cpp").write_text(fixture.replace("// PRODUCTION", media).replace(

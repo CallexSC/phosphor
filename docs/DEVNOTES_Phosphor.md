@@ -1906,3 +1906,13 @@ SHA-256 for application, full image and shared assets
 - Assets 38d6ff751b46a361b77c2b6ac89542c43b32e716e4841aae3604c3b1dfa9e4b6
 
 Stop for review. [Physical acceptance](ROUND9B_ACCEPTANCE.md) remains open including real keyboard rendering, reboot, alarm interruption and audio under load. No deployment, enrollment, publication or push.
+
+## 65. Round 9B corrective work in progress
+
+Wavy02 on 5833ce3 confirmed improved library navigation and Agenda presentation but twice left Agenda during left-side entry. Hardware documentation at e3e5d76 retained. Apps_Gesture returned ring swipes to Gadget before checking the swipe lock. Earlier dispatcher tests expected that fallback for all Agenda states and editor tests called the local handler directly. Apps now checks the lock first. Agenda claims it for Form, Keys and Confirm including failed writes. Existing edge exclusion, vertical consumption and ambient-only Auto Page remain. Save and Cancel act on release, which emits only one gesture.
+
+Wi-Fi had equivalent exposure. Leaving Settings via goPage caused the visibility tick to wipe input. Gadget now consumes non-taps for WifiUi keyboard screens including the shared name editor. Existing Settings edge guard, tap actions, credential clearing, timeout, alarm and low battery priorities remain. No threshold, layout, allocation or storage changes.
+
+Native board contact and dispatcher tests passed with simulated Agenda state and production Wi-Fi input with stubbed network submission. Separate file-backed production Agenda tests through Apps_Gesture passed including repeated keys, swipe suppression, failed save and retry, deletion and restored navigation. Lab, ten regressions, browser Agenda and whitespace checks passed. See ROUND9B_ACCEPTANCE.md for pending physical checks.
+
+C02 text ends at User expectation before C03. Folder selection currently descends and playing skips directory entries. Await the intended playback trigger and traversal requirements before changing MD-349 or running the combined protected and development builds. No new firmware measurements or hardware validation.

@@ -24,6 +24,7 @@
 #include "RadioFace.h"
 #include "Settings.h"
 #include "SettingsUi.h"
+#include "WifiUi.h"
 #include "Saver.h"
 #include "LocalPlayer.h"
 #include <esp_random.h>
@@ -1488,6 +1489,8 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
     state.dirty = true;
     return;
   }
+  // Only release taps can operate the keyboard. Consume holds and swipes before page navigation.
+  if (state.mode == Mode::Settings && wifiui::typing() && g != Gesture::Tap) return;
   if ((state.mode == Mode::App || Apps_Page(state.mode)) && Apps_Gesture(g, x, y)) {  // an open app owns taps, holds and its own swipes
     state.dirty = true;
     return;

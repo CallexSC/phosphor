@@ -23,7 +23,7 @@ struct App {
   bool (*gesture)(Gesture g, int x, int y);
   void (*tick)();           // every loop while open (motion, timers)
   uint32_t (*frame_ms)();   // redraw period, null or 0 = every 50 ms
-  // Games only (null = off): act on a finger touching down, not on its release (true = used, then the touch makes no tap or
+  // Optional (null = off): act on a finger touching down, not on its release (true = used, then the touch makes no tap or
   // swipe); and, while it returns true, a left/right swipe is swallowed instead of closing the app.
   bool (*touch_down)(int x, int y);
   bool (*swipes_locked)();

@@ -703,9 +703,49 @@ int main(){
   assert(drag(95,0)==-1 && agendaCalls==3 && received==Gesture::Tap);
   assert(drag(95,0,-100)==int(Gesture::SwipeLeft) && agendaCalls==3);
   assert(drag(95,0,100)==int(Gesture::SwipeRight) && agendaCalls==3);
+  for(auto view:{agenda::View::Form,agenda::View::Keys,agenda::View::Confirm}){
+    agenda::book.editor.view=view;
+    assert(drag(49,0,110)==-1 && drag(49,0,-110)==-1);
+    assert(drag(160,-100)==-1 && drag(5,100)==-1);
+    nowMs+=61000;
+    pageTick();
+    assert(state.mode==Mode::Agenda);
+  }
+  agenda::book.editor.view=agenda::View::All;
+  assert(drag(49,0,110)==int(Gesture::SwipeRight));
+  assert(agendaCalls==9);
   phase=Phase::Done;
-  assert(drag(95,0)==-1 && phase==Phase::Idle && agendaCalls==3);
+  assert(drag(95,0)==-1 && phase==Phase::Idle && agendaCalls==9);
   assert(state.mode==Mode::Agenda);
+  state.mode=Mode::Settings;
+  pageTick();
+  auto key=[](int x,int y){
+    lastGesture=-1;
+    poll(true,x,y);
+    poll(false,x,y);
+    assert(lastGesture==int(Gesture::Tap) && state.mode==Mode::Settings);
+  };
+  using wifiui::Screen;
+  for(bool cancel:{true,false}){
+    modal=true;
+    returnPage=Mode::Clock;
+    wifiui::open();
+    wifiui::screen=Screen::SSID;
+    for(auto screen:{Screen::SSID,Screen::Password}){
+      for(int i=0;i<4;i++){key(20,49);key(614,49);}
+      assert(drag(49,0,120)==-1 && drag(49,0,-120)==-1);
+      assert(drag(160,-110)==-1 && drag(4,110)==-1);
+      assert(state.mode==Mode::Settings && wifiui::screen==screen);
+      assert(strlen(wifiui::draft.ssid)==8);
+      if(screen==Screen::Password)assert(strlen(wifiui::draft.password)==8);
+      key(cancel && screen==Screen::Password?30:590,150);
+    }
+    assert(wifiui::screen==(cancel?Screen::Home:Screen::Wait));
+    assert(!*wifiui::draft.password && !*wifiui::draft.ssid);
+    assert(drag(49,0,-120)==int(Gesture::SwipeLeft));
+    wifiui::close();
+    modal=false;
+  }
   for(Mode m:{Mode::App,Mode::Info}){
     state.mode=m;
     assert(drag(160,-100)==int(Gesture::SwipeUp) && state.mode==m);
