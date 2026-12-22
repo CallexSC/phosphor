@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-04 - Render the Case A introduction and six accessible themes
+
+The 40-frame study now draws directly to 120 by 36 terminal cells, with a compact title at smaller sizes. Uses the six proof palettes, OS reduced motion and NO_COLOR, directional activity and text alongside every state. Eight UI and rendering tests passed, then four visual checks repeated after reducing idle redraws. Verified cell bounds, button and port orientation, theme contrast, consumed skip and compact layout in headless Textual. Real terminal font, palette remapping and mouse acceptance remain manual checks.
+
 ## FT-03 - Wire the practice terminal to isolated transactions and recovery
 
 Textual terminal with launch consent, discovery or manual port, backup, full keep or clean, guided or selected partial, restore, recovery, local preferences and redacted operation output. Spawned worker uses fixture-only COM8 in this build. Four Windows UI integration tests passed in 26.4 s, including actual profile ACL and DPAPI checks, clean interruption with restore A, full keep then restore, partial discovery and resize cancellation. Fixed worker event delivery during recomposition. Synthetic clean boot models fresh settings after verification. No hardware activity. Visuals and frozen distribution follow.

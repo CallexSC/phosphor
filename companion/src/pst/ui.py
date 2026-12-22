@@ -1,5 +1,6 @@
 """PST console. Only the child process owns the transport and consent record."""
 import multiprocessing as mp
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from textual.widgets import Static, Button, Checkbox, Input, Select, DirectoryTr
 from textual.events import Key
 
 from . import VERSION
+from .art import theme, motion_allowed, drawing, wavy
 from .settings import home, load, save, validate, export, DEMO, THEMES, FOLDERS, OPTIONS
 from .package import decode
 from .worker import run, send
@@ -63,18 +65,20 @@ class Terminal(App):
     BINDINGS = [("f1", "help", "Help"), ("escape", "back", "Back"),
                 ("ctrl+q", "quit", "Exit")]
     CSS = """
-    Screen { background:#041417; color:#c0e8e4; align-horizontal:center; }
-    #panel { width:100%; max-width:120; height:1fr; padding:0 2; border:solid #399997; }
-    #brand, #keys {width:100%;max-width:120;height:1;padding:0 2;background:#123537;color:#78ffef;}
-    #title { color:#78ffef; text-style:bold; margin:1 0; }
+    Screen { background:$background; color:$foreground; align:center middle; }
+    #drawing {width:120;height:36;color:$primary;}
+    #face {height:3;color:$primary;}
+    #panel { width:100%; max-width:120; height:1fr; padding:0 2; border:solid $secondary; }
+    #brand, #keys {width:100%;max-width:120;height:1;padding:0 2;background:$surface;color:$primary;}
+    #title { color:$primary; text-style:bold; margin:1 0; }
     Static {height:auto;}
-    Button {height:1; min-width:12; border:none; width:100%; text-align:left; padding:0 2; background:#123537; color:#c0e8e4; margin-top:1;}
-    Button:focus,Button:hover {background:#78ffef;color:#041417;text-style:bold reverse;}
+    Button {height:1; min-width:12; border:none; width:100%; text-align:left; padding:0 2; background:$surface; color:$foreground; margin-top:1;}
+    Button:focus,Button:hover {background:$primary;color:$background;text-style:bold underline;}
     Checkbox {height:3;border:none;background:transparent;}
-    Checkbox:focus, Input:focus, Select:focus {border:heavy #78ffef;}
+    Checkbox:focus, Input:focus, Select:focus {border:heavy $primary;}
     Input,Select {width:100%;height:3;}
-    #status {color:#ffbf6a;margin-top:1;}
-    Log {height:10; border:solid #399997; margin-top:1;}
+    #status {color:$warning;margin-top:1;}
+    Log {height:10; border:solid $secondary; margin-top:1;}
     DirectoryTree {height:12;}
     Horizontal {height:3;}
     Horizontal Button {width:1fr;}
@@ -83,7 +87,13 @@ class Terminal(App):
         super().__init__()
         self.root = root or home()
         self.cfg, self.warning = load(self.root)
-        self.page = "risk"
+        for name in THEMES:
+            self.register_theme(theme(name))
+        self.theme = theme(self.cfg["theme"]).name
+        self.animate = motion_allowed()
+        self.page = "intro" if self.animate and self.cfg["intro"] else "risk"
+        self.phase = ""
+        self.started = 0
         self.operation = ""
         self.transcript = []
         self.rows = []
@@ -99,10 +109,15 @@ class Terminal(App):
         self.connection = ""
 
     def compose(self) -> ComposeResult:
+        if self.page=="intro":
+            yield Static(self.frame(0),id="drawing")
+            return
         label = "SIMULATION ONLY • NO USB" if DEMO else "COMMISSIONED UNIT"
         yield Static(f"PHOSPHOR   /   SERVICE TERMINAL    {VERSION}    {label}", id="brand")
         with VerticalScroll(id="panel"):
             yield Static(self.page.upper().replace("_"," "), id="title")
+            if self.page in ("menu","identify","working","output"):
+                yield Static(wavy(self.phase if self.page in ("working","output") else "",0),id="face")
             yield from self.controls()
             yield Static(self.warning, id="status", markup=False)
         yield Static("↑ ↓  Move    Tab  Next    Space  Check    Enter  Select    Esc  Back    F1  Help", id="keys")
@@ -228,8 +243,35 @@ class Terminal(App):
 
     async def on_mount(self):
         self.refresh_incident()
+        self.started = time.monotonic()
+        if self.animate:
+            self.set_interval(.1, self.paint_frame)
         self.set_interval(.08, self.poll)
         self.focus_first()
+
+    def frame(self, tick):
+        if self.size.width<120 or self.size.height<36:
+            return "PHOSPHOR   /   SERVICE TERMINAL\n\n120 x 36 for drawing   /   Any key to continue"
+        return drawing(tick,self.cfg["theme"])
+
+    async def paint_frame(self):
+        if self.changing:
+            return
+        tick = int((time.monotonic()-self.started)*10)
+        if self.page=="intro":
+            if tick>=40:
+                await self.go("risk",self.warning)
+            else:
+                self.query_one("#drawing",Static).update(self.frame(tick))
+        elif self.cfg["motion"] and self.page in ("menu","identify","working"):
+            phase = self.phase if self.page=="working" else ""
+            for face in self.query("#face"):
+                face.update(wavy(phase,tick))
+
+    async def on_click(self,event):
+        if self.page=="intro" and not self.changing:
+            event.stop()
+            await self.go("risk",self.warning)
 
     def refresh_incident(self):
         self.pending = (self.root/"State"/"active").exists()
@@ -263,7 +305,11 @@ class Terminal(App):
 
     async def on_key(self, event: Key):
         key = event.key
-        if self.page == "menu" and key in (*"12345678","r"):
+        if self.page=="intro" and not self.changing:
+            event.stop()
+            event.prevent_default()
+            await self.go("risk",self.warning)
+        elif self.page == "menu" and key in (*"12345678","r"):
             event.stop()
             await self.choose("recovery" if key=="r" else PAGES[int(key)-1])
         elif key in ("up","down") and isinstance(self.focused, (Button,Checkbox)):
@@ -276,7 +322,9 @@ class Terminal(App):
             await self.go("help")
 
     async def action_back(self):
-        if self.page in ("review","working"):
+        if self.page=="intro":
+            await self.go("risk",self.warning)
+        elif self.page in ("review","working"):
             await self.cancel_work()
         elif self.page == "directory":
             await self.go("settings")
@@ -368,6 +416,7 @@ class Terminal(App):
                 validate(self.draft,self.root,True)
                 save(self.root,self.draft)
                 self.cfg = self.draft.copy()
+                self.theme = theme(self.cfg["theme"]).name
                 await self.go("menu","Settings saved")
             elif name=="cancel":
                 await self.cancel_work()
@@ -441,6 +490,7 @@ class Terminal(App):
                     return self.tell("Confirm the selected slot.")
                 args["roles"] = [args["slot"] if value=="app" else "assets"]
         self.record(ACTIONS[self.operation]+" • "+("simulation" if DEMO else "worker"))
+        self.phase = ""
         self.request(**args)
         await self.go("working")
 
@@ -459,6 +509,10 @@ class Terminal(App):
                 msg = dict(kind="error",message="Worker stopped. Maintain power and inspect recovery.")
             k = msg["kind"]
             if k=="event":
+                self.phase = msg["phase"]
+                if not self.animate or not self.cfg["motion"]:
+                    for face in self.query("#face"):
+                        face.update(wavy(self.phase,0))
                 fields = " ".join(f"{key}={msg[key]}" for key in ("api","offset","size","backend") if key in msg)
                 progress = f"  {msg['done']}/{msg['total']} bytes" if msg["total"] else ""
                 self.record(msg["phase"]+progress+" "+fields)
@@ -489,6 +543,9 @@ class Terminal(App):
                         await self.cancel_work()
                 else:
                     self.refresh_incident()
+                    self.phase = ("error" if k=="error" else "success"
+                                  if msg["message"].startswith(("verified-boot","Backup verified","already-matching"))
+                                  else "")
                     self.result = ("STOP • " if k=="error" else "")+msg["message"]
                     if k=="error" and not self.pending:
                         self.result += "\nCheck power, board, package and private folders. See F1 before retrying."
