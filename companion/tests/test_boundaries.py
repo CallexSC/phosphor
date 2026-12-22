@@ -112,7 +112,9 @@ class Boundaries(unittest.TestCase):
                    releases=list(map(asdict, lab.inventory.releases)))
         raw = canonical(obj)
         (self.root / "unit.json").write_bytes(raw)
-        (self.root / "unit.sig").write_bytes(lab.signer.sign(raw))
+        from pst.commission import sign_unit
+        self.assertEqual(sign_unit(self.root, lab.signer, "fixture", sha(raw)),
+                         sha(lab.signer.public_key().public_bytes_raw()))
         args = (self.root, lab.signer.public_key().public_bytes_raw(), "fixture")
         evidence = dict(boot_history="app0", healthy=True, board_confirmed=True,
                         approved_record=sha(raw))

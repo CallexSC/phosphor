@@ -158,7 +158,7 @@ def install(data, inventory, package, mode, settings, subset):
         if p["selectedSlot"] not in ("either", "ota_" + active[-1]):
             continue
         if settings == "keep":
-            if not current or inventory.storage_healthy is not True:
+            if not current or not inventory.usable(data):
                 continue
             if (current.boot not in p["compatibleBoot"]
                     or not compatible(p["compatibleApps"], image(region(data, active)))

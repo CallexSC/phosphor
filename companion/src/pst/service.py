@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
+from threading import RLock
 
 from .journal import Journal
 from .package import bundle, canonical, install, changes
@@ -34,6 +35,7 @@ class Review:
     expected: str
     ranges: tuple[tuple[str, int, int], ...]
     incident: str
+    slot: str | None
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,7 @@ class Service:
         self._events, self._cancelled = events, cancelled
         self._journal = Journal(vault)
         self._active = False
+        self._gate = RLock()
         self.invalidate()
 
     def __enter__(self):
@@ -71,16 +74,17 @@ class Service:
         self._lease.__exit__(*exc)
 
     def invalidate(self):
-        self._pending = None
-        self._generation = uuid4().hex
+        with self._gate:
+            self._pending = None
+            self._generation = uuid4().hex
 
     def incident_pending(self):
         require(self._active, "session closed")
         return self._journal.pending() is not None
 
-    def _emit(self, phase, done=None, total=None):
+    def _emit(self, phase, done=None, total=None, **fields):
         self._events(dict(utc=datetime.now(timezone.utc).isoformat(),
-                          phase=phase, done=done, total=total))
+                          phase=phase, done=done, total=total, backend=self._io.version, **fields))
 
     def _check(self):
         require(self._active and not self._finished, "session closed")
@@ -89,12 +93,13 @@ class Service:
         self._inventory.check(e)
         if self._identity is None:
             self._identity = e
+            self._emit("identity-verified", api="inspect")
         require(e == self._identity, "session changed")
         return e
 
     def _read(self, phase):
         self._check()
-        self._emit(phase)
+        self._emit(phase, api="read", offset=0, size=SIZE)
         def progress(n):
             require(not self._cancelled(), "cancelled during read")
             self._emit(phase, n, SIZE)
@@ -124,7 +129,7 @@ class Service:
         preview = Review(tx, uuid4().hex, action, self._check().chip[-6:], ident,
                          meta["restore"]["eligibility"] == "recheck", source,
                          version, digest, sha(data), sha(target), tuple(changes(data, target)),
-                         incident)
+                         incident, self._inventory.boot_history)
         self._pending = (preview, request)
         return preview
 
@@ -153,15 +158,25 @@ class Service:
         return self._review(tx, "restore", saved, target, source=source,
                             version=meta["firmwareId"])
 
-    def recover(self):
+    def recover(self, finish_package=None):
         self.invalidate()
         e = self._check()
-        self._journal.history(e)
+        history = self._journal.history(e)
         root = self._journal.root
-        self._vault.load(root["original"], e, self._inventory, restore=True)
+        original, _ = self._vault.load(root["original"], e, self._inventory)
+        if not any(row["kind"] == "write" for row in history):
+            require(self._read("abandoned-preparation") == original, "unexpected device changes")
+            self._journal.close("aborted")
+            return None
+        folder = Path(finish_package).absolute() if finish_package else None
+        finish = bundle(folder, self._publisher, self._signer) if folder else None
+        if not finish:
+            self._vault.load(root["original"], e, self._inventory, restore=True)
         saved = self._capture("incident", root["tx"])
-        target = self._journal.assess(e, self._inventory, saved[0])
-        return self._review(root["tx"], "recover", saved, target, source=root["original"],
+        target = self._journal.assess(e, self._inventory, saved[0], finish)
+        return self._review(root["tx"], "finish" if finish else "recover", saved, target,
+                            request=folder, source=root["original"], digest=root["package"],
+                            version=finish[1]["version"] if finish else "",
                             incident=sha(canonical(self._journal.cursor)))
 
     def commit(self, consent):
@@ -171,7 +186,7 @@ class Service:
         p, request = pending
         require(consent.confirmed is True and consent.action == p.action
                 and consent.token == p.token and consent.suffix == p.suffix, "consent mismatch")
-        if p.action in ("full-reset", "restore", "recover"):
+        if p.action in ("full-reset", "restore", "recover", "finish"):
             require(consent.accept_data_loss is True, "data loss not acknowledged")
         generation = self._generation
         e = self._check()
@@ -183,9 +198,10 @@ class Service:
         reopened, receipt = self._vault.load(p.backup, e, self._inventory)
         require(reopened == data and receipt == meta, "backup changed")
         del reopened
-        repair = p.action == "recover"
+        repair = p.action in ("recover", "finish")
         if repair:
-            target = self._journal.assess(e, self._inventory, data)
+            finish = bundle(request, self._publisher, self._signer) if request else None
+            target = self._journal.assess(e, self._inventory, data, finish)
             require(sha(canonical(self._journal.cursor)) == p.incident, "incident changed")
         else:
             require(not self._journal.pending(), "incident pending")
@@ -205,29 +221,40 @@ class Service:
             self._emit("already-matching")
             return "already-matching"
         if repair:
-            self._journal.append("repair", p.backup)
+            self._journal.append("finish" if p.action == "finish" else "repair", p.backup)
         else:
             self._journal.begin(p, e, data, target)
         self._finished = True
         total = sum(end - start for _, start, end in p.ranges)
         done = 0
+        started = False
         try:
             for _, start, end in p.ranges:
                 self._boundary(e)
                 self._journal.append("write", [start, end])
+                self._emit("write-intent", api="write", offset=start, size=end-start)
                 self._boundary(e)
-                self._io.write(start, target[start:end])
+                with self._gate:
+                    require(generation == self._generation and not self._cancelled(), "revoked")
+                    started = True
+                    self._io.write(start, target[start:end])
                 done += end - start
                 self._emit("write", done, total)
             self._boundary(e)
+            self._emit("verify", api="read", offset=0, size=SIZE)
             actual = self._io.read(lambda n: self._emit("verify", n, SIZE))
             require(actual == target and sha(actual) == p.expected, "readback mismatch")
             self._boundary(e)
             self._journal.close()
         except Exception:
+            if not started and not repair:
+                # This invocation knows it never called the transport. A restart
+                # instead has to prove an abandoned preparation from the chain.
+                self._journal.close("aborted")
+                raise Blocked("stopped before writing") from None
             self._emit("incomplete-keep-power")
             raise Blocked("incident pending - keep power and reopen recovery") from None
-        self._emit("verified-boot-pending")
+        self._emit("verified-boot-pending", api="reboot")
         try:
             self._io.reboot()
         except Exception:

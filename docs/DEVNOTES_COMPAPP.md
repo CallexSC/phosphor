@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-02B - harden write consent, recovery and private storage
+
+From 7f26d62. Serialize consent revocation with each write, abort unwritten work, retain authenticated journal prefixes, reconcile finalization and retire planned copies. Orphans fail closed. Add signed clean completion after experimental firmware, never restore an untrusted archive. Health evidence and uniform-store rejection gate retention. See companion/README.md for commissioning, ROM re-entry, conservative lock policy and retry control. Structured operation events replace raw loader output. 42 synthetic tests passed in 38.650 s and the revised offline signing test passed separately. Actual serial, power-loss, storage health and board compatibility remain unqualified. No firmware or device operations.
+
 ## FT-02 · headless installation and recovery · 22 December 2026
 
 **PST 0.2.0-dev.1** from clean christmas-2026 at 31c61fca7e08661d9187cec06e86abcb7663c22b. FT-01B approved. [Worker contract and host test command](../companion/README.md). [Backend](../companion/src/pst) and [synthetic tests](../companion/tests) are outside firmware build inputs. No terminal application or physical acceptance. Stop before FT-03.

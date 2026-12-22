@@ -10,30 +10,37 @@ class Journal:
     def __init__(self, vault):
         self.v = vault
         self.head = vault.state / "active"
-        self.guard = vault.state / "unfinished"
 
     def pending(self):
-        if not self.head.exists():
-            require(not self.guard.exists(), "missing incident record")
+        anchor = self.v.unseal(read(self.v.state, "active")) if self.head.exists() else None
+        # A portable chain can prevent a new write, never authorize one.
+        for path in self.v.root.iterdir():
+            if not (path / "intent-0.signed").exists():
+                continue
+            if anchor and path.name == anchor["root"]["original"]:
+                continue
+            require((path / "closed").exists(), "missing incident record")
+            terminal = self.v.unseal(read(path, "closed"))
+            require(terminal["root"]["original"] == path.name and
+                    terminal.get("final") in ("verified", "aborted"), "invalid closure")
+        if anchor and anchor.get("final"):
+            self.retire(anchor)
             return None
-        anchor = self.v.unseal(read(self.v.state, "active"))
-        require(self.v.unseal(read(self.v.state, "unfinished")) == anchor["root"],
-                "mismatched transaction")
         return anchor
 
     def begin(self, review, evidence, before, expected):
         require(not self.pending(), "incident pending")
         folder = self.v.directory(review.backup)
-        create(folder / "planned.bin", expected)
-        require(read(folder, "planned.bin", SIZE) == expected, "cannot reopen recovery plan")
         self.root = dict(tx=review.transaction, original=review.backup, chip=evidence.chip,
                          epoch=evidence.epoch, hardware=HARDWARE, table=sha(table()),
                          package=review.package, action=review.action, source=review.source,
                          before=sha(before), ranges=sha(canonical(review.ranges)),
-                         expected=sha(expected))
-        create(self.guard, self.v.seal(self.root))
-        sync(self.v.state)
+                         slot=review.slot, expected=sha(expected))
         self.cursor = dict(root=self.root, seq=0, previous="0" * 64)
+        # Preparation never authorizes a write. Publish its anchor first.
+        atomic(self.head, self.v.seal(self.cursor))
+        atomic(folder / "planned.bin", expected)
+        require(read(folder, "planned.bin", SIZE) == expected, "cannot reopen recovery plan")
         self.append("begin", None)
 
     def append(self, kind, value):
@@ -41,17 +48,28 @@ class Journal:
         record = dict(**self.cursor, kind=kind, value=value)
         payload = self.v.seal(record)
         seq = record["seq"]
-        # A divergent tail after a crash cannot authorize any additional write.
-        create(folder / f"intent-{seq}.signed", payload)
-        sync(folder)
-        self.cursor = dict(root=self.root, seq=seq + 1, previous=sha(payload))
-        atomic(self.head, self.v.seal(self.cursor))
+        path = folder / f"intent-{seq}.signed"
+        require(not path.exists(), "journal tail")
+        atomic(path, payload)
+        cursor = dict(root=self.root, seq=seq + 1, previous=sha(payload))
+        atomic(self.head, self.v.seal(cursor))
+        self.cursor = cursor
 
-    def close(self):
-        self.append("verified", None)
-        closed = uuid4().hex
-        self.head.rename(self.v.state / (closed + ".closed"))
-        self.guard.rename(self.v.state / (closed + ".history"))
+    def close(self, status="verified"):
+        terminal = dict(**self.cursor, final=status)
+        atomic(self.head, self.v.seal(terminal))
+        self.retire(terminal)
+
+    def retire(self, terminal):
+        folder = self.v.directory(terminal["root"]["original"])
+        atomic(folder / "closed", self.v.seal(terminal))
+        plan = folder / "planned.bin"
+        if plan.exists():
+            require(sha(read(folder, plan.name, SIZE)) == terminal["root"]["expected"],
+                    "unexpected plan contents")
+            plan.unlink()
+        sync(folder)
+        self.head.rename(self.v.state / (uuid4().hex + ".closed"))
         sync(self.v.state)
 
     def history(self, evidence):
@@ -61,7 +79,6 @@ class Journal:
         require(root["chip"] == evidence.chip and root["epoch"] == evidence.epoch,
                 "different incident unit")
         folder = self.v.directory(root["original"])
-        require(not (folder / f'intent-{anchor["seq"]}.signed').exists(), "journal tail")
         prev = "0" * 64
         records = []
         for i in range(anchor["seq"]):
@@ -71,15 +88,26 @@ class Journal:
                     "journal chain")
             prev = sha(payload)
             records.append(row)
-        require(prev == anchor["previous"] and records[0]["kind"] == "begin",
+        require(prev == anchor["previous"] and (not records or records[0]["kind"] == "begin"),
                 "journal freshness")
+        # Only the anchored prefix was permitted to reach the transport. Retain
+        # one uncommitted signed row as evidence without expanding that prefix.
+        seq = anchor["seq"]
+        tail = folder / f"intent-{seq}.signed"
+        require(not any(int(p.stem.split("-")[1]) > seq
+                        for p in folder.glob("intent-*.signed")), "journal gap")
+        if tail.exists():
+            extra = self.v.unseal(read(folder, tail.name))
+            require(extra["root"] == root and extra["seq"] == seq
+                    and extra["previous"] == prev, "journal conflict")
+            tail.rename(folder / (uuid4().hex + ".uncommitted"))
         self.root, self.cursor = root, anchor
         return records
 
-    def assess(self, evidence, inventory, current):
+    def assess(self, evidence, inventory, current, finish=None):
         records = self.history(evidence)
         ident = self.root["original"]
-        original, m = self.v.load(ident, evidence, inventory, restore=True)
+        original, m = self.v.load(ident, evidence, inventory, restore=finish is None)
         require(m["transactionId"] == self.root["tx"] and m["purpose"] == "before-write"
                 and m["receiptKeySha256"] == self.v.pin, "incident provenance")
         planned = read(self.v.directory(ident), "planned.bin", SIZE)
@@ -93,17 +121,26 @@ class Journal:
         baseline, target = original, planned
         run = []
         for row in records[1:]:
-            if row["kind"] == "repair":
+            if row["kind"] in ("repair", "finish"):
                 snapshot, meta = self.v.load(row["value"], evidence, inventory)
                 require(meta["purpose"] == "incident" and meta["transactionId"] == self.root["tx"],
                         "missing incident copy")
                 check_damage(baseline, target, run, snapshot)
-                baseline, target, run = snapshot, original, []
+                baseline, target, run = snapshot, (planned if row["kind"] == "finish" else original), []
             elif row["kind"] == "write":
                 run.append(row["value"])
             else:
                 require(row["kind"] == "verified", "invalid incident state")
         check_damage(baseline, target, run, current)
+        if finish is not None:
+            from dataclasses import replace
+            from .package import install
+            require(self.root["action"] == "full-reset" and self.root["package"] == finish[0],
+                    "original signed clean package required")
+            approved = replace(inventory, boot_history=self.root["slot"])
+            require(install(original, approved, finish, "full", "reset", None) == planned,
+                    "clean target changed")
+            return planned
         return original
 
 

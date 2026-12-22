@@ -152,14 +152,16 @@ class Vault:
             known = True
         except Blocked:
             release, known = None, False
-        eligible = bool(release and purpose != "incident")
+        healthy = inventory.usable(data)
+        eligible = bool(release and healthy and purpose != "incident")
         now = datetime.now(timezone.utc)
         ident = now.strftime("%Y%m%dT%H%M%SZ-") + uuid4().hex
         folder = self.root / ident
         stage = self.root / (ident + ".partial")
         stage.mkdir(mode=0o700)
         observation = canonical(dict(chip=evidence.chip, epoch=evidence.epoch,
-                                     hardware=HARDWARE, security=OPEN))
+                                     hardware=HARDWARE, security=OPEN, storageHealthy=healthy,
+                                     healthSource="operator-and-uniform-region-check"))
         m = dict(schemaVersion=1, kind="backup", backupId=ident,
                  createdUtc=now.isoformat().replace("+00:00", "Z"), pstVersion=VERSION,
                  backendVersion=backend, chipIdentity=evidence.chip, hardware=HARDWARE,
@@ -213,6 +215,8 @@ class Vault:
     def load(self, ident, evidence, inventory, restore=False):
         data, m = self._load(self.directory(ident), ident, evidence)
         if restore:
+            observation = decode(read(self.directory(ident), "observation.json"))
+            require(observation.get("storageHealthy") is True, "unknown or unhealthy source")
             require(m["restore"]["eligibility"] == "recheck"
                     and m["layout"] == LAYOUT and m["tableSha256"] == sha(table()),
                     "archive only")

@@ -178,3 +178,8 @@ class Inventory:
         match = (sha(boot), sha(app), sha(assets))
         release = next((r for r in self.releases if (r.boot, r.app, r.assets) == match), None)
         return active, release
+
+    def usable(self, data):
+        # A conservative screen, not an NVS or LittleFS consistency checker.
+        return self.storage_healthy is True and all(
+            len(set(region(data, name))) > 1 for name in ("nvs", "ffat"))

@@ -61,7 +61,11 @@ def _identity(loader, session):
     # ESP32-S3 BLOCK0 public control words only. Never read a key block.
     words = [loader.read_reg(0x6000702c + 4 * i) for i in range(5)]
     locks, access, crypto, keys, download = words
-    require(not (locks or access & 0x102c7f or crypto & 0xfffc0000
+    # WR_DIS[8:13] purpose and [23:28] key locks. Other locks still
+    # require qualification before they can be accepted as factory defaults.
+    require(not locks & 0x1f803f00, "locked key or purpose")
+    require(not locks, "unqualified control locks")
+    require(not (access & 0x102c7f or crypto & 0xfffc0000
                  or keys & 0x00bfffff or download & 0xbfffc031),
             "unsupported security controls")
     mac = bytes(loader.read_mac())
@@ -101,9 +105,17 @@ class _Loader:
         with _quiet():
             self._speed(460800)
             self._esp.WRITE_FLASH_ATTEMPTS = 1
-            esptool.write_flash(self._esp, [(start, payload)], flash_mode="keep",
-                                flash_freq="keep", flash_size="keep",
-                                erase_all=False, no_progress=True)
+            # The pinned loader also has a module-level packet retry loop.
+            # Only the single-owner worker may use this adapter.
+            from esptool import loader
+            previous = loader.WRITE_BLOCK_ATTEMPTS
+            try:
+                loader.WRITE_BLOCK_ATTEMPTS = 1
+                esptool.write_flash(self._esp, [(start, payload)], flash_mode="keep",
+                                    flash_freq="keep", flash_size="keep",
+                                    erase_all=False, no_progress=True)
+            finally:
+                loader.WRITE_BLOCK_ATTEMPTS = previous
 
     def reboot(self):
         with _quiet():
@@ -125,7 +137,7 @@ def connect(port, inventory, *, consent=False):
         with _quiet():
             rom = ESP32S3ROM(port.device)
             rom.connect(mode="no-reset", attempts=1, detecting=True, warnings=False)
-            require(not rom.sync_stub_detected, "fresh ROM required")
+            require(not rom.sync_stub_detected, "loader still running - re-enter ROM with BOOT held through RESET")
             _check_rom(rom.get_security_info(cache=False))
             esptool.attach_flash(rom)
             evidence = _identity(rom, session)

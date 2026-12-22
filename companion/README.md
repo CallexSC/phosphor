@@ -1,4 +1,10 @@
-# Phosphor Service Terminal · FT-02
+# Phosphor Service Terminal · backend
+
+FT-02B supersedes the earlier recovery details below. The private planned image is removed on verified or safely aborted closure. A durable final record makes closure restartable. Only a locally anchored signed prefix authorizes recovery. Preserve a matching single uncommitted tail for diagnosis, reject gaps or conflicts, and block new writes when an unresolved portable chain has no local anchor. No automatic reboot during reconciliation. If no write intent was committed, compare all bytes with A before abandoning preparation. A failed storage-health screen or missing positive health evidence makes a snapshot archive-only. The screen detects uniform storage, not every filesystem error.
+
+Use recover() to review restoration or recover(original_signed_package_directory) to finish an interrupted full reset. The latter reauthenticates the same package and exact clean target, takes a fresh B and requires separate loss consent. Never restore an archive-only A. A previously active stub requires manually re-entering ROM with BOOT held through RESET. Both whole-operation and packet retries are set to one for the private worker. Unqualified lock bits remain blocked pending hardware evidence.
+
+Maintainer commissioning is offline. Prepare unit.json from independent evidence as described below, review its exact SHA-256 separately and invoke python -m pst.commission with the record folder, encrypted Ed25519 PEM key path, signer ID and approved record digest. The password prompt stays local. Deliver only unit.json and unit.sig. Pin the public key and approved digest independently in the trusted distribution. Never distribute the private key. No unit or key is provisioned by this checkout.
 
 Headless Python backend for Rev1.1 Case A. This is a source checkout milestone, with no executable, UI, customer key, commissioned device, signed gift package or hardware acceptance. No import starts discovery. Keep the two [draft schemas](../docs/pst) alongside this tree. Frozen packaging must include those trusted resources.
 
