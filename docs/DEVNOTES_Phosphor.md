@@ -2059,3 +2059,11 @@ Static RAM 114,440 (+16) and compiler remainder 213,240 (−16) in both. The sma
 - Assets bd99ad97cc9d6fd2e5677d7d157f3b567e768fe5d0e59398f6c84b70a56795db
 
 Independent review and matched Wavy02 checks pending. No push, deployment, provisioning or Round 7 work.
+
+## 72. Lab Round 7A investigation (2026-12-22)
+
+Clean christmas-2026 at 21a214184a2692d4fb112d868f7a2badcc263968 (v2.0.3-119-g21a2141). [Investigation](ROUND7A_INVESTIGATION.md) covers R7.1–10, source matrix and prioritized review register. [Wavy02 record template](ROUND7A_LAB.md) separates existing observations from pending measurements. Updated Phosphor_On-Wavy_Implementation_Plan.md. Current operator handoff supersedes historical plans.
+
+V2 schematic checked against vendor examples, pinned SDK and source. ETA6098 STAT drives LED1. No direct USB or charge telemetry identified. Divider nominally matches. The 4.12 V table result is 97%. USB jumps need paired readings and uptime before any calibration. Normal dark rendering and panel transfers already gated. Accelerometer, retained app callbacks and audio analysis merit measurement. No measured efficiency gain.
+
+Documentation checks only, including diff whitespace, measurement columns and source scope. No firmware, configuration, memory allocation or security changes. No builds, deployment, push or new physical tests. §71 measurements remain historical. Carry all pending acceptance and hardware gates forward. Stop for operator and independent review before diagnostics or implementation.

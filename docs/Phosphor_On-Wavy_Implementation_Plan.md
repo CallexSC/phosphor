@@ -28,7 +28,7 @@ Confirmed hardware baseline
 | 9 | 7 | Battery and power management |
 | 10 | Consolidated physical acceptance | All pending checks and retests |
 | 11 | Golden master qualification | Separate approval required |
-Round 9B passed independent review and limited physical acceptance. Round 10 visual approval, implementation and build checks are complete. Physical verification remains open. Round 7 requires separate direction.
+Round 9B passed independent review and limited physical acceptance. Round 10 visual approval, implementation and build checks are complete. Physical verification remains open. Round 7A investigation is recorded below. Implementation requires separate direction.
 The operator authorized Round 9A without an intermediate flash. Carry physical checks forward unless a genuine hardware dependency, significant regression or unresolved feasibility issue requires earlier testing. Round 9A review passed with findings. Stop after Round 9B for independent review.
 R9.4–R9.9 implemented in bca5a95 and 5833ce3. Corrected development c498393 accepted with limitations. See [operator results and deferred checks](ROUND9B_ACCEPTANCE.md) and DEVNOTES §§62–68. R9B-F02/F04 closed, F03/F05 deferred. Alarm scheduling remains open.
 Round numbers are retained for traceability. Completion of all rounds before Christmas is not mandatory.
@@ -155,6 +155,8 @@ Keep Agenda fully usable offline. Browser authentication improvements belong to 
 Classic retains all seven original pose masks. CAT and SLAY are independent choices. Random holds one of three couples per listening session.
 
 ## Lab Round 7 — Battery and power management
+
+**22 December 2026 · Review gate.** [7A investigation and findings](ROUND7A_INVESTIGATION.md) and [Wavy02 sheet](ROUND7A_LAB.md). R7.1 recorded. R7.2 and R7.4 need synchronized measurements. R7.5 found LED-only STAT and no direct VBUS sense on V2. R7.3 is proposed only. R7.6 awaits calibration evidence. R7.7–9 remain original targets pending policy review, particularly USB bypass. R7.10 feasibility reviewed, retain 240 MHz. No implementation, build or physical acceptance in 7A.
 
 | ID | Task |
 |---|---|
