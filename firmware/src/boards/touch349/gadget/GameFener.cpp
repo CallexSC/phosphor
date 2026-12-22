@@ -1,5 +1,6 @@
 #ifdef BOARD_TOUCH349
 
+#include "GameTime.h"
 #include "GameFener.h"
 #include <Preferences.h>
 #include <esp_random.h>
@@ -157,7 +158,7 @@ static void startGame(int g)
   last_spawn_lane = -1;
   new_hi = false;
   ph = Ph::Ready;
-  ph_t0 = millis();
+  ph_t0 = gameTime::now();
   last_input = ph_t0;
   Radio_Beep(ToneSource::FenerPair, 1760, 50, 2, 90);
   sq_n = sq_i = 0;
@@ -275,7 +276,7 @@ static void resumeGame(uint32_t now)
 static void moveKeeper(int y)
 {
   int l = y < LANE_SPLIT_Y[0] ? 0 : y < LANE_SPLIT_Y[1] ? 1 : 2;
-  last_input = millis();
+  last_input = gameTime::now();
   if (l != keeper) {
     keeper = l;
     state.dirty = true;
@@ -300,7 +301,7 @@ static bool fenerSwipesLocked() { return playing(); }
 
 static bool fenerGesture(Gesture g, int x, int y)
 {
-  uint32_t now = millis();
+  uint32_t now = gameTime::now();
   last_input = now;
   if (playing()) {  // a release that was not consumed at touch-down (the /cmd touch test path), hold, or a vertical swipe
     if (g == Gesture::Tap && ph != Ph::Over) moveKeeper(y);
@@ -328,7 +329,7 @@ static bool fenerGesture(Gesture g, int x, int y)
 
 static void fenerTick()
 {
-  uint32_t now = millis();
+  uint32_t now = gameTime::now();
   soundTick(now);
   switch (ph) {
     case Ph::Ready:
@@ -528,7 +529,7 @@ static void drawPause()
 
 static void fenerDraw(const DateTime &)
 {
-  uint32_t now = millis();
+  uint32_t now = gameTime::now();
   litState(now);
   renderLcd();
   Style old = style(), st;  // same plain font and no VFD glow in every theme

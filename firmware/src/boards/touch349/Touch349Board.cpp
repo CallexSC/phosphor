@@ -5,6 +5,7 @@
 
 #include "Touch349Board.h"
 #include "gadget/Apps.h"
+#include "gadget/GameTime.h"
 #include "gadget/Startup.h"
 #include "gadget/Radio.h"
 #include "gadget/Settings.h"
@@ -442,6 +443,7 @@ void Touch349Board::setDisplayOn(bool on)
   if ((on && wake_.off) || on == display_on_) {
     return;
   }
+  gameTime::display(on);
   level_until_ms_ = 0;
   if (on) {
     setPowerLatch(true);  // PWR hold may have opened it

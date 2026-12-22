@@ -34,6 +34,9 @@ def run_saver(root, work, args, body):
     def ui(a, b):
         return part("SettingsUi.cpp", a, b)
 
+    for game in ("GameBlackjack.cpp", "GameFener.cpp", "GameRunner.cpp"):
+        assert "millis()" not in part(game) and "gameTime::now()" in part(game)
+    assert "gameTime::display(on);" in part("../Touch349Board.cpp")
     prod = [
         part("../../../core/state.h", "enum class Mode", "struct DeviceState"),
         "struct { Mode mode; bool dirty; uint32_t mode_until_ms; String name;",
@@ -64,7 +67,7 @@ def run_saver(root, work, args, body):
         part("Agenda.cpp", "bool editing()", "bool gesture("), "}",
         "bool recordAgenda(Gesture g,int,int){++agendaCalls;received=g;return true;}",
         'const App APP_AGENDA={"agenda","Agenda","Ajanda",nullptr,false,false,nullptr,nullptr,nullptr,recordAgenda,nullptr,nullptr,nullptr,agenda::editing};',
-        part("Apps.cpp", "static const App *cur", "static const App *find"),
+        part("GameTime.h"), part("Apps.cpp", "static const App *cur", "static const App *find"),
         part("Apps.cpp", "static void finish()", "void Apps_Draw("),
         part("Apps.cpp", "bool Apps_Gesture(", "bool Apps_TouchDown("),
         part("Apps.cpp", "void Apps_Tick()", "void Apps_Touch("),
@@ -129,7 +132,7 @@ def run_saver(root, work, args, body):
         part("../Touch349Board.cpp", "void Touch349Board::trackGesture", "// PWR:").replace("Touch349Board::", ""),
         "bool isolate_; int brightness_pct_=70; uint32_t level_until_ms_,pwr_down_ms_; BootButton boot_;",
         gadget("bool Gadget_Alert()", "#endif"),
-        "void setDisplayOn(bool on){display_on_=on;}",
+        "void setDisplayOn(bool on){gameTime::display(on);display_on_=on;}",
         "int writesBright; void setBrightness(int n,bool){board().setDim(brightness::policy.adjustment(n,true)); brightness_pct_=n; ++writesBright;}",
         "constexpr int BRIGHTNESS_MIN_PCT=5;",
         part("../Touch349Board.cpp","void Touch349Board::isolateContact","void Touch349Board::tick").replace("Touch349Board::",""),

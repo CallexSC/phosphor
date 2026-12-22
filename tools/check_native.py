@@ -181,7 +181,7 @@ with tempfile.TemporaryDirectory() as work:
                       "namespace editorDispatch {",
                       section("Agenda.cpp", "const App APP_AGENDA", "#endif"),
                       "auto *cur=&APP_AGENDA; struct {int mode;} state;",
-                      "void syncPage(){} bool Apps_Page(int){return true;} void Apps_Close(){abort();}",
+                      "bool pausedGame(){return false;} void syncPage(){} bool Apps_Page(int){return true;} void Apps_Close(){abort();}",
                       section("Apps.cpp", "bool Apps_Gesture(", "bool Apps_TouchDown("), "}"])
     media += (root / "tools/agenda_view.cpp").read_text(encoding="utf-8").replace("// VIEW", view)
     fixture = (root / "tools/media_contracts.cpp").read_text(encoding="utf-8")

@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "Apps.h"
+#include "GameTime.h"
 #include "Agenda.h"
 #include "../../../core/state.h"
 #include "LocalPlayer.h"
@@ -110,6 +111,10 @@ void Apps_TapMenu(Mode menu, int x, int y, bool physical)
 
 static const App *cur = nullptr;
 static Mode from_menu = Mode::Tools;
+static bool pausedGame()
+{
+  return gameTime::paused && state.mode == Mode::App && from_menu == Mode::Play;
+}
 // Ring pages reuse the app callbacks without opening a Tools menu.
 bool Apps_Page(Mode mode)
 {
@@ -215,6 +220,7 @@ bool Apps_Gesture(Gesture g, int x, int y)
 {
   syncPage();
   if (!cur) return false;
+  if (pausedGame()) return true;
   if (g == Gesture::SwipeLeft || g == Gesture::SwipeRight) {
     if (cur->swipes_locked && cur->swipes_locked()) return true;
     if (Apps_Page(state.mode)) return false;
@@ -224,17 +230,17 @@ bool Apps_Gesture(Gesture g, int x, int y)
   return cur->gesture && cur->gesture(g, x, y);
 }
 
-bool Apps_TouchDown(int x, int y) { return cur && cur->touch_down && cur->touch_down(x, y); }
+bool Apps_TouchDown(int x, int y) { return !pausedGame() && cur && cur->touch_down && cur->touch_down(x, y); }
 
 void Apps_Tick()
 {
   syncPage();
-  if (cur && cur->tick) cur->tick();
+  if (!pausedGame() && cur && cur->tick) cur->tick();
 }
 
 void Apps_Touch(bool down, int x, int y)
 {
-  if (cur && cur->touch && state.mode == Mode::App) cur->touch(down, x, y);
+  if (!pausedGame() && cur && cur->touch && state.mode == Mode::App) cur->touch(down, x, y);
 }
 
 uint32_t Apps_FrameMs()

@@ -209,6 +209,42 @@ int main(){
   vfd::begin(pixels);
   recovery::check();
   {
+    auto saved=state;
+    auto time=nowMs;
+    static int ticks;
+    App game{};
+    game.tick=[](){++ticks;};
+    state.mode=Mode::App;
+    from_menu=Mode::Play;
+    cur=&game;
+    nowMs=UINT32_MAX-75;
+    Apps_Tick();
+    auto before=gameTime::now();
+    for(int i=0;i<2;++i){
+      setDisplayOn(false);
+      nowMs+=3600000;
+      setDisplayOn(false);
+      Apps_Tick();
+      assert(cur==&game && ticks==1+i && gameTime::now()==before);
+      assert(Apps_Gesture(Gesture::SwipeLeft,0,0) && cur==&game);
+      setDisplayOn(true);
+      nowMs+=17;
+      Apps_Tick();
+      assert(ticks==2+i && gameTime::now()-before==17);
+      before=gameTime::now();
+    }
+    assert(gameTime::generation==2);
+    from_menu=Mode::Tools;
+    setDisplayOn(false);
+    Apps_Tick();
+    assert(ticks==4);
+    setDisplayOn(true);
+    cur=nullptr;
+    state=saved;
+    nowMs=time;
+    gameTime::excluded=0;
+  }
+  {
     using namespace displayAccess;
     BootButton boot;
     assert(!boot.poll(true,0,Normal) && !boot.poll(false,3,Normal) && !boot.poll(false,33,Normal));

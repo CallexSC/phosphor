@@ -1,5 +1,6 @@
 #ifdef BOARD_TOUCH349
 
+#include "GameTime.h"
 #include "GameRunner.h"
 #include "RetryPrefs.h"
 #include <esp_random.h>
@@ -105,7 +106,7 @@ void startRun()
   sim.reset(esp_random(), viewCells());
   new_hi = false;
   rs = Rs::Run;
-  last_ms = millis();
+  last_ms = gameTime::now();
   zone_until = 0;
   state.dirty = true;
 }
@@ -113,7 +114,7 @@ void startRun()
 void die()
 {
   rs = Rs::Dead;
-  dead_ms = millis();
+  dead_ms = gameTime::now();
   openPrefs();
   uint32_t score = (uint32_t)sim.score();
   if (prefs.ready && score > score_hi && prefs.putUInt("run_hi2", score) == sizeof(score)) {
@@ -343,7 +344,7 @@ void drawProps(int z, int cell, const Scene &sn, bool vfd)
         tri(x, GROUND_Y, 240, 64 + (k * 19) % 20, sn.far_c);
       }
       for (int k = 0; k < 6; k++) pine(pmod(k * 150 + 30 - cell / 3, 900) - 40, GROUND_Y, 36 + (k * 7) % 12, sn.near_c, sn.win);
-      uint32_t t = millis();
+      uint32_t t = gameTime::now();
       for (int k = 0; k < 18; k++) rect(pmod(k * 97 - cell / 3 + (int)(t / 30), 700) - 30, 6 + pmod(k * 41 + (int)(t / 22), 136), 2, 2, sn.win ? sn.win : 0xFFFF);
       break;
     }
@@ -482,7 +483,7 @@ uint16_t guide() { return obstacleLook(ARROW).body; }  // color of the dotted te
 
 void drawObstacles(float d, int s)
 {
-  uint32_t now = millis();
+  uint32_t now = gameTime::now();
   bool wing = (now / 150) & 1;
   int gy = GROUND_Y;
   const Scene &sn = scene_now;
@@ -594,7 +595,7 @@ void drawHud()
   text(b, 20, 14, 4, score_ink);
   snprintf(b, sizeof(b), "%s %05lu", L("HI", "REKOR"), (unsigned long)score_hi);
   text(b, 20, 46, 2, dim);
-  if (rs == Rs::Run && (int32_t)(zone_until - millis()) > 0) {
+  if (rs == Rs::Run && (int32_t)(zone_until - gameTime::now()) > 0) {
     snprintf(b, sizeof(b), "%s", zoneName(Sim::zoneOf(sim.score())));
     text(b, 20, 66, 2, dim);
   }
@@ -624,7 +625,7 @@ void centered(const char *s, int p, int yy, const Ink &ink) { text(s, (W - textW
 
 void runnerDraw(const DateTime &)
 {
-  uint32_t t0 = millis();
+  uint32_t t0 = gameTime::now();
   int s = sc();
   drawBackground(Sim::zoneOf(sim.score()), (int)(sim.dist * s));
   drawObstacles(sim.dist, s);
@@ -646,7 +647,7 @@ void runnerDraw(const DateTime &)
     char b[32];
     snprintf(b, sizeof(b), "%s %lu", new_hi ? L("NEW BEST", "YENİ REKOR") : L("SCORE", "SKOR"), (unsigned long)sim.score());
     centered(b, 3, 82, lit);
-    if (millis() - dead_ms > 600) centered(L("TAP TO RETRY", "DOKUN: TEKRAR"), 2, 112, hot);
+    if (gameTime::now() - dead_ms > 600) centered(L("TAP TO RETRY", "DOKUN: TEKRAR"), 2, 112, hot);
   }
   if (theme::current() == theme::C64) {
     const theme::Def &d = theme::def();
@@ -655,7 +656,7 @@ void runnerDraw(const DateTime &)
     rect(0, 0, d.border_w, H, d.border);
     rect(W - d.border_w, 0, d.border_w, H, d.border);
   }
-  uint32_t now = millis();
+  uint32_t now = gameTime::now();
   ema_draw += ((float)(now - t0) - ema_draw) * 0.1f;
   if (last_draw_ms) ema_gap += ((float)(now - last_draw_ms) - ema_gap) * 0.1f;
   last_draw_ms = now;
@@ -690,7 +691,7 @@ bool runnerSwipesLocked() { return rs == Rs::Run; }
 
 bool runnerGesture(Gesture g, int, int)
 {
-  uint32_t now = millis();
+  uint32_t now = gameTime::now();
   if (g == Gesture::Tap && (rs == Rs::Ready || (rs == Rs::Dead && now - dead_ms > 600))) {
     startRun();
     return true;
@@ -702,7 +703,7 @@ bool runnerGesture(Gesture g, int, int)
 
 void runnerTick()
 {
-  uint32_t now = millis();
+  uint32_t now = gameTime::now();
   float dt = (now - last_ms) / 1000.0f;
   last_ms = now;
   if (dt > 0.1f) dt = 0.1f;
