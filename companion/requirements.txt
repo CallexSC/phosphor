@@ -1,0 +1,7 @@
+# FT-02 direct host dependencies, tested on CPython 3.14.6 x64.
+# This is not a distribution lockfile.
+cryptography==51.0.1
+esptool==5.7.0
+jsonschema==4.25.1
+packaging==26.3
+pyserial==3.5
