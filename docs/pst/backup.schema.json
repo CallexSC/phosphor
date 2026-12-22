@@ -19,7 +19,11 @@
     "firmwareId",
     "coverage",
     "restore",
-    "observationRecordSha256"
+    "observationRecordSha256",
+    "purpose",
+    "transactionId",
+    "receiptKeySha256",
+    "securityEpochSha256"
   ],
   "properties": {
     "schemaVersion": {
@@ -286,9 +290,16 @@
       ]
     },
     "firmwareId": {
-      "type": "string",
-      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
-      "maxLength": 128
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+          "maxLength": 128
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "coverage": {
       "type": "object",
@@ -307,9 +318,7 @@
           "maxLength": 128
         },
         "size": {
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 16777216
+          "const": 16777216
         },
         "sha256": {
           "type": "string",
@@ -371,6 +380,108 @@
       "type": "string",
       "pattern": "^[a-f0-9]{64}$",
       "maxLength": 128
+    },
+    "purpose": {
+      "enum": [
+        "standalone",
+        "before-write",
+        "incident"
+      ]
+    },
+    "transactionId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "receiptKeySha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "securityEpochSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "purpose": {
+            "const": "incident"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "restore": {
+            "properties": {
+              "eligibility": {
+                "const": "archive-only"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "layout": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "restore": {
+            "properties": {
+              "eligibility": {
+                "const": "archive-only"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "tableSha256": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "restore": {
+            "properties": {
+              "eligibility": {
+                "const": "archive-only"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "firmwareId": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "restore": {
+            "properties": {
+              "eligibility": {
+                "const": "archive-only"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

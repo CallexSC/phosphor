@@ -1,11 +1,15 @@
 # FT-01 · decision and qualification plan
 
+## FT-01B review update
+
+Proposal A approved with orientation correction. See [installation and recovery](installation.md), [updated proofs](previews.html) and [review evidence](review.md). FT-02 requires new approval. Keep the existing safety gates.
+
 ## Owner gates
 
-1. Review the [proof book](previews.html), particularly Case A perspective, cyan default, warning legibility, Wavy expressions and motion. Approve visual direction or specify revisions before any operational code.
+1. Review the revised right-side terminal approximation, destructive confirmation, backup and incident screens. Proposal A remains the approved illustration.
 2. Confirm Windows x64 baseline, independent version, proposed license, one-directory ZIP and offline package trust owner. Resolve source and artwork rights separately. Keep firmware out of the bundle until cleared.
 3. Approve or revise the initial restriction to inventory-confirmed V2 Case A development units and reviewed signed components. Obtain a trusted board inventory, exact boot/OTA validation fixtures, complete build component provenance and signer lifecycle. Existing archives alone cannot supply this.
-4. Decide how to retain authenticated backup trust across PC loss. Confirm privacy/storage expectations. Unavailable trust blocks restore. No general restore path has been physically demonstrated.
+4. Test the proposed separate printed public-key fingerprint across PC loss. Confirm privacy/storage expectations. Unavailable trust blocks restore. No general restore path has been physically demonstrated.
 5. Keep protected maintenance pending enrollment and runtime evidence, independently validated backup and recovery access. No first-boot security changes, third-party overrides or provisioning authorized. Future physical work needs separate authorization.
 
 ## Sequence
@@ -49,6 +53,10 @@ Future tests only. Use synthetic flash, nonpersonal fixtures, virtual serial and
 |U02|Resize through minimum during warning and write, limited glyphs, 16/256/true color, six themes, motion off|No hidden confirmation or status loss, progress independent of animation|
 |Z01|Clean standard-user offline Windows VM without tools, Unicode paths, extract ZIP, cold/warm runs|No downloads, full Help and notices, record startup times and security warnings|
 |Z02|Windows Terminal, classic console, embedded host, clipboard unavailable|Record support per host, stable fallback or explicit unsupported state|
+|B04|Transfer backup with pinned, changed or missing fingerprint|Only an independently authenticated receipt proceeds to normal restore gates|
+|W05|Full keep versus full reset, incompatible stores, previous experimental firmware, pending migration, HMAC enrollment|Default keep. No automatic reset. Exclude protected reset. Verify settings after boot or report uncertainty|
+|W06|Failed app or table under authenticated pending intent, altered sectors elsewhere, stale journal, B read failure and interrupted restore|Only bounded damage with complete A and B qualifies. Repeat snapshot on retry. Never boot an incomplete app|
+|W07|Assets-only plan with wrong app digest, residual tails or incompatible selected slot|Check exact signed image length and hash independently, reject mismatches|
 |H01|Separately authorized sacrificial LABWAVY with disposable data and independent recovery|Record inventory, two reads, selected slot, app and asset comparison, readback, cold boot, About and retained settings. Full and restore require separate consent|
 
 Capture PST version, ZIP and fixture digests, OS/terminal, mode, expected/observed outcome and redacted evidence per case. Fail release on any unsafe call, unresolved rights, missing required host capability, secret exposure or unverified recovery claim. Keep destructive failures simulated. No live eFuse experiments.

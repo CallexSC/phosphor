@@ -219,7 +219,10 @@
           "roles",
           "compatibleBoot",
           "compatibleAssets",
-          "selectedSlot"
+          "selectedSlot",
+          "settings",
+          "compatibleApps",
+          "storagePolicy"
         ],
         "properties": {
           "mode": {
@@ -251,18 +254,32 @@
               "pattern": "^[a-f0-9]{64}$",
               "maxLength": 128
             },
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 32,
             "uniqueItems": true
           },
           "compatibleAssets": {
             "type": "array",
             "items": {
-              "type": "string",
-              "pattern": "^[a-f0-9]{64}$",
-              "maxLength": 128
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "size",
+                "sha256"
+              ],
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 6291456
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
             },
-            "minItems": 1,
+            "minItems": 0,
             "maxItems": 32,
             "uniqueItems": true
           },
@@ -272,8 +289,206 @@
               "ota_1",
               "either"
             ]
+          },
+          "settings": {
+            "enum": [
+              "keep",
+              "reset"
+            ]
+          },
+          "storagePolicy": {
+            "enum": [
+              "preserve-v1",
+              "fresh-v1"
+            ]
+          },
+          "compatibleApps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "size",
+                "sha256"
+              ],
+              "properties": {
+                "size": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4718592
+                },
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "minItems": 0,
+            "maxItems": 32,
+            "uniqueItems": true
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "full"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "roles": {
+                  "items": {
+                    "enum": [
+                      "bootloader",
+                      "table",
+                      "selector",
+                      "app0",
+                      "assets"
+                    ]
+                  },
+                  "minItems": 5,
+                  "maxItems": 5
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "mode": {
+                  "const": "partial"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "settings": {
+                  "const": "keep"
+                },
+                "roles": {
+                  "items": {
+                    "enum": [
+                      "app0",
+                      "app1",
+                      "assets"
+                    ]
+                  },
+                  "maxItems": 2
+                },
+                "selectedSlot": {
+                  "enum": [
+                    "ota_0",
+                    "ota_1"
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "selectedSlot": {
+                  "const": "ota_0"
+                },
+                "mode": {
+                  "const": "partial"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "roles": {
+                  "items": {
+                    "enum": [
+                      "app0",
+                      "assets"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "selectedSlot": {
+                  "const": "ota_1"
+                },
+                "mode": {
+                  "const": "partial"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "roles": {
+                  "items": {
+                    "enum": [
+                      "app1",
+                      "assets"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "settings": {
+                  "const": "reset"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "mode": {
+                  "const": "full"
+                },
+                "storagePolicy": {
+                  "const": "fresh-v1"
+                },
+                "compatibleApps": {
+                  "maxItems": 0
+                },
+                "compatibleAssets": {
+                  "maxItems": 0
+                },
+                "compatibleBoot": {
+                  "maxItems": 0
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "settings": {
+                  "const": "keep"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "storagePolicy": {
+                  "const": "preserve-v1"
+                },
+                "compatibleApps": {
+                  "minItems": 1
+                },
+                "compatibleAssets": {
+                  "minItems": 1
+                },
+                "compatibleBoot": {
+                  "minItems": 1
+                }
+              }
+            }
+          }
+        ]
       },
       "minItems": 1,
       "maxItems": 32,
@@ -528,5 +743,29 @@
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
       "maxLength": 128
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "build": {
+            "const": "protected"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "plans": {
+            "items": {
+              "properties": {
+                "settings": {
+                  "const": "keep"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

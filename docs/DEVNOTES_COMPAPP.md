@@ -1,5 +1,13 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-01B · gift installation, recovery and revised visuals · 22 December 2026
+
+**PST 0.1.0-dev.2 design checkpoint** on christmas-2026 from clean 550f89bf43f9ddc6a83fed9a3210388b897ab5d0. Owner approved Proposal A with upper-right buttons and USB-C on the right. [Corrected reference](pst/case-a.svg), [120×36 proof book](pst/previews.html) and [rebuild script](pst/proofs.py). The terminal study trades exact perspective for connected cell lines. Prefer a simple offline Christmas update without account setup or a service.
+
+The [installation contract](pst/installation.md) and [updated safety review](pst/safety.md) supersede earlier two-mode wording. Partial keeps settings. Full defaults to keep. Clean is a separate, explicitly confirmed development-only reset. All three require verified backups. The owner's approximately 60 retained-settings flashes support the default. Check storage before and after boot. Preserve original A during an incident and require fresh snapshot B. A damaged installed app alone need not block same-unit recovery. No bypass for uncertain identity, security, access or provenance.
+
+[Review evidence and findings](pst/review.md) covers H01–05, M01–09 and L01–05. Updated both schema drafts, [architecture](pst/design.md) and [acceptance plan](pst/acceptance.md). Passed 19 schema examples, a synthetic recovery decision table, five sector examples and 23 Windows console buffer round trips. The 34-package dependency dry run used a cached esptool wheel. No installs, signed firmware package, production backend, build, flash or physical tests. Firmware and its release history remain untouched. Outstanding work includes actual package qualification, visible terminal and hardware acceptance, protected maintenance and redistribution review. Stop for owner approval before FT-02.
+
 ## FT-01 · investigation and design · 22 December 2026
 
 **Proposed PST 0.1.0-dev.1** for Windows x64. Reserve **PST 1.0.0** for the independently accepted Christmas distribution. No release, installed companion, device operation or permission to write. Owner review of [17 visual proofs and replay](pst/previews.html), policy and architecture is the next gate. The supplied FT-01 brief replaces historical handoffs. Owner correction places companion history here in existing docs. There was no .docs directory.
