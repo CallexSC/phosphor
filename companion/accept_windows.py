@@ -1,4 +1,4 @@
-"""Validate the exact FT-05 practice ZIP in a temporary local Windows profile."""
+"""Validate a known practice ZIP in a temporary local Windows profile."""
 import hashlib
 import os
 from pathlib import Path
@@ -11,6 +11,7 @@ import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
 
 EXPECTED = "d733f441d449da9d064105e0fe2fcf8b91af45ea8e1e35de555de6ade4e9fc72"
+FT06B = "715f0ac52d2ce8124795fa9d88361a163d20f9894ec47893ac8113083ddffce5"
 
 
 class Links(HTMLParser):
@@ -33,7 +34,7 @@ def check(ok):
 
 
 def accept(archive):
-    check(os.name=="nt" and hashlib.sha256(archive.read_bytes()).hexdigest()==EXPECTED)
+    check(os.name=="nt" and hashlib.sha256(archive.read_bytes()).hexdigest() in (EXPECTED,FT06B))
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)/"Café PST 01"
         with zipfile.ZipFile(archive) as z:

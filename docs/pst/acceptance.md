@@ -1,5 +1,17 @@
 # FT-01 · decision and qualification plan
 
+## FT-06B · corrective acceptance
+
+PST 0.2.0-dev.2 practice ZIP built from the files committed in ce42f3e. Size 23,454,080 bytes. SHA-256 `715f0ac52d2ce8124795fa9d88361a163d20f9894ec47893ac8113083ddffce5`. Local evaluation only.
+
+* C02, H02 and H03. The simulator resumed a trusted restore after interruption with archive-only A. The service rejected missing loss consent and a changed failed range. The private incident locator recovered a customized folder after preferences corruption. This locator applies to new incidents on the same Windows profile. Existing incidents without that locator may require maintainer assistance.
+* H01 and H04. One immutable practice package served both full plans and all three partial selections. A backup with an unrecognized app displayed archive-only status and could not be restored.
+* C01 and H05. Historical development archive and deployment records support a candidate source release. The older section 24 recovery copy has a coredump partition where current firmware expects secure storage. Do not substitute it. Historical security summaries lack the exact control words and flash ID required to reconstruct the live epoch. Identification uses a separately pinned chip digest, USB-C and physical ROM entry, then checks the selector and public controls. The reported selector alone is insufficient to confirm successful startup. No real unit record, firmware package or executable for physical use was created. Production and identification paths were tested with fakes and signed synthetic files only.
+* M01–M05 and L01–L03. Advanced package digest, per-request independent receipt trust, alternate suffix selector, eligibility, numbered Help and security summaries are implemented. The transcript uses direct API calls and private-directory helper results. Native streams remain suppressed to avoid disclosing secrets. The version and SHA-256 dependency locks cover 35 downloaded inputs. Offline pip hash validation passed.
+* M06. The full suite passed 61 checks in 101.512 s. Fresh extraction on the development host verified 1,005 hashes and 20 manual references. Two extracted self-tests took 5.93 and 5.28 seconds. A separate PowerShell-only extraction and verification passed on that host. A clean VM was unavailable. No Windows feature or global configuration was changed.
+
+For clean Windows qualification, copy the exact practice ZIP and [Verify-Practice.ps1](../../companion/Verify-Practice.ps1) to a fresh offline Windows 11 x64 VM. Run the script with -Archive pointing to that ZIP as an ordinary user. It retains a new extraction under TEMP. Check launch, USB-free simulated flows, clipboard, keyboard and mouse, screen reader, console scaling, warning visibility and endpoint protection in the VM. Record OS version and results separately. The packaged inventory includes Python, OpenSSL, libffi and Microsoft runtime DLLs. Native license review, dependency source obligations, artwork clearance and publisher authentication remain release gates. Physical testing requires separate permission.
+
 ## FT-06 · local practice acceptance, 22 December 2026
 
 **Simulated workflows passed. Physical release remains unqualified.** Tested FT-05 source at 677c1e9 on Windows 11 x64 build 26100 with CPython 3.14.6. PST 0.2.0-dev.1 practice ZIP is 23,384,162 bytes. Its SHA-256 is `d733f441d449da9d064105e0fe2fcf8b91af45ea8e1e35de555de6ade4e9fc72`. This digest identifies a local evaluation artifact. It is not a publisher signature.

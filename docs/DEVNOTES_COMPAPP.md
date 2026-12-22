@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-06B4 - Pin practice acceptance and add Python-free Windows verification
+
+M06 local checks passed. Both extracted tests passed against the pinned ZIP and a separate PowerShell-only integrity and launch check verified 1,005 files. See docs/pst/acceptance.md for review coverage, constraints and unexecuted VM and device checks. No independent review initiated.
+
 ## FT-06B3 - Separate Windows editions and validate signed release inputs
 
 C01 H05 M01–M05 L01–L03 implementation and packaging. Added separate pinned identification and commissioned builder paths, consent-based USB-C public evidence collection, offline signing and allowlisted release staging. Verified with synthetic records only. Source and frozen practice self-tests passed. All 61 tests passed in 101.512 s. Hashed 35 dependency archives and verified an offline pip hash dry run. PST 0.2.0-dev.2 practice ZIP 23,454,080 bytes. No live edition built, device accessed or firmware changed. Actual identification, commissioning, licensing, Windows VM and physical qualification remain external gates.
