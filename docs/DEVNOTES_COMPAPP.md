@@ -1,5 +1,13 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-07 · PST 1.0.0-rc.1 Windows x64
+
+Built FinalRC on christmas-2026 from FT-06B4. Signed Christmas-GM-RC1 uses §76 development 7134d85. §32 development 4d42d7e supplies compatibility evidence only. All earlier pack entries match byte for byte. Install assets before a separate app update. Runtime catalog v2 replaces the pre-issued unit record for this build. Confirm Case A visually. Check embedded RAM capacity, ROM controls, chip, flash and signed local epoch on connection. Initial binding is local first use, without independent proof of ownership. Recheck the selector against the double read. Keep needs observed restart and retention plus storage screening. This cannot prove filesystem consistency or post-boot usability. Unknown locks stay blocked.
+
+62 host tests passed including repeated Keep interruption before the final two-plan selection fix. The real package exposed a guided ambiguity when app-only was incompatible. After correction check_christmas passed Full Keep, Clean, guided Partial and app1 assets then application, with same-device restores after Keep. Synthetic USB, archived binaries, Windows vault. Frozen startup and package checks passed. No device or firmware work. See PST acceptance for external gates.
+
+Production ZIP 28777679 bytes c82fdaa95bf11a42a2ba4e99dd48b0b0fba9f5776d4261fb37386e955fe7ae44. Firmware ZIP 3549912 bytes dff24e01f507d8ca2c0e6caf2197d6a0a962ef58a11e7ae50b80f51ed1938117.
+
 ## FT-06B4 - Pin practice acceptance and add Python-free Windows verification
 
 M06 local checks passed. Both extracted tests passed against the pinned ZIP and a separate PowerShell-only integrity and launch check verified 1,005 files. See docs/pst/acceptance.md for review coverage, constraints and unexecuted VM and device checks. No independent review initiated.

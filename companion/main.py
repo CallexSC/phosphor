@@ -14,6 +14,16 @@ if __name__ == "__main__":
             with TemporaryDirectory() as tmp:
                 stage(RELEASE,Path(tmp)/"check",*PIN)
         import esptool, serial
+        from esptool.targets.esp32s3 import ESP32S3ROM
+        from serial.tools import list_ports
+        from pst.ui import Terminal
+        if MODE=="commissioned":
+            import asyncio
+            async def startup():
+                with TemporaryDirectory() as tmp:
+                    async with Terminal(Path(tmp)/"Check").run_test(size=(120,36)) as pilot:
+                        await pilot.pause()
+            asyncio.run(startup())
         print("PASS  Offline package checks only",MODE,esptool.__version__)
     elif MODE=="identify" and len(sys.argv)==1:
         from pst.identify import main

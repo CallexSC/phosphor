@@ -50,7 +50,7 @@ def copy_resources(dest, mode):
         import re
         notice = ("Identification only • Reads public device information after consent. No installation. "
                   "Use a USB-C data cable and follow the prompts. The installation guide below is for a separate build."
-                  if mode=="identify" else "Commissioned edition • Only the approved unit and package can be used. "
+                  if mode=="identify" else "Commissioned edition • Use only with a compatible Wavy and the approved package. "
                   "Screenshots show simulated examples. Use a USB-C data cable, never COM8 by assumption.")
         html = re.sub("<aside>.*?</aside>","<aside>"+notice+"</aside>",html)
         html = html.replace("Practice field guide","Windows field guide").replace(
@@ -59,7 +59,7 @@ def copy_resources(dest, mode):
     shutil.copy(REPO/"docs/pst/case-a.svg",manual)
     asyncio.run(exercise(manual))
     source = dest/"source"
-    paths = [BASE/"main.py",BASE/"package_windows.py",BASE/"README.md",
+    paths = [BASE/"christmas.py",BASE/"main.py",BASE/"package_windows.py",BASE/"README.md",
              BASE/"windows.lock",BASE/"windows-hashed.lock",BASE/"requirements.txt",BASE/"manual/index.html",
              REPO/"LICENSE",REPO/"docs/pst/case-a.svg",*BASE.glob("src/pst/*.py"),
              *BASE.glob("tests/*.py"),*REPO.glob("docs/pst/*.schema.json")]

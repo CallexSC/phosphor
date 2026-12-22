@@ -1,4 +1,15 @@
-# Phosphor Service Terminal · practice edition
+# Phosphor Service Terminal · Christmas RC
+
+Use the locked Windows environment below. From the repository root set PYTHONPATH to the absolute companion/src path. Use fresh absolute output paths outside Git. Each invocation generates a new ephemeral signing key and a matched set. Keep the public pins with the maintainer. Never mix sets.
+
+```powershell
+python -B companion/christmas.py C:\PST-GM
+python -B companion/check_christmas.py C:\PST-GM
+$pins = Get-Content C:\PST-GM.pins
+python -B companion/package_windows.py C:\PST-RC commissioned C:\PST-GM @pins
+```
+
+Stop on any error. The commissioned Christmas build includes its package. It authorizes compatible open devices through the signed runtime policy and pins the security epoch locally on first use. No identification exchange. The fixed-unit workflow below applies to older v1 records. Use the illustrated manual in the extracted ZIP.
 
 ## Windows package
 

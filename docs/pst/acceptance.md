@@ -95,3 +95,10 @@ Future tests only. Use synthetic flash, nonpersonal fixtures, virtual serial and
 |H01|Separately authorized sacrificial LABWAVY with disposable data and independent recovery|Record inventory, two reads, selected slot, app and asset comparison, readback, cold boot, About and retained settings. Full and restore require separate consent|
 
 Capture PST version, ZIP and fixture digests, OS/terminal, mode, expected/observed outcome and redacted evidence per case. Fail release on any unsafe call, unresolved rights, missing required host capability, secret exposure or unverified recovery claim. Keep destructive failures simulated. No live eFuse experiments.
+## FT-07 · supervised LABWAVY acceptance
+
+1. Verify the FinalRC ZIP against the independently supplied SHA-256. Extract fully on clean Windows x64 without developer tools. Run PST.exe --self-test then launch PST.exe. Check offline manual, keyboard, mouse and themes.
+2. With separate owner authorization use only a known open Case A lab board with disposable settings, stable power and a known compatible build. Check settings after restart. Close serial tools. Hold BOOT through RESET and release BOOT. Follow three USB scans or enter the current ROM COM port.
+3. Make a standalone backup. Check receipt, both hashes and restore eligibility. Save the fingerprint privately. Re-enter ROM for each session. Stop on any security or identity mismatch.
+4. Choose Full Firmware Flash and Keep. Check suffix, package, selected slot, verified safety copy and ranges. Cancel once before consent. Repeat and approve under supervision. Require range and complete readback success. Verify actual restart, RC1 version, settings, Agenda and assets.
+5. On disposable data test restore and compare original bytes before boot. Exercise guided Partial and separate assets then app. Test Clean last with extra loss consent. Separately supervise interruption and Recovery with stable power. Keep original backups and local profile. Verify security stays unchanged. Clear redistribution rights before sharing.
