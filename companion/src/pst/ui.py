@@ -576,6 +576,8 @@ class Terminal(App):
                 progress = f"  {msg['done']}/{msg['total']} bytes" if msg["total"] else ""
                 self.record(msg["phase"]+progress+" "+fields)
                 self.tell(msg["phase"]+progress)
+            elif k=="diagnostic":
+                self.record(msg["message"])
             elif k=="ranges":
                 self.rows.extend(msg["rows"])
             elif k=="fingerprint":
@@ -594,6 +596,8 @@ class Terminal(App):
                     await self.go("identify", text)
                 elif k=="review":
                     self.review = msg
+                    if msg["package"]:
+                        self.record("Manifest SHA-256 "+msg["package"])
                     for field in ("transaction","version","package","before","expected","backup","action"):
                         self.record(field+" "+str(msg[field]))
                     for role,start,end in self.rows:

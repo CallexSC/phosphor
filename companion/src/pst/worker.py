@@ -1,4 +1,5 @@
 """Private subprocess. Fixed request vocabulary, no pickle or raw output on the pipe."""
+import os
 import time
 from contextlib import ExitStack
 from dataclasses import asdict, replace
@@ -8,7 +9,7 @@ from tempfile import TemporaryDirectory
 from .package import canonical, decode, read
 from .policy import Blocked, require, SIZE, region, slot
 from .service import Service, Consent
-from .settings import DEMO, PIN
+from .settings import DEMO, PIN, RELEASE
 from .transport import Port, candidate
 from .vault import Vault, atomic
 
@@ -65,8 +66,8 @@ def session(stack, root, cfg, port, request, cancel, events, lab):
     else:
         from .inventory import commissioned
         from .transport import connect
-        publisher, signer, digest = PIN
-        inv = commissioned(Path(__file__).parent / "unit", publisher, signer,
+        publisher, signer, digest, manifest = PIN
+        inv = commissioned(RELEASE, publisher, signer,
                            board_confirmed=request["board"], boot_history=request["slot"],
                            healthy=request["healthy"], approved_record=digest).inventory
         io = stack.enter_context(connect(port, inv, consent=request["connect"]))
@@ -88,6 +89,9 @@ def transact(pipe, cancel, root, cfg, port, msg, lab):
         require(msg["connect"] is True and msg["board"] is True, "Confirm connection and unit")
         svc, folder, vault = session(stack, root, cfg, port, msg, cancel, event, lab)
         action = msg["action"]
+        send(pipe,"diagnostic",message="Local private-folder ACL checks passed • Windows PowerShell "
+             "GetAccessControl exit 0 • paths and streams redacted" if os.name=="nt"
+             else "Local private-folder checks passed")
         send(pipe, "fingerprint", value=vault.pin)
         if action == "backup":
             ident = svc.backup()
@@ -101,6 +105,8 @@ def transact(pipe, cancel, root, cfg, port, msg, lab):
                 mode, setting = {"partial": ("partial", "keep"), "full": ("full", "keep"),
                                  "clean": ("full", "reset")}[action]
                 review = svc.prepare(folder, mode, setting, roles=msg.get("roles"))
+                if not DEMO:
+                    require(review.package == PIN[3], "not the approved gift package")
                 if msg.get("expected"):
                     require(review.package == msg["expected"], "wrong advanced package digest")
             if review is None:

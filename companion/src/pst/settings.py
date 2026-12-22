@@ -1,5 +1,6 @@
 """Per-user, separate simulation and commissioned profiles."""
 import os
+import sys
 from pathlib import Path
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -10,8 +11,12 @@ from .vault import atomic, create, private
 
 # Production builds must embed an independently verified commissioning pin.
 # Never switch modes via settings, environment variables or package files.
-PIN = None
-DEMO = PIN is None
+if getattr(sys,"frozen",False):
+    from pst_build_pin import PIN, MODE
+else:
+    PIN, MODE = None, "practice"
+DEMO = MODE == "practice"
+RELEASE = Path(getattr(sys,"_MEIPASS", ".")) / "release"
 THEMES = ("VFD Cyan", "Amber CRT", "Green Phosphor", "IBM Blue", "Monochrome", "High Contrast")
 FOLDERS = ("Firmware", "Backups", "Logs")
 OPTIONS = dict(intro=True, motion=True, guide=True, autosave=False)
@@ -22,7 +27,10 @@ def home():
 
 
 def defaults(root):
-    return dict(schema=1, theme=THEMES[0], **OPTIONS, **{k: str(root / k) for k in FOLDERS})
+    cfg = dict(schema=1, theme=THEMES[0], **OPTIONS, **{k: str(root / k) for k in FOLDERS})
+    if MODE=="commissioned":
+        cfg["Firmware"] = str(RELEASE)
+    return cfg
 
 
 def checked(path):
@@ -67,8 +75,11 @@ def load(root):
     if path.exists():
         try:
             candidate = decode(read(root, path.name))
+            bundled = candidate.pop("bundled",False)
             validate(candidate, root)
             cfg = candidate
+            if MODE=="commissioned" and bundled is True:
+                cfg["Firmware"] = str(RELEASE)
         except Exception:
             path.rename(root / (uuid4().hex + ".invalid"))
             warning = "Preferences damaged. Defaults restored. Check original backup location."
@@ -86,7 +97,8 @@ def load(root):
 
 def save(root, cfg):
     validate(cfg, root)
-    atomic(root / "settings.json", canonical(cfg))
+    payload = dict(cfg,bundled=True) if MODE=="commissioned" and cfg["Firmware"]==str(RELEASE) else cfg
+    atomic(root / "settings.json", canonical(payload))
 
 
 def export(folder, transcript):

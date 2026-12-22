@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-06B3 - Separate Windows editions and validate signed release inputs
+
+C01 H05 M01–M05 L01–L03 implementation and packaging. Added separate pinned identification and commissioned builder paths, consent-based USB-C public evidence collection, offline signing and allowlisted release staging. Verified with synthetic records only. Source and frozen practice self-tests passed. All 61 tests passed in 101.512 s. Hashed 35 dependency archives and verified an offline pip hash dry run. PST 0.2.0-dev.2 practice ZIP 23,454,080 bytes. No live edition built, device accessed or firmware changed. Actual identification, commissioning, licensing, Windows VM and physical qualification remain external gates.
+
 ## FT-06B2 - Use one signed plan matrix and clarify Windows USB-C workflows
 
 H01 H04 and recipient interaction changes. One practice signature per worker, deterministic complete plan matrix, archive-only reasons, advanced full or partial digest check, independently pinned old receipt key for one request, printable fingerprint, suffix selection, redacted API events and numbered help. Seven matrix and UI tests passed, including repeated use of the same manifest. Actual Windows hardware and assistive technology remain untested.

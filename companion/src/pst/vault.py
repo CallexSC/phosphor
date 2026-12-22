@@ -66,7 +66,7 @@ if(!$ok){exit 4}
                                 input=base64.b64encode(str(path).encode()), stdout=subprocess.DEVNULL,
                                 stderr=subprocess.DEVNULL, timeout=15,
                                 creationflags=subprocess.CREATE_NO_WINDOW)
-        require(result.returncode == 0, "private directory ACL required")
+        require(result.returncode == 0, "private directory ACL required • PowerShell exit "+str(result.returncode))
     else:
         info = path.stat()
         require(info.st_uid == os.getuid() and stat.S_IMODE(info.st_mode) & 0o077 == 0,
