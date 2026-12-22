@@ -2096,3 +2096,53 @@ Both static RAM 114,648 (+208), compiler remainder 213,032. Assets unchanged at 
 - Assets ae8d9457920da4a29586186b9e0081b0d1696484f887ce985c27d8e7a52cbb46
 
 Final check_native passed after correcting the isolated Agenda fixture and aligning synthetic ADC timestamps. Added initialization, stale, invalid and combined-cap renderer assertions. Reviewed EN/TR output. Node Agenda, locations and PowerShell compiler-log checks passed. Only fixture and documentation changes after be2882e. See [runtime checks](ROUND7B_RUNTIME.md) and [paired measurements](ROUND7A_LAB.md). Carry earlier open issues including startup, SYNTH, MP3, runtime margins and protected qualification forward. Stop for independent diff review and operator authorization. No calibration, deployment or push.
+
+## 75. Lab Round 7C · manual light and Power diagnostics
+
+Clean d8c5189 on christmas-2026, previous built source be2882e. Firmware checkpoint e30353b. At acf9b66 Touch349Board::setBrightness cleared dim_pct_ and Gadget::dimTick only imposed Night Dim on entry. Round 7B continuously reconciled the cap without remembering that release. Brightness.h now keeps a separate volatile night override. Any deliberate adjustment in the window releases Night Dim until an observed outside tick (including disabled) or restart. Switching between active windows without leaving stays overridden. Settings.cpp schedules and the 15% ceiling are unchanged. Above 10 also releases an active battery restriction. Neither override anticipates future episodes. Battery grace, distinct samples, invalid interruption, three valid estimates >=22%, charging heuristic and reboot behavior are unchanged.
+
+### Caller audit
+
+Paths relative to firmware/src, with board files under boards/touch349 and gadget files in its gadget directory. Classifications refer to d8c5189 and e30353b respectively.
+
+|Source and purpose|7B|7C intent|Correction|
+|---|---|---|---|
+|core/Board.h, Touch349Board.h/.cpp setBrightness|Implicit manual|Required Manual, Lamp or Restore|Remove default, persist changed Manual only|
+|Touch349Board::initBacklight, Settings.cpp load and nightWindow|Preference read, initial dark, schedule|Automatic|None|
+|SettingsUi.cpp BRIGHT|Implicit manual|Manual|Explicit|
+|Touch349Board::accessAction/accessTouch, AccessPanel.h, Touch349Ui.cpp|Visual preview, conditional manual release|Preview only until explicit slider release|Same-value release works at night, overlay uses requested level|
+|Apps.cpp Apps_Open, ToolApps.cpp lampEnter|Save snapshot only|Explicit app selection including LAN, start at configured level|Lamp releases current limits as eligible, no forced maximum|
+|ToolApps.cpp lampGesture|Manual swipes persisted, tap color only|Temporary Lamp swipes, taps unchanged|Separate target, no preference writes|
+|ToolApps.cpp lampExit|Nonmanual but wrote old snapshot|Restore current preference|Avoid stale writes after remote change, preserve override flags|
+|core/net.cpp /brightness with pct|Implicit manual including malformed conversion|Explicit Manual for decimal 5–100|Reject malformed/out-of-range input with 400 before override|
+|core/net.cpp /status and /brightness without pct, SettingsUi.cpp readback|Read only|Configured level|No sync writer found. External clients sending pct are commands|
+|Gadget.cpp dimTick, Brightness.h, Touch349Board::setDim|Automatic night and battery updates|Automatic|Honor independent night override|
+|Touch349Board::setDisplayOn, powerOff, access, buttons and touch, core/net.cpp /display|Automatic dark or wake|Automatic|None|
+|Gadget.cpp alarm and timer, SettingsUi.cpp Wi-Fi notice, lock, unlock and navigation|Wake or no light request|Automatic|None|
+|Touch349Board.cpp first frame, render, fadeBacklight, setDuty|Direct driver delivery|Automatic target or transition|Record every step, initial LEDC dark equals zero|
+|DiagnosticsPanel.h Power|Cached configured and effective|Read only|Refresh brightness rows on draw, add command and night release|
+
+No other production backlight writer found. Initial dark, off and fades intentionally differ from the steady target. No retained driver percentage existed. Applied is the last issued level, with no confirmation of driver success, PWM, light or current. Power may show a pre-fade command on a wake frame. Blocking fades, dark and Lamp cannot be observed continuously from Settings. The configured value is the in-memory preference, not NVS readback. Two byte-sized board fields and one policy flag before padding. No new dynamic owner, task, polling, ADC read or timer.
+
+### Verification
+
+tools/saver_fixture.py and saver_contracts.cpp exercise extracted production setter, cap logic, dimTick, fades, duty mapping and command tracking, lamp entry/exit, LAN parsing and brightness rows. Mocked Preferences, LEDC, time, schedule provider, display transitions, ADC samples and transport. Settings and LAN dispatch checked at source level. Includes combined and repeated changes, low settings, independent recovery including interrupted and duplicate samples, fresh policy after restart, dark and wake, intermediate command and remote preference during Lamp. check_native passed including A01–A20, display access, game clocks, saver motion, ADC faults, MD-349, storage, settings, Agenda and 77 local startup frame comparisons. check_lab, check_regressions (10), check_audio_pause, Node Agenda and locations, PowerShell compiler-log checks passed. Inspected production Power previews for EN/TR in all four themes under ignored R7C/build/previews. No clipping or overlap observed. No hardware evidence.
+
+See [LABWAVY checks C01–05](ROUND7A_LAB.md) including open R7B-F04 and [deferred motion work](ROUND7B_RUNTIME.md). R7B-06 remains investigation only after Christmas. All earlier physical, privacy, enrollment, rights, startup, SYNTH, MP3 and runtime margin gates remain. Stop for independent review and LABWAVY acceptance. No deployment, provisioning or push.
+
+### Dual build evidence
+
+Windows PowerShell 5.1 build.ps1 -SkipLibraryInstall -LocalStartupGifs with ROUND11_ACCEPTANCE local inputs and -ProtectedKey 0 for protected only. Pinned CLI 1.6.0, core 3.3.12, Python 3.14.6, esptool 5.7.0, SensorLib 0.3.1, U8g2 2.36.18, WiFiManager 2.0.17, audio 3.4.4 and QRCode 0.0.1. One successful compilation per mode. Verified v2.0.3-124-ge30353b in each application and merged image. Documentation only after e30353b.
+
+|Mode|Sketch B vs §74|App B vs §74|OTA use / free B|Compile / total s|
+|---|---:|---:|---:|---:|
+|Protected|2,271,342 (+436)|2,271,488 (+432)|48.14% / 2,447,104|531.20 / 538.37|
+|Development|2,268,082 (+472)|2,268,224 (+464)|48.07% / 2,450,368|522.98 / 529.84|
+
+Both static RAM 114,656 B (+8), 213,024 remaining. Assets unchanged at 78 items and 1,275,184 B (20.27%, 5,016,272 free). Compared to archived 7B only version header bytes changed. No soft threshold crossed. No compiler warnings. Expected local artwork warning and development ordinary NVS notice. Protected requires pre-enrolled block 0. Both passed check_artifacts with local GIFs, check_crash_privacy and check_storage_elf. Project owns dump entries and SDK flash, UART and ELF writers are absent. Link checks do not qualify physical storage or crash behavior.
+
+SHA-256 verified against copies under ignored R7C/build/{protected,development}. Development remains in build/. Application and 16,777,216 B merged image respectively, then separate pack.
+
+- Protected 9b98ff142ab26b88757935a50d942c08de2440200a785cf09d3c07599445de96 / 9c44d7511f17ba9acbfa2f0c413f47b57b9a7496b68f1642a92ddc0fc6eb2b36
+- Development 196c6166d2401c80d7102216da30c8b4aa922dce49f3323f619800bd6348ebf2 / e5f9d60e0f83ba1871084664957744bfcf8e05f7dc26fdf2fe8a4b5bf20f0c30
+- Assets 510aed8a8b6951bd4688acb862a5f57eee30bf3f3d63afa84459b8e3654306d7

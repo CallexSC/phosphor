@@ -156,6 +156,12 @@ Classic retains all seven original pose masks. CAT and SLAY are independent choi
 
 ## Lab Round 7 — Battery and power management
 
+**7C correction at e30353b.** Manual light changes and explicit Lamp use can release Night Dim for the current window and, above 10%, the current low episode. Power distinguishes saved level, policy result and last command. See [LABWAVY checks](ROUND7A_LAB.md) and DEVNOTES §75. Independent review and physical acceptance remain mandatory.
+
+### R7B-06 · Post-Christmas motion investigation
+
+Open and deferred. Nominal 1,000 Hz output and 500 reads/s target do not establish hardware cadence. Multiple knock consumers, continuous LAN readings and retained Coin work constrain any reduction. Measure baseline acquisition, processing and power first. Investigate full service for motion apps and scenes, reduced work on ordinary pages, dark suspension or minimal sampling and on-demand full LAN sessions. Validate Coin, knock transitions and wake before comparing power and runtime. See the [experiment plan](ROUND7B_RUNTIME.md#post-christmas-motion-investigation). No rates or implementation approved.
+
 **Current 7B direction supersedes the historical targets below.** R7B-01–04 implemented, host checked. Both firmware configurations passed at be2882e. See DEVNOTES §73 and ROUND7A_LAB.md. Estimation changes, Battery Saver and five-minute cap deferred. R7B-05 and 08 investigated. R7B-06 deferred to preserve continuous motion diagnostics. R7B-07 implemented for all Play apps. See [runtime review and acceptance](ROUND7B_RUNTIME.md) and DEVNOTES §74. Independent review and hardware acceptance pending.
 
 **22 December 2026 · Review gate.** [7A investigation and findings](ROUND7A_INVESTIGATION.md) and [Wavy02 sheet](ROUND7A_LAB.md). R7.1 recorded. R7.2 and R7.4 need synchronized measurements. R7.5 found LED-only STAT and no direct VBUS sense on V2. R7.3 is proposed only. R7.6 awaits calibration evidence. R7.7–9 remain original targets pending policy review, particularly USB bypass. R7.10 feasibility reviewed, retain 240 MHz. No implementation, build or physical acceptance in 7A.

@@ -47,10 +47,10 @@ For M13–M15 sample at −30, −5, 0, +5, +10, +30, +60, +120 and +180 s where
 
 Use the safety and repeat controls above. Film meter and Battery page together with an independent clock. Under System → Diagnostics scroll past System to Battery and Power. Capture Power before and after each series. Match by sample number or mark unmatched. Display refresh is ~1 s while visible. Record dark tests externally with /status only where appropriate. Opening Settings changes the workload.
 
-Battery shows attempt number and valid count of eight, rounded mean raw count and calibrated pin mV, calculated terminal mean mV, filtered mV and estimated percent. Means use successful conversions only. Age is ms since last good batch. INIT seeds, FILTER updates, STALE means >10 s since a successful latest attempt, INVALID means zero valid with old filter retained if available. Dashes mean unavailable. Interval is ms between attempts. Power shows uptime seconds and reset code, configured and effective light, night ceiling, low episode ceiling or manual override. USB and charge are unknown. Record cable changes by observation.
+Battery shows attempt number and valid count of eight, rounded mean raw count and calibrated pin mV, calculated terminal mean mV, filtered mV and estimated percent. Means use successful conversions only. Age is ms since last good batch. INIT seeds, FILTER updates, STALE means >10 s since a successful latest attempt, INVALID means zero valid with old filter retained if available. Dashes mean unavailable. Interval is ms between attempts. Power shows uptime seconds and reset code, configured, effective and last commanded light, night ceiling or override, low episode ceiling or manual override. USB and charge are unknown. Record cable changes by observation.
 
 ```text
-ID,repeat,external_time,cable_action,load,DMM_mV,seq,ok,raw,pin_mV,calc_mV,filter_mV,est_pct,state,good_age_ms,interval_ms,up_s,reset,set_pct,lit_pct,night,low,notes
+ID,repeat,external_time,cable_action,load,DMM_mV,seq,ok,raw,pin_mV,calc_mV,filter_mV,est_pct,state,good_age_ms,interval_ms,up_s,reset,set_pct,effective_pct,command_pct,night,low,notes
 [ ] B01 Stable unplugged paired readings. Compare calc minus meter and filter minus calc.
 [ ] B02 Normal restart. Record earliest visible sequence, reset and settling. Mark missed seed.
 [ ] B03 Attach USB. Capture two batches before and every batch for three minutes after.
@@ -61,3 +61,13 @@ ID,repeat,external_time,cable_action,load,DMM_mV,seq,ok,raw,pin_mV,calc_mV,filte
 [ ] B08 Check recovery after three estimates >=22%, next natural low, reboot and saved level.
 [ ] B09 Later run longer discharge series above only after paired data review.
 ```
+
+## 7C LABWAVY brightness pass · pending
+
+After independent review and separately authorized installation, retain every earlier check. Record firmware, language, window, display state and each sample above. Power SET/EFF/CMD (AYAR/ETK/KOM) shows preference, policy target and last driver command in percent. CMD is software history. It cannot confirm PWM, emitted light or consumption. Blocking fades, Lamp and a dark screen cannot be inspected live on this page. Film transitions externally and record first visible and settled values. Mark inaccessible samples unavailable.
+
+- [ ] C01 With no restrictions compare 70/70/70. Adjust via Settings, BOOT release and intentional LAN request. Open Power immediately after each. Compare all three with the new setting and repeat in English and Turkish. Check unchanged level release, cancelled preview and read-only LAN queries.
+- [ ] C02 At 70 check 70/15/15 on night entry. Raise to 80 and verify 80/80/80 and MANUAL through navigation, lock, PWR, timeout, wake, alarm and acknowledgement. Repeat transitions without overriding. Check schedule exit, next entry, disable/re-enable and restart within the window.
+- [ ] C03 Repeat B06–08 with both limits. Expect 70/10/10 before adjustment. A request at 10 leaves the battery cap armed. Above 10 releases both. Check 5 stays 5. Confirm three distinct valid estimates at or above 22 clear the battery episode independently of night. Restart must retain preference and reapply grace.
+- [ ] C04 Enter Lamp under each cap and both. Verify configured starting level, swipe to 100 and back, exit and restart during temporary use. Confirm a newer LAN preference survives exit. Allow a new restriction to start during Lamp and check exit alone cannot release it.
+- [ ] C05 R7B-F04 remains open. Connect USB during a restricted episode. Record reset, external cable timing, existing inferred charging indication where available and successive estimates. Check uninterrupted recovery at three valid estimates >=22%, independent of the heuristic. Repeat with intentional override before recovery. Separate any reboot from recovery and keep USB/charge unknown on Power.

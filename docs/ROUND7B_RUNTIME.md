@@ -43,6 +43,16 @@ Radio.cpp audio_process_i2s 397–409 marks decoded PCM before spectrumFeed, the
 - Bass onset history drives tempo, confidence, count and phase. RadioFace.cpp dancers 344 onward shares that beat across Classic, CAT, SLAY and other styles. Live beat needs a block younger than 300 ms. The command response (Gadget.cpp 1649, RadioFace_Status 646) also exposes beat/BPM/confidence.
 - Other apps, savers and dark display have no immediate visual consumer. History and command status still matter. A cold 128-block history costs about 5.46 seconds to refill. Reusing stale gain, phase, partial blocks or filter state risks transients. Dark suspension could save DSP work but savings are unmeasured. Keep continuous analysis during playback.
 
+## Post-Christmas motion investigation
+
+R7B-06 remains open. These are candidates for investigation after Christmas. Round 7C changes no sensor or processing behavior.
+
+1. With the existing nominal 1,000 Hz sensor output and 500 reads/s firmware target, measure actual read attempts, successful reads, processing cadence, jitter, late bursts and failures. Hardware cadence is unknown. Establish baseline power and runtime under repeatable workloads with the same backlight, audio, network, cell and measurement overhead.
+2. Investigate acquisition and processing separately. Compare full-rate service in active motion apps and screensavers with reduced acquisition on information pages and minimal or suspended acquisition while dark. Trace retained Coin across page changes and sleep before allowing any suspension.
+3. Continuous LAN diagnostics currently consume motion data. Investigate on-demand full-rate sessions, sample freshness, start and stop transitions and return to the previous context.
+4. Exercise every knock consumer listed above across rate changes. Compare missed, duplicate, stale and false knocks, including speaker rejection. Check wake latency, filter recovery, resume and retained state. Repeat M01–02 and G03–04.
+5. Compare paired power and runtime measurements against baseline and repeat controls. Report variation and reliability costs before proposing a change. No new frequency selected.
+
 ## Operator checks after review
 
 ```text
