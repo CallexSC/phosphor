@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-03 - Wire the practice terminal to isolated transactions and recovery
+
+Textual terminal with launch consent, discovery or manual port, backup, full keep or clean, guided or selected partial, restore, recovery, local preferences and redacted operation output. Spawned worker uses fixture-only COM8 in this build. Four Windows UI integration tests passed in 26.4 s, including actual profile ACL and DPAPI checks, clean interruption with restore A, full keep then restore, partial discovery and resize cancellation. Fixed worker event delivery during recomposition. Synthetic clean boot models fresh settings after verification. No hardware activity. Visuals and frozen distribution follow.
+
 ## FT-02B - harden write consent, recovery and private storage
 
 From 7f26d62. Serialize consent revocation with each write, abort unwritten work, retain authenticated journal prefixes, reconcile finalization and retire planned copies. Orphans fail closed. Add signed clean completion after experimental firmware, never restore an untrusted archive. Health evidence and uniform-store rejection gate retention. See companion/README.md for commissioning, ROM re-entry, conservative lock policy and retry control. Structured operation events replace raw loader output. 42 synthetic tests passed in 38.650 s and the revised offline signing test passed separately. Actual serial, power-loss, storage health and board compatibility remain unqualified. No firmware or device operations.
