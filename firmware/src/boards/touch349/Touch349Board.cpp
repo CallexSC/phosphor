@@ -298,6 +298,7 @@ void Touch349Board::setDuty(int pct)
   // The backlight driver is active low (as in Waveshare's demo): full duty (256 of 8 bits) is dark, 0 is full light.
   ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1, backlightDuty(pct));
   ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_1);
+  applied_pct_ = pct;
 }
 
 // Blocking glide with an ease-out, in 10 ms steps.
@@ -313,18 +314,22 @@ void Touch349Board::fadeBacklight(int from_pct, int to_pct, int ms)
 
 // Shows the level overlay at once (unless the caller shows the level itself), then the light glides to the new level.
 // With the screen off it only stores it.
-void Touch349Board::setBrightness(int pct, bool show_level, bool manual)
+void Touch349Board::setBrightness(int pct, BrightnessRequest request, bool show_level)
 {
   int from = lightPct();
-  dim_pct_ = brightness::policy.adjustment(pct, manual);
-  brightness_pct_ = constrain(pct, BRIGHTNESS_MIN_PCT, 100);
+  pct = constrain(pct, BRIGHTNESS_MIN_PCT, 100);
+  dim_pct_ = brightness::policy.adjustment(pct, request != BrightnessRequest::Restore);
+  lamp_pct_ = request == BrightnessRequest::Lamp ? pct : -1;
+  bool save = request == BrightnessRequest::Manual && brightness_pct_ != pct;
+  if (save) brightness_pct_ = pct;
   if (display_on_) {
     if (show_level) {
       level_until_ms_ = millis() + LEVEL_SHOW_MS;
       render(now());
     }
-    fadeBacklight(from, lightPct(), 90);
+    if (from != lightPct()) fadeBacklight(from, lightPct(), 90);
   }
+  if (!save) return;
   Preferences prefs;
   prefs.begin("rlcd", false);
   prefs.putUChar("bright", brightness_pct_);
@@ -374,7 +379,7 @@ void Touch349Board::accessAction(displayAccess::Action action)
       break;
     case Adjust:
       ui.level = true;
-      ui.preview = brightness_pct_;
+      ui.preview = requestedBrightness();
       break;
     default: break;
   }
@@ -426,7 +431,7 @@ void Touch349Board::accessTouch(bool down, int x, int y, uint32_t now)
       state.dirty = true;
     } else {
       ui.adjusting = false;
-      if (ui.preview != brightness_pct_ || (brightness::policy.low && !brightness::policy.manual && ui.preview > 10)) setBrightness(ui.preview,false);
+      setBrightness(ui.preview, BrightnessRequest::Manual, false);
     }
   }
 }

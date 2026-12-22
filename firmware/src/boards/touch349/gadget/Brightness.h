@@ -8,6 +8,13 @@ struct Policy {
   int recovered = 0;
   bool low = false, manual = false, warmed = false;
 
+  bool nightManual = false;
+
+  void schedule(int limit) {
+    if (limit < 0) nightManual = false;
+    night = limit;
+  }
+
   void update(const BatterySample &s, uint32_t now, float volts, bool rising) {
     warmed |= now > 30000;
     if (!warmed || !s.sequence || s.sequence == seen) return;
@@ -24,12 +31,14 @@ struct Policy {
   }
 
   int adjustment(int requested, bool user) {
+    if (user && night >= 0) nightManual = true;
     if (user && low && requested > 10) manual = true;
     return cap();
   }
 
   int cap() const {
-    return low && !manual && (night < 0 || night > 10) ? 10 : night;
+    int limit = nightManual ? -1 : night;
+    return low && !manual && (limit < 0 || limit > 10) ? 10 : limit;
   }
   int effective(int configured, bool on) const {
     int limit = cap();

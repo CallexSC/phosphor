@@ -37,6 +37,8 @@ def run_saver(root, work, args, body):
     for game in ("GameBlackjack.cpp", "GameFener.cpp", "GameRunner.cpp"):
         assert "millis()" not in part(game) and "gameTime::now()" in part(game)
     assert "gameTime::display(on);" in part("../Touch349Board.cpp")
+    assert "setBrightness(pct, BrightnessRequest::Manual, true)" in part("../../../core/net.cpp")
+    assert "BrightnessRequest::Manual" in ui("case BRIGHT: {", "case TIME_ZONE:")
     prod = [
         part("../../../core/state.h", "enum class Mode", "struct DeviceState"),
         "struct { Mode mode; bool dirty; uint32_t mode_until_ms; String name;",
@@ -130,11 +132,22 @@ def run_saver(root, work, args, body):
         gadget("        case Mode::Settings: SettingsUi_Tap", "        case Mode::Tools:"),
         "default: break;} }",
         part("../Touch349Board.cpp", "void Touch349Board::trackGesture", "// PWR:").replace("Touch349Board::", ""),
-        "bool isolate_; int brightness_pct_=70; uint32_t level_until_ms_,pwr_down_ms_; BootButton boot_;",
+        "bool isolate_; uint32_t level_until_ms_,pwr_down_ms_; BootButton boot_;",
         gadget("bool Gadget_Alert()", "#endif"),
         "void setDisplayOn(bool on){gameTime::display(on);display_on_=on;}",
-        "int writesBright; void setBrightness(int n,bool){board().setDim(brightness::policy.adjustment(n,true)); brightness_pct_=n; ++writesBright;}",
-        "constexpr int BRIGHTNESS_MIN_PCT=5;",
+        part("../../../core/Board.h","enum class BrightnessRequest","class Board"),
+        part("../Backlight.h"),
+        "int &dim_pct_=board().dim; constexpr int LEVEL_SHOW_MS=1000;",
+        "int now(){return 0;} void render(int){} void delay(int){}",
+        "constexpr int LEDC_LOW_SPEED_MODE=0, LEDC_CHANNEL_1=1; int duty;",
+        "void ledc_set_duty(int,int,int n){duty=n;} void ledc_update_duty(int,int){}",
+        part("../Touch349Board.h","int lightPct()", "int brightness_pct_").replace(" const",""),
+        part("../Touch349Board.cpp","void Touch349Board::setDuty","// Dims").replace("Touch349Board::",""),
+        "void remoteBrightness(const std::string &value){",
+        part("../../../core/net.cpp", "      int pct = 0;", "      board().setBrightness(pct,").replace(
+            'server.send(400, "text/plain", "expected 5..100\\n");', ""),
+        "setBrightness(pct, BrightnessRequest::Manual, true);}",
+        part("ToolApps.cpp", "static uint32_t lamp_name_until", "static void lampTick").replace("board().setBrightness","setBrightness"),
         part("../Touch349Board.cpp","void Touch349Board::isolateContact","void Touch349Board::tick").replace("Touch349Board::",""),
         part("../Touch349Board.cpp","void Touch349Board::checkButtons","// A tap on the glass").replace("Touch349Board::",""),
         "void Gadget_Tick(const DateTime& now){",

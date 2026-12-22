@@ -44,6 +44,17 @@ struct Data {
 static Data data;
 static char values[6][26];
 
+// Refresh on each Power draw, independently of the cached telemetry interval.
+static void brightnessRows()
+{
+  const auto &p = brightness::policy;
+  snprintf(values[2], sizeof values[2], "%d / %d / %d", board().brightness(),
+           p.effective(board().requestedBrightness(), board().displayOn()), board().appliedBrightness());
+  if (p.nightManual) snprintf(values[3], sizeof values[3], "%s", L("MANUAL","ELLE"));
+  else snprintf(values[3], sizeof values[3], p.night<0 ? "-" : "%d%%", p.night);
+  snprintf(values[4], sizeof values[4], "%s", !p.low ? "-" : p.manual ? L("MANUAL","ELLE") : "10%");
+}
+
 static void powerSample()
 {
   const auto &s = Adc_Snapshot();
@@ -62,13 +73,8 @@ static void powerSample()
     else put(4,"%s -",status);
     put(5, s.interval ? "%u" : "-", unsigned(s.interval));
   } else {
-    auto &p = brightness::policy;
-    int cfg = board().brightness();
     put(0,"#%u",unsigned(s.sequence));
     put(1,"%u / %u",unsigned(esp_timer_get_time()/1000000),unsigned(esp_reset_reason()));
-    put(2,"%d / %d",cfg,p.effective(cfg,board().displayOn()));
-    put(3,p.night<0 ? "-" : "%d%%",p.night);
-    put(4,"%s",!p.low ? "-" : p.manual ? L("MANUAL","ELLE") : "10%");
     put(5,"%s",L("UNKNOWN","BİLİNMİYOR"));
   }
 }
@@ -203,11 +209,12 @@ static void draw()
   }
   char b[80];
   if (page == Battery || page == Power) {
+    if (page == Power) brightnessRows();
     const char *battery[] = {L("SAMPLE / OK","ÖRNEK / OK"),L("RAW / PIN MV","HAM / PIN MV"),
       L("CALC MV","HESAP MV"),L("FILT MV / EST","FİLT MV / TAH"),
       L("GOOD AGE MS","YAŞ MS"),L("INTERVAL MS","ARALIK MS")};
     const char *power[] = {L("SAMPLE","ÖRNEK"),L("UP S / RESET","SÜRE S / KOD"),
-      L("SET / LIT %","AYAR / IŞIK %"),L("NIGHT CAP","GECE SINIR"),
+      L("SET/EFF/CMD %","AYAR/ETK/KOM %"),L("NIGHT CAP","GECE SINIR"),
       L("LOW BATT","AZ PİL"),L("USB / CHARGE","USB / ŞARJ")};
     for (int i=0;i<6;i++) line(10+26*i,page==Battery ? battery[i] : power[i],values[i]);
     return;

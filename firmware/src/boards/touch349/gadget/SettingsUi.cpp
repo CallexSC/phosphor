@@ -368,7 +368,7 @@ static void change(int dir)
       int b = board().brightness();
       if (b < 0) break;
       int to = dir > 0 ? (b / 10 + 1) * 10 : ((b + 9) / 10 - 1) * 10;
-      board().setBrightness(constrain(to, 5, 100), false);  // the panel shows the level; no overlay
+      board().setBrightness(constrain(to, 5, 100), BrightnessRequest::Manual, false);  // the panel shows the level; no overlay
       break;
     }
     case TIME_ZONE:

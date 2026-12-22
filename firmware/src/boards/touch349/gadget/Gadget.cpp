@@ -1170,7 +1170,7 @@ static void dimTick(const DateTime &now)
   int a, b, m = now.hour * 60 + now.minute;
   bool in = settings::nightWindow(settings::nightMode(), a, b) &&
             (a < b ? m >= a && m < b : m >= a || m < b);
-  p.night = in ? settings::NIGHT_DIM_PCT : -1;
+  p.schedule(in ? settings::NIGHT_DIM_PCT : -1);
   p.update(Adc_Snapshot(), millis(), state.batt_v, state.charging);
   if (board().dimLevel() != p.cap()) board().setDim(p.cap());
 }

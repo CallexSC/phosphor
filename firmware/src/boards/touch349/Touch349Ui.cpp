@@ -305,7 +305,7 @@ void Touch349Board::drawLevelOverlay()
 {
   vfd::ScopedCanvas target(scratch_);
   if (displayAccess::ui.level) displayAccess::brightness(displayAccess::ui.preview);
-  else brightnessPanel(brightness_pct_);
+  else brightnessPanel(requestedBrightness());
 }
 
 void Touch349Board::showSetup(const char *)

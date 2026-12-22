@@ -60,8 +60,10 @@ class Touch349Board : public Board {
   bool saveClock(time_t utc) override;
   Sensors readSensors() override;
   bool keyDown() override;
-  void setBrightness(int pct, bool show_level = true, bool manual = true) override;
+  void setBrightness(int pct, BrightnessRequest request, bool show_level) override;
   int brightness() const override { return brightness_pct_; }
+  int requestedBrightness() const override { return lamp_pct_ < 0 ? brightness_pct_ : lamp_pct_; }
+  int appliedBrightness() const override { return applied_pct_; }
   void setDim(int pct) override;
   int dimLevel() const override { return dim_pct_; }
   void setDisplayOn(bool on) override;
@@ -133,8 +135,10 @@ class Touch349Board : public Board {
   static constexpr int FLUSH_TIMEOUT_MS = 500;
   static constexpr int FLUSH_MAX_FAILS = 2;
   int flush_fails_ = 0;
+  int8_t lamp_pct_ = -1;
+  uint8_t applied_pct_ = 0;  // last command, including fade steps
   int dim_pct_ = -1;         // temporary dimming on top of it, -1 = none
-  int lightPct() const { return dim_pct_ >= 0 ? min(dim_pct_, brightness_pct_) : brightness_pct_; }
+  int lightPct() const { return dim_pct_ >= 0 ? min(dim_pct_, requestedBrightness()) : requestedBrightness(); }
   int brightness_pct_ = 78;  // the factory duty (200 of 255) until someone sets it; kept across restarts
 
   bool display_on_ = true;

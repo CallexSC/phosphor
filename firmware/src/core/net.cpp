@@ -331,7 +331,17 @@ static void setupRoutes()
       return;
     }
     if (server.hasArg("pct")) {
-      board().setBrightness(server.arg("pct").toInt());
+      String value = server.arg("pct");
+      int pct = 0;
+      for (size_t i = 0; i < value.length() && pct <= 100; ++i) {
+        if (value[i] < '0' || value[i] > '9') { pct = -1; break; }
+        pct = pct * 10 + value[i] - '0';
+      }
+      if (pct < 5 || pct > 100) {
+        server.send(400, "text/plain", "expected 5..100\n");
+        return;
+      }
+      board().setBrightness(pct, BrightnessRequest::Manual, true);
     }
     server.send(200, "text/plain", String(board().brightness()) + "\n");
   });

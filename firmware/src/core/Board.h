@@ -18,6 +18,8 @@ struct Sensors {
   bool charging = false;   // on USB power / charging (inferred on boards without a charge pin)
 };
 
+enum class BrightnessRequest { Manual, Lamp, Restore };
+
 class Board {
  public:
   virtual ~Board() = default;
@@ -53,10 +55,12 @@ class Board {
   virtual void setVolume(int pct) {}
 
   // Backlight, optional (backlit panels only). brightness() is -1 without a control.
-  virtual void setBrightness(int pct, bool show_level = true, bool manual = true) {}  // show_level: the level overlay
+  virtual void setBrightness(int pct, BrightnessRequest request, bool show_level) {}  // show_level: the level overlay
   virtual int brightness() const { return -1; }
+  virtual int requestedBrightness() const { return brightness(); }
+  virtual int appliedBrightness() const { return -1; }
   // Temporary dimming (night mode, low battery): the backlight follows min(pct, brightness) without touching the saved
-  // level; pct -1 ends it. Manual changes respect active caps. Boards without a
+  // level; pct -1 ends it. Manual changes can release caps. Boards without a
   // backlight control ignore it.
   virtual void setDim(int pct) {}
   virtual int dimLevel() const { return -1; }

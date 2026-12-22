@@ -18,7 +18,11 @@ struct String : std::string {
 namespace settings { bool turkish; bool tr(){return turkish;} bool fahrenheit(){return false;} }
 const char *L(const char *a,const char *b){return settings::tr()?b:a;}
 const char *weekdayName(int i){return i?"TUE":"MON";}
+int writesBright, brightness_pct_=70, lamp_pct_=-1, applied_pct_=10;
+int requestedBrightness(){return lamp_pct_<0?brightness_pct_:lamp_pct_;}
 struct Preferences {
+  void begin(const char*,bool){}
+  void end(){}
   int writes=0;
   bool fail=false;
   uint32_t saved=0;
@@ -27,6 +31,7 @@ struct Preferences {
   void putBool(const char*,bool value){enabled=value;}
   int dancers=0;
   unsigned putUChar(const char* key,int value){
+    if(!strcmp(key,"bright")){++writesBright;return 1;}
     if(!strcmp(key,"dancers")){if(fail)return 0; dancers=value;}
     else (!strcmp(key,"al_h")?h:m)=value;
     return 1;
@@ -61,12 +66,15 @@ struct DateTime {int year,month,day,hour,minute,second;};
 namespace settings {
 constexpr int NIGHT_DIM_PCT=15;
 int nightMode(){return 0;}
-bool nightWindow(int,int&,int&){return false;}
+bool scheduled=false;
+bool nightWindow(int,int &a,int &b){a=1320;b=420;return scheduled;}
 }
 struct Board {
   int dim=-1;
   bool lit=true;
-  int brightness(){return 70;}
+  int brightness(){return brightness_pct_;}
+  int requestedBrightness(){return ::requestedBrightness();}
+  int appliedBrightness(){return applied_pct_;}
   int displayOn(){return lit;}
   void setDisplayOn(bool on){display_on_=on;}
   void setDim(int pct){dim=pct;}
@@ -490,6 +498,7 @@ int main(){
             for(int k=1;k<=7;++k){
               reading.at=reading.goodAt=nowMs-426;
               if(k==7){
+                brightness_pct_=70; setDuty(10);
                 brightness::policy.low=true;
                 brightness::policy.night=15;
               }
@@ -509,7 +518,7 @@ int main(){
               snprintf(name,sizeof name,"diagnostic-%d-%d",themeId,k);
               saveFrame(name);
               if(k==7){
-                assert(!strcmp(diag::values[2],"70 / 10"));
+                assert(!strcmp(diag::values[2],"70 / 10 / 10"));
                 brightness::policy={};
               }
               if(k==6){
@@ -821,9 +830,9 @@ int main(){
   assert(policy.cap()==10);
   assert(policy.adjustment(90,false)==10);
   assert(policy.adjustment(10,true)==10);
-  setBrightness(70,false);
-  assert(policy.manual && board().dim==15);
-  assert(policy.cap()==15);
+  setBrightness(70,BrightnessRequest::Manual,false);
+  assert(policy.manual && policy.nightManual && board().dim==-1);
+  assert(policy.cap()==-1);
   for(int pct : {19,22,21,22,22,19,22,22}){
     ++reading.sequence; reading.pct=pct;
     dimTick({2026,12,20,12,0,2});
@@ -836,7 +845,7 @@ int main(){
   ++reading.sequence; reading.pct=19;
   dimTick({2026,12,20,12,0,4});
   assert(policy.low && board().dim==10);
-  setBrightness(80,false);
+  setBrightness(80,BrightnessRequest::Manual,false);
   int savedWrites=writesBright;
   for(bool automatic : {false,true}){
     displayAccess::ui.locked=automatic;
@@ -854,6 +863,63 @@ int main(){
   policy={};
   dimTick({2026,12,20,12,0,5});
   assert(policy.low && !policy.manual && policy.effective(brightness_pct_,true)==10 && brightness_pct_==80 && writesBright==savedWrites);
+  {
+    using R=BrightnessRequest;
+    settings::scheduled=true;
+    auto night=[](){dimTick({2026,12,20,22,0,0});};
+    auto rows=[](const char *expected){
+      diagnostics::brightnessRows();
+      assert(!strcmp(diagnostics::values[2],expected));
+    };
+    display_on_=board().lit=true;
+    night();
+    setBrightness(80,R::Restore,false);
+    setDuty(10);
+    rows("80 / 10 / 10");
+    assert(!policy.manual && !policy.nightManual);
+    for(auto invalid:{"", "5x", "-1", "101", "99999999999"}) remoteBrightness(invalid);
+    assert(!policy.manual && !policy.nightManual);
+    lampEnter();
+    night();
+    rows("80 / 80 / 80");
+    assert(policy.manual && policy.nightManual);
+    setBrightness(100,R::Lamp,true);
+    rows("80 / 100 / 100");
+    assert(duty==0);
+    setBrightness(80,R::Restore,false);
+    rows("80 / 80 / 80");
+    assert(writesBright==savedWrites);
+    setBrightness(90,R::Lamp,true);
+    remoteBrightness("55");
+    lampExit();
+    rows("55 / 55 / 55");
+    assert(writesBright==savedWrites+1);
+    reading.pct=22;
+    for(bool valid:{true,true,false,true,true,true}){
+      assert(policy.low);
+      reading.valid=valid;
+      ++reading.sequence; night(); night();
+      if(!valid) assert(!policy.recovered);
+    }
+    assert(!policy.low && policy.nightManual);
+    dimTick({2026,12,21,7,0,0});
+    assert(!policy.nightManual && policy.cap()==-1);
+    night();
+    setDuty(15);
+    rows("55 / 15 / 15");
+    setBrightness(55,R::Manual,false);
+    night();
+    rows("55 / 55 / 55");
+    setDuty(28); rows("55 / 55 / 28");
+    setDuty(0); board().lit=false; rows("55 / 0 / 0");
+    board().lit=true; rows("55 / 55 / 0");
+    policy={}; night();
+    assert(policy.cap()==15);
+    setBrightness(5,R::Manual,false);
+    rows("5 / 5 / 5");
+    settings::scheduled=false;
+    dimTick({2026,12,21,7,0,0});
+  }
   state.mode=Mode::Settings;
   assert(drag(0,100)==int(Gesture::SwipeDown));
   state.mode=Mode::Agenda;

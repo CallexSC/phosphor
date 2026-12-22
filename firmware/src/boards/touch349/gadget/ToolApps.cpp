@@ -690,19 +690,18 @@ static const LampColor LAMP[] = {
   { "RAINBOW", "GÖKKUŞAĞI", 0, 0, 0 },
 };
 static constexpr int LAMP_COUNT = sizeof(LAMP) / sizeof(LAMP[0]), LAMP_RAINBOW = LAMP_COUNT - 1;
-static int lamp_idx = 0, lamp_prev_bright = -1;
+static int lamp_idx = 0;
 static uint32_t lamp_name_until = 0;
 
 static void lampEnter()
 {
-  lamp_prev_bright = board().brightness();
+  if (board().brightness() >= 0) board().setBrightness(board().brightness(), BrightnessRequest::Lamp, false);
   lamp_name_until = millis() + 1500;
 }
 
 static void lampExit()
 {
-  if (lamp_prev_bright >= 0) board().setBrightness(lamp_prev_bright, false, false);
-  lamp_prev_bright = -1;
+  if (board().brightness() >= 0) board().setBrightness(board().brightness(), BrightnessRequest::Restore, false);
 }
 
 static void lampTick()
@@ -715,17 +714,17 @@ static void lampTick()
 
 static bool lampGesture(Gesture g, int, int)
 {
-  int b = board().brightness();
+  int b = board().requestedBrightness();
   switch (g) {
     case Gesture::Tap:
       lamp_idx = (lamp_idx + 1) % LAMP_COUNT;
       lamp_name_until = millis() + 1500;
       return true;
     case Gesture::SwipeUp:
-      if (b >= 0) board().setBrightness(min(100, (b / 10 + 1) * 10), true);
+      if (b >= 0) board().setBrightness(min(100, (b / 10 + 1) * 10), BrightnessRequest::Lamp, true);
       return true;
     case Gesture::SwipeDown:
-      if (b >= 0) board().setBrightness(max(5, (b + 9) / 10 * 10 - 10), true);
+      if (b >= 0) board().setBrightness(max(5, (b + 9) / 10 * 10 - 10), BrightnessRequest::Lamp, true);
       return true;
     default: return true;
   }
