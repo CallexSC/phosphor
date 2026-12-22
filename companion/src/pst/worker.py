@@ -24,15 +24,15 @@ def scan(step):
     return list(ports())
 
 
-def session(stack, root, cfg, port, request, cancel, events):
+def session(stack, root, cfg, port, request, cancel, events, lab):
     state = root / "State"
-    vault = Vault(Path(cfg["Backups"]), state)
+    trusted = (request["trusted"],) if request.get("trusted") else ()
+    vault = Vault(Path(cfg["Backups"]), state, trusted=trusted)
     folder = Path(cfg["Firmware"])
     if DEMO:
-        from .simulation import Lab
-        lab = Lab(stack.enter_context(TemporaryDirectory()))
+        from .simulation import Fake
         folder = lab.source
-        io = lab.io
+        io = Fake(0)
         path = state / "simulator.bin"
         if path.exists():
             io.data[:] = read(state, path.name, SIZE)
@@ -43,15 +43,6 @@ def session(stack, root, cfg, port, request, cancel, events):
             inv = replace(inv, boot_history=active)
         except Blocked:
             inv = replace(inv, boot_history=None)
-        for plan in lab.manifest["plans"]:
-            if plan["mode"] == "partial" and request.get("roles"):
-                plan["roles"] = request["roles"]
-            if plan["settings"] == "keep":
-                from .simulation import item
-                plan["compatibleBoot"] += [inv.releases[1].boot]
-                plan["compatibleApps"].append(item(lab.files["app0"]))
-                plan["compatibleAssets"].append(item(lab.files["assets"]))
-        lab.sign()
         write = io.write
         def persist(start, payload):
             try:
@@ -83,7 +74,7 @@ def session(stack, root, cfg, port, request, cancel, events):
                                        cancel.is_set)), folder, vault
 
 
-def transact(pipe, cancel, root, cfg, port, msg):
+def transact(pipe, cancel, root, cfg, port, msg, lab):
     last = {}
     def event(e):
         now = time.monotonic()
@@ -95,11 +86,12 @@ def transact(pipe, cancel, root, cfg, port, msg):
             time.sleep(.04)
     with ExitStack() as stack:
         require(msg["connect"] is True and msg["board"] is True, "Confirm connection and unit")
-        svc, folder, vault = session(stack, root, cfg, port, msg, cancel, event)
+        svc, folder, vault = session(stack, root, cfg, port, msg, cancel, event, lab)
         action = msg["action"]
         send(pipe, "fingerprint", value=vault.pin)
         if action == "backup":
-            result = "Backup verified " + svc.backup()
+            ident = svc.backup()
+            result = "Backup verified " + ident + "\n" + svc.backup_status
         else:
             if action == "restore":
                 review = svc.restore(msg["backup"])
@@ -109,6 +101,8 @@ def transact(pipe, cancel, root, cfg, port, msg):
                 mode, setting = {"partial": ("partial", "keep"), "full": ("full", "keep"),
                                  "clean": ("full", "reset")}[action]
                 review = svc.prepare(folder, mode, setting, roles=msg.get("roles"))
+                if msg.get("expected"):
+                    require(review.package == msg["expected"], "wrong advanced package digest")
             if review is None:
                 result = "Abandoned preparation closed. Device unchanged."
             else:
@@ -131,7 +125,12 @@ def transact(pipe, cancel, root, cfg, port, msg):
 def run(pipe, cancel, root):
     snapshots = []
     selected = None
+    resources = ExitStack()
+    lab = None
     try:
+        if DEMO:
+            from .simulation import Lab, practice_package
+            lab = practice_package(Lab(resources.enter_context(TemporaryDirectory())))
         while True:
             try:
                 msg = decode(pipe.recv_bytes(32768))
@@ -154,7 +153,7 @@ def run(pipe, cancel, root):
                         require(len(matches) == 1, "Select a current USB port")
                         selected = matches[0]
                     require(selected is not None, "Identify the device first")
-                    transact(pipe, cancel, root, msg["cfg"], selected, msg)
+                    transact(pipe, cancel, root, msg["cfg"], selected, msg, lab)
                     selected = None
                 else:
                     raise Blocked("Invalid worker request")
@@ -168,3 +167,4 @@ def run(pipe, cancel, root):
                 send(pipe, "error", message="Operation stopped. Check files, free space and connection.")
     finally:
         pipe.close()
+        resources.close()

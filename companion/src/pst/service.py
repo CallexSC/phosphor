@@ -122,7 +122,14 @@ class Service:
         self.invalidate()
         self._check()
         require(not self._journal.pending(), "incident pending")
-        return self._capture("standalone", uuid4().hex)[1]
+        data, ident, meta = self._capture("standalone", uuid4().hex)
+        if meta["restore"]["eligibility"]=="recheck":
+            self.backup_status = "Eligible for same-unit restore after fresh checks. Recovery is not guaranteed."
+        elif not self._inventory.usable(data):
+            self.backup_status = "ARCHIVE ONLY • storage health unconfirmed. Restore blocked."
+        else:
+            self.backup_status = "ARCHIVE ONLY • layout, boot evidence or release unrecognized. Restore blocked."
+        return ident
 
     def _review(self, tx, action, saved, target, *, source="", version="", digest="",
                 request=None, incident=""):
@@ -140,6 +147,7 @@ class Service:
         require(not self._journal.pending(), "incident pending")
         folder = Path(folder).absolute()
         package = bundle(folder, self._publisher, self._signer)
+        self._emit("signed-development-package-no-security-transition", api="validate")
         tx = uuid4().hex
         saved = self._capture("before-write", tx)
         subset = tuple(roles) if roles is not None else None

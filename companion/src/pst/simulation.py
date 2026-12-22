@@ -158,5 +158,18 @@ class Lab:
         self.v = TestVault(self.folder, self.receipt)
 
 
+def practice_package(lab):
+    """Create one fixed matrix before the worker receives any user request."""
+    for plan in lab.manifest["plans"]:
+        if plan["settings"] == "keep":
+            plan["compatibleBoot"].append(lab.inventory.releases[1].boot)
+            plan["compatibleApps"].append(item(lab.files["app0"]))
+            plan["compatibleAssets"].append(item(lab.files["assets"]))
+    combined = lab.manifest["plans"][0]
+    lab.manifest["plans"].extend(dict(combined,roles=[role]) for role in combined["roles"])
+    lab.sign()
+    return lab
+
+
 def approve(p):
     return Consent(p.token, p.suffix, p.action, True, True)

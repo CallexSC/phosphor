@@ -1,6 +1,7 @@
 """PST console. Only the child process owns the transport and consent record."""
 import multiprocessing as mp
 import time
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,7 +26,8 @@ contain passwords and appointments. Keep them private and off shared drives.
 
 This software is provided without warranty to the extent permitted by law.
 Applicable statutory rights remain unaffected."""
-GUIDE = """Use a USB data cable and stable power. Close other serial tools. Follow the
+GUIDE = """On Windows connect Wavy by USB-C data cable. Practice needs no cable.
+Keep stable power and close other serial tools. Follow the
 unplug and reconnect prompts to identify the port. Check the actual board.
 Use the reviewed package in Firmware. A double-read backup precedes every write.
 
@@ -35,22 +37,27 @@ trusted backup of this unit. Security restrictions can prevent recovery.
 
 Copy or save the operation log. Change folders, motion and colors in Settings.
 Press F1 for help and recovery instructions."""
-HELP = """No USB port? Try a known data cable and direct port. Check Device Manager for
+HELP = """01 Start / 02 Identify • Plug Wavy into Windows with a USB-C data cable.
+No USB port? Try a direct port. Check Device Manager for
 the correct driver. Close serial monitors. Isolate other USB boards. Enter ROM
 by holding BOOT through RESET, then releasing BOOT. Never start a damaged app.
 
+03 Packages / 04 Backup / 05 Install • Partial updates the app or pictures.
+Full also installs boot components. Keep retains compatible data. Clean erases it.
 Use Backup first. The exact location is shown in Settings. Restore only a
-verified same-unit backup. Older firmware needs compatible storage and security.
+verified same-unit backup. Save the receipt fingerprint separately.
+06 Restore / 07 Security • Older firmware needs compatible storage and security.
 Secure Boot restricts signers. Flash encryption may tie bytes to one unit.
 Restricted access, unknown hardware and unreviewed packages block writing.
 
-After an interruption keep stable power. Preserve the original A. Enter ROM
+08 Recovery • After an interruption keep stable power. Preserve the original A. Enter ROM
 and select Recovery. A new copy B records the incomplete state. Restore A if
 trusted. For a failed clean installation choose Finish with the original signed
-package. Never substitute another unit's archive. If blocked, save a redacted
+package. For a failed restore, finish the original trusted restore. If blocked, save a redacted
 log and contact the maintainer. Never share your backup.
 
-Use Copy or Save below the output. Settings controls motion, folders and logs.
+09 Preferences / 10 Credits • Use Copy or Save below the output. Settings controls
+motion, folders and logs. Press 7 on the menu for licenses and project links.
 Choose Guide to revisit the walkthrough. The manual is in manual/index.html."""
 LOSS = """DATA LOSS • Wi-Fi, settings, alarms and Agenda can be replaced or removed.
 A clean installation also clears the fallback slot. The memory card is untouched."""
@@ -107,6 +114,7 @@ class Terminal(App):
         self.result = ""
         self.draft = {}
         self.connection = ""
+        self.fingerprint = ""
 
     def compose(self) -> ComposeResult:
         if self.page=="intro":
@@ -160,6 +168,10 @@ class Terminal(App):
             yield Static(ACTIONS[self.operation])
             if DEMO:
                 yield Static("Simulated cable. Click through all three snapshots. No real device required.")
+            else:
+                yield Static("Connect Wavy to Windows by USB-C data cable. Hold BOOT through RESET, "
+                             "then release BOOT. After reconnecting repeat this before scanning. "
+                             "During recovery keep battery power and use manual ROM port entry.")
             yield btn("scan",("1   Connected • scan ports","2   Unplug • scan again",
                               "3   Reconnect • scan again","Port candidate found • restart discovery")[self.step])
             yield Static("Manual mode • optional exact COM name, same mandatory checks")
@@ -168,15 +180,28 @@ class Terminal(App):
                 items = [(x.name,x.name) for x in sorted(Path(self.cfg["Backups"]).glob("*Z-*"),reverse=True)
                          if (x/"backup.json").is_file() and not x.name.endswith(".partial")]
                 if items:
-                    yield Select(items,id="archive",prompt="Select a verified backup")
+                    yield Select(items,id="archive",prompt="Select a backup for validation")
                 else:
                     yield Static("No backups here. Check Settings or create a backup first.")
+            if self.operation in ("restore","resume"):
+                yield Static("Different Windows profile? Enter the 64-digit receipt fingerprint saved "
+                             "separately before the incident. Never copy it from the backup. "
+                             "Trust applies only to this request.")
+                yield Input(placeholder="Same profile • leave empty",id="prior")
+                yield Checkbox("I independently verified the old fingerprint",id="independent")
+            if self.operation in ("full","clean","partial"):
+                yield Static("Guided uses the configured package. Advanced can require an exact "
+                             "firmware.json SHA-256 from the maintainer.")
+                yield Input(placeholder="Optional advanced manifest SHA-256",id="expected")
             if self.operation == "partial":
                 yield Select([("Guided • approved plan","guided"),("Application only","app"),
                               ("Assets only","assets")],value="guided",allow_blank=False,id="roles")
             if DEMO:
                 yield Checkbox("Simulate cable loss during first write",id="interrupt")
             else:
+                yield Static("Use the confirmed startup slot from the installation record. "
+                             "Do not guess. Confirm health only after normal boot and checking settings. "
+                             "If unknown, take a backup and ask for help.")
                 yield Select([("Confirmed ota_0","app0"),("Confirmed ota_1","app1")],id="slot",
                              prompt="Confirmed startup slot")
                 yield Checkbox("I verified healthy storage and no pending migration",id="healthy")
@@ -185,6 +210,8 @@ class Terminal(App):
         elif p == "review":
             r = self.review
             yield btn("cancel","Cancel • no write")
+            yield Static("Verified • ESP32-S3 rev 0.2, 16 MiB, open development security. "
+                         "Secure Boot and flash encryption off. No security transition approved.")
             yield Static(f"{ACTIONS[self.operation]}     Unit suffix {r['suffix']}     Version {r['version']}\n"
                          f"Port {self.connection}   Slot {r['slot'] or 'not established'}   Transaction {r['transaction']}\n"
                          f"Package       {r['package'] or 'local archive'}\n"
@@ -202,11 +229,16 @@ class Terminal(App):
                          ("\n".join(f"{n:12} 0x{a:08X} – 0x{b:08X}" for n,a,b in self.rows)
                           or "Already matching • no sectors to change"),markup=False)
             yield Input(placeholder="Type the unit suffix",id="suffix")
+            choices = sorted({f"{int(r['suffix'],16)^mask:06x}" for mask in (0,0x134ac8,0x957cf1)})
+            yield Select([("Unit ending "+" ".join(x),x) for x in choices],
+                         prompt="Or select the matching suffix",id="suffixChoice")
             yield Checkbox("I reviewed all ranges and kept the verified backup",id="confirm")
             yield btn("commit", "Erase and install" if self.operation in ("clean","finish") else "Confirm operation")
         elif p in ("working","output"):
             yield Static(self.result,markup=False,id="outcome")
             yield Log(id="log",auto_scroll=True)
+            if p=="output" and self.fingerprint:
+                yield btn("printkey","Save printable receipt fingerprint to Logs")
             with Horizontal():
                 yield btn("copy","Copy")
                 yield btn("save","Save log")
@@ -422,6 +454,9 @@ class Terminal(App):
                 await self.go("menu","Settings saved")
             elif name=="cancel":
                 await self.cancel_work()
+            elif name=="printkey":
+                self.tell("Saved "+export(self.cfg["Logs"],"PST receipt key SHA-256\n"+
+                                          self.fingerprint+"\nKeep this separately from backups.\n"))
             elif name in ("copy","save"):
                 text = "\n".join(self.transcript)
                 if name=="copy":
@@ -438,6 +473,11 @@ class Terminal(App):
             elif name=="commit":
                 r = self.review
                 suffix = self.query_one("#suffix",Input).value
+                pick = self.query_one("#suffixChoice",Select)
+                if not pick.is_blank():
+                    if suffix and suffix!=pick.value:
+                        return self.tell("Suffix choices disagree.")
+                    suffix = pick.value
                 loss = any(w.value for w in self.query("#loss"))
                 if not self.fits() or suffix!=r["suffix"] or not self.query_one("#confirm",Checkbox).value:
                     return self.tell("Check the suffix, review box and terminal size (80×24 minimum).")
@@ -455,6 +495,7 @@ class Terminal(App):
                 if self.pending and self.operation not in ("recover","finish","resume"):
                     return await self.go("recovery","Pending incident • maintain power.")
                 self.step = 0
+                self.fingerprint = ""
                 self.transcript, self.rows = [], []
                 self.result = ""
                 await self.go("identify")
@@ -467,6 +508,8 @@ class Terminal(App):
     async def start_operation(self):
         manual = self.query_one("#manual",Input).value.strip().upper()
         if manual:
+            if not re.fullmatch("COM[1-9][0-9]{0,4}",manual):
+                return self.tell("Enter a Windows port such as COM8.")
             self.connection = manual
         if not self.fits():
             return self.tell("Enlarge the terminal to at least 80×24.")
@@ -474,6 +517,15 @@ class Terminal(App):
             return self.tell("Complete discovery or enter a COM name, then confirm the board.")
         args = dict(kind="start",cfg=self.cfg,action=self.operation,connect=True,board=True,
                     manual=manual,slot="app0",healthy=True)
+        for field,key in (("prior","trusted"),("expected","expected")):
+            for entry in self.query("#"+field):
+                value = entry.value.strip().lower()
+                if value:
+                    if not re.fullmatch("[0-9a-f]{64}",value):
+                        return self.tell("Use exactly 64 hexadecimal digits.")
+                    if field=="prior" and not self.query_one("#independent",Checkbox).value:
+                        return self.tell("Confirm independent verification first.")
+                    args[key] = value
         if DEMO:
             args["interrupt"] = self.query_one("#interrupt",Checkbox).value
         else:
@@ -492,6 +544,8 @@ class Terminal(App):
                     return self.tell("Confirm the selected slot.")
                 args["roles"] = [args["slot"] if value=="app" else "assets"]
         self.record(ACTIONS[self.operation]+" • "+("simulation" if DEMO else "worker"))
+        self.record(f"PST {VERSION} • direct API • {self.operation} on {self.connection} • "
+                    "private payloads and native streams omitted")
         self.phase = ""
         self.request(**args)
         await self.go("working")
@@ -512,6 +566,9 @@ class Terminal(App):
             k = msg["kind"]
             if k=="event":
                 self.phase = msg["phase"]
+                if self.phase=="identity-verified":
+                    self.record("ESP32-S3 rev 0.2 • 16 MiB • open download • Secure Boot off • "
+                                "flash encryption off • development profile")
                 if not self.animate or not self.cfg["motion"]:
                     for face in self.query("#face"):
                         face.update(wavy(self.phase,0))
@@ -522,6 +579,7 @@ class Terminal(App):
             elif k=="ranges":
                 self.rows.extend(msg["rows"])
             elif k=="fingerprint":
+                self.fingerprint = msg["value"]
                 self.tell("Receipt public key fingerprint • keep separately\n"+msg["value"])
                 self.record("Receipt public key SHA-256 "+msg["value"])
             else:
@@ -548,6 +606,7 @@ class Terminal(App):
                     self.phase = ("error" if k=="error" else "success"
                                   if msg["message"].startswith(("verified-boot","Backup verified","already-matching"))
                                   else "")
+                    self.record("API result • "+("failed" if k=="error" else "completed"))
                     self.result = ("STOP • " if k=="error" else "")+msg["message"]
                     if k=="error" and not self.pending:
                         self.result += "\nCheck power, board, package and private folders. See F1 before retrying."

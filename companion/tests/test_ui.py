@@ -146,10 +146,14 @@ class Console(unittest.IsolatedAsyncioTestCase):
 
     async def test_partial_choices(self):
         a = self.app
+        digest = None
         for choice in ("assets","app"):
             await self.p.press("3")
             a.query_one("#roles",Select).value = choice
             await self.start()
+            if digest:
+                self.assertEqual(digest,a.review["package"])
+            digest = a.review["package"]
             self.assertEqual({row[0] for row in a.rows},{"app0" if choice=="app" else "assets"})
             await self.approve()
             self.assertIn("verified-",a.result)

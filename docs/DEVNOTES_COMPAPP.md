@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-06B2 - Use one signed plan matrix and clarify Windows USB-C workflows
+
+H01 H04 and recipient interaction changes. One practice signature per worker, deterministic complete plan matrix, archive-only reasons, advanced full or partial digest check, independently pinned old receipt key for one request, printable fingerprint, suffix selection, redacted API events and numbered help. Seven matrix and UI tests passed, including repeated use of the same manifest. Actual Windows hardware and assistive technology remain untested.
+
 ## FT-06B1 - Resume trusted restores and bind failed ranges and recovery location
 
 Existing records identify shipped 4d42d7e development with matching current layout, bootloader and app0 in the archived merged image. The earlier double-read section 24 archive used a different final partition. No exact signed security epoch or current storage proof is available. Do not commission from those backups. C02 H02 H03 addressed with authenticated original restore continuation and fresh B, immediate range checks with signed mismatch evidence, and a private signed local incident locator. 24 simulated recovery and service checks passed. No device or firmware changes.

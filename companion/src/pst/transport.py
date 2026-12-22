@@ -47,8 +47,9 @@ def _quiet():
             yield
         except Blocked:
             raise
-        except Exception:
-            raise Blocked("loader operation failed") from None
+        except Exception as error:
+            reason = "port busy, disconnected or unavailable" if isinstance(error,OSError) else "check ROM mode and cable"
+            raise Blocked("loader operation failed • "+reason) from None
 
 
 def _check_rom(info):

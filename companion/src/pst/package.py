@@ -167,6 +167,12 @@ def install(data, inventory, package, mode, settings, subset):
                     or not compatible(p["compatibleAssets"], pack(region(data, "assets")))):
                 continue
         plans.append(p)
+    # A complete matrix explicitly offers both advanced choices. Never pick
+    # arbitrarily among duplicates or a partially overlapping set of plans.
+    if mode == "partial" and subset is None and len(plans) == 3:
+        groups = {frozenset(p["roles"]) for p in plans}
+        if groups == {frozenset([active]), frozenset(["assets"]), frozenset([active,"assets"])}:
+            plans = [p for p in plans if len(p["roles"]) == 2]
     require(len(plans) == 1, "no unique compatible plan")
     roles = set(plans[0]["roles"])
     clean = settings == "reset"
