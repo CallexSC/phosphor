@@ -169,9 +169,11 @@ def install(data, inventory, package, mode, settings, subset):
         plans.append(p)
     # A complete matrix explicitly offers both advanced choices. Never pick
     # arbitrarily among duplicates or a partially overlapping set of plans.
-    if mode == "partial" and subset is None and len(plans) == 3:
+    if mode == "partial" and subset is None and len(plans) in (2, 3):
         groups = {frozenset(p["roles"]) for p in plans}
-        if groups == {frozenset([active]), frozenset(["assets"]), frozenset([active,"assets"])}:
+        # Older packs can require assets first, excluding standalone app.
+        pair = {frozenset(["assets"]), frozenset([active, "assets"])}
+        if len(groups) == len(plans) and groups in (pair, pair | {frozenset([active])}):
             plans = [p for p in plans if len(p["roles"]) == 2]
     require(len(plans) == 1, "no unique compatible plan")
     roles = set(plans[0]["roles"])
@@ -194,7 +196,11 @@ def install(data, inventory, package, mode, settings, subset):
     # A release catalog entry covers the *resulting* boot/app/asset combination,
     # including components intentionally retained by an app-only or pack-only plan.
     _, target = inventory.inspect(expected, current=False)
-    require(target and target.name == manifest["version"], "unreviewed output combination")
+    # An asset-only upgrade retains the previous app. Its exact combination
+    # must be catalogued, and its asset payload must be the signed target.
+    require(target and (target.name == manifest["version"] or
+                        (roles == {"assets"} and target.assets == sha(files["assets"])
+                         and target.app == current.app)), "unreviewed output combination")
     return expected
 
 

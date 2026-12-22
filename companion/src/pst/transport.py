@@ -146,6 +146,9 @@ def connect(port, inventory, *, consent=False):
             _check_rom(rom.get_security_info(cache=False))
             esptool.attach_flash(rom)
             evidence = _identity(rom, session)
+            from .inventory import RuntimeCatalog
+            if isinstance(inventory, RuntimeCatalog):
+                require(rom.get_psram_cap() == 1, "expected embedded 8 MiB PSRAM")
             inventory.check(evidence)
             rom._post_connect()
             stub = rom.run_stub()

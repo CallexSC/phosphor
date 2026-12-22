@@ -44,6 +44,26 @@ class IncidentTests(TestCase):
             self.assertEqual(s.commit(approve(q)), "verified-boot-pending")
             self.assertFalse(s.incident_pending())
 
+    def test_finish_keep_twice_interrupted(self):
+        for mode in ("full", "partial"):
+            with self.subTest(mode), TemporaryDirectory() as tmp:
+                lab = Lab(tmp)
+                lab.io.stop = 1
+                with lab.service() as s:
+                    p = s.prepare(lab.source, mode, "keep")
+                    with self.assertRaises(Blocked):
+                        s.commit(approve(p))
+                lab.restart()
+                lab.io.stop = 2
+                with lab.service() as s:
+                    with self.assertRaises(Blocked):
+                        s.commit(approve(s.recover(lab.source)))
+                lab.restart()
+                with lab.service() as s:
+                    q = s.recover(lab.source)
+                    self.assertEqual(p.expected, q.expected)
+                    self.assertEqual(s.commit(approve(q)), "verified-boot-pending")
+
     def test_torn_anchor(self):
         lab = self.lab
         original = bytes(lab.io.data)

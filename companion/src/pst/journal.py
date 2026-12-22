@@ -150,11 +150,25 @@ class Journal:
         if finish is not None:
             from dataclasses import replace
             from .package import install
-            require(self.root["action"] == "full-reset" and self.root["package"] == finish[0],
-                    "original signed clean package required")
-            approved = replace(inventory, boot_history=self.root["slot"])
-            require(install(original, approved, finish, "full", "reset", None) == planned,
-                    "clean target changed")
+            action = self.root["action"]
+            require(action in ("full-reset", "full-keep", "partial-keep")
+                    and self.root["package"] == finish[0], "original signed package required")
+            mode, setting = action.split("-")
+            if setting == "keep":
+                # Reuse evidence from verified A, never the damaged incident copy.
+                self.v.load(ident, evidence, inventory, restore=True)
+            approved = replace(inventory, boot_history=self.root["slot"],
+                               storage_healthy=setting == "keep")
+            roles = None
+            if mode == "partial":
+                changed = {name for name, _, _ in changes(original, planned)}
+                roles = tuple(changed)
+                if not any(set(p["roles"]) == changed and p["mode"] == mode
+                           and p["selectedSlot"] in ("either", "ota_" + self.root["slot"][-1])
+                           for p in finish[1]["plans"]):
+                    roles = None
+            require(install(original, approved, finish, mode, setting, roles) == planned,
+                    "installation target changed")
             return planned
         return original
 

@@ -141,6 +141,10 @@ class Service:
         self._pending = (preview, request)
         return preview
 
+    @property
+    def selected_slot(self):
+        return self._inventory.boot_history
+
     def prepare(self, folder, mode="partial", settings="keep", roles=None):
         self.invalidate()
         self._check()
@@ -186,7 +190,7 @@ class Service:
         action = "resume" if resume else "finish" if finish else "recover"
         return self._review(root["tx"], action, saved, target,
                             request=folder, source=root["source"] if resume else root["original"], digest=root["package"],
-                            version=finish[1]["version"] if finish else "",
+                            version=finish[1]["version"] + " / " + root["action"] if finish else "",
                             incident=sha(canonical(self._journal.cursor)))
 
     def commit(self, consent):

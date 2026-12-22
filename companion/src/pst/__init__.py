@@ -1,3 +1,3 @@
 """Phosphor Service Terminal. Importing this package never connects to a device."""
 
-VERSION = "0.2.0-dev.2"
+VERSION = "1.0.0-rc.1"

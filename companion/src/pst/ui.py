@@ -31,7 +31,7 @@ Keep stable power and close other serial tools. Follow the
 unplug and reconnect prompts to identify the port. Check the actual board.
 Use the reviewed package in Firmware. A double-read backup precedes every write.
 
-For an update choose Partial. Full also replaces the boot components. Keep
+For Christmas choose Full and Keep. Use BOOT through RESET for USB discovery. Keep
 preserves compatible storage. Clean removes local data. Restore requires a
 trusted backup of this unit. Security restrictions can prevent recovery.
 
@@ -52,7 +52,7 @@ Restricted access, unknown hardware and unreviewed packages block writing.
 
 08 Recovery • After an interruption keep stable power. Preserve the original A. Enter ROM
 and select Recovery. A new copy B records the incomplete state. Restore A if
-trusted. For a failed clean installation choose Finish with the original signed
+trusted. For a failed installation choose Finish with the original signed
 package. For a failed restore, finish the original trusted restore. If blocked, save a redacted
 log and contact the maintainer. Never share your backup.
 
@@ -64,7 +64,7 @@ A clean installation also clears the fallback slot. The memory card is untouched
 ACTIONS = {"backup":"Backup Device", "partial":"Partial • keep settings",
            "full":"Full • keep settings", "clean":"Clean installation",
            "restore":"Restore Backup", "recover":"Restore original A",
-           "resume":"Finish original trusted restore", "finish":"Finish trusted clean installation"}
+           "resume":"Finish original trusted restore", "finish":"Finish trusted installation"}
 
 
 class Terminal(App):
@@ -120,7 +120,7 @@ class Terminal(App):
         if self.page=="intro":
             yield Static(self.frame(0),id="drawing")
             return
-        label = "SIMULATION ONLY • NO USB" if DEMO else "COMMISSIONED UNIT"
+        label = "SIMULATION ONLY • NO USB" if DEMO else "USB • LIVE EDITION"
         yield Static(f"PHOSPHOR   /   SERVICE TERMINAL    {VERSION}    {label}", id="brand")
         with VerticalScroll(id="panel"):
             yield Static(self.page.upper().replace("_"," "), id="title")
@@ -163,7 +163,7 @@ class Terminal(App):
             yield Static(HELP)
             yield btn("recover","Restore original A")
             yield btn("resume","Finish original trusted restore")
-            yield btn("finish","Finish trusted clean installation")
+            yield btn("finish","Finish trusted installation")
         elif p == "identify":
             yield Static(ACTIONS[self.operation])
             if DEMO:
@@ -194,17 +194,16 @@ class Terminal(App):
                              "firmware.json SHA-256 from the maintainer.")
                 yield Input(placeholder="Optional advanced manifest SHA-256",id="expected")
             if self.operation == "partial":
+                if not DEMO:
+                    yield Static("Use Guided for both. Application alone needs RC1 assets installed first.")
                 yield Select([("Guided • approved plan","guided"),("Application only","app"),
                               ("Assets only","assets")],value="guided",allow_blank=False,id="roles")
             if DEMO:
                 yield Checkbox("Simulate cable loss during first write",id="interrupt")
             else:
-                yield Static("Use the confirmed startup slot from the installation record. "
-                             "Do not guess. Confirm health only after normal boot and checking settings. "
-                             "If unknown, take a backup and ask for help.")
-                yield Select([("Confirmed ota_0","app0"),("Confirmed ota_1","app1")],id="slot",
-                             prompt="Confirmed startup slot")
-                yield Checkbox("I verified healthy storage and no pending migration",id="healthy")
+                yield Static("PST checks the startup slot automatically. For Keep, first check "
+                             "that your settings survive a normal restart.")
+                yield Checkbox("Wavy restarted normally and remembered my settings",id="healthy")
             yield Checkbox("Confirmed Rev1.1 Case A • consent to connect and read privately",id="board")
             yield btn("start","Check identity and continue")
         elif p == "review":
@@ -221,7 +220,8 @@ class Terminal(App):
             if not r["backup_restorable"]:
                 yield Static("! Current snapshot is archive-only. It cannot be used to restore firmware.")
             if self.operation in ("clean","restore","recover","finish","resume"):
-                yield Static(LOSS)
+                yield Static("Resume Keep with original storage. Interruption risks data loss."
+                             if self.operation=="finish" and r["version"].endswith("-keep") else LOSS)
                 yield Checkbox("I accept the listed data loss",id="loss")
             else:
                 yield Static("Keep storage • check retained settings after boot. Power loss may prevent boot.")
@@ -233,7 +233,7 @@ class Terminal(App):
             yield Select([("Unit ending "+" ".join(x),x) for x in choices],
                          prompt="Or select the matching suffix",id="suffixChoice")
             yield Checkbox("I reviewed all ranges and kept the verified backup",id="confirm")
-            yield btn("commit", "Erase and install" if self.operation in ("clean","finish") else "Confirm operation")
+            yield btn("commit", "Erase and install" if self.operation=="clean" else "Confirm operation")
         elif p in ("working","output"):
             yield Static(self.result,markup=False,id="outcome")
             yield Log(id="log",auto_scroll=True)
@@ -529,8 +529,9 @@ class Terminal(App):
         if DEMO:
             args["interrupt"] = self.query_one("#interrupt",Checkbox).value
         else:
-            sl = self.query_one("#slot",Select)
-            args.update(slot=None if sl.is_blank() else sl.value,
+            if self.operation in ("full","partial") and not self.query_one("#healthy",Checkbox).value:
+                return self.tell("Check settings after a normal restart before choosing Keep.")
+            args.update(slot=None,
                         healthy=self.query_one("#healthy",Checkbox).value)
         if self.operation=="restore":
             sel = next(iter(self.query("#archive")),None)
@@ -540,9 +541,7 @@ class Terminal(App):
         if self.operation=="partial":
             value = self.query_one("#roles",Select).value
             if value!="guided":
-                if value=="app" and not args["slot"]:
-                    return self.tell("Confirm the selected slot.")
-                args["roles"] = [args["slot"] if value=="app" else "assets"]
+                args["roles"] = ["application" if value=="app" else "assets"]
         self.record(ACTIONS[self.operation]+" • "+("simulation" if DEMO else "worker"))
         self.record(f"PST {VERSION} • direct API • {self.operation} on {self.connection} • "
                     "private payloads and native streams omitted")

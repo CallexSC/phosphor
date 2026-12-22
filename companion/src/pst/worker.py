@@ -64,13 +64,31 @@ def session(stack, root, cfg, port, request, cancel, events, lab):
             io.stop = 1
         publisher, signer = lab.signer.public_key().public_bytes_raw(), "fixture"
     else:
-        from .inventory import commissioned
+        from .inventory import commissioned, RuntimeCatalog
         from .transport import connect
         publisher, signer, digest, manifest = PIN
         inv = commissioned(RELEASE, publisher, signer,
                            board_confirmed=request["board"], boot_history=request["slot"],
                            healthy=request["healthy"], approved_record=digest).inventory
         io = stack.enter_context(connect(port, inv, consent=request["connect"]))
+        if isinstance(inv, RuntimeCatalog):
+            from .vault import create
+            evidence = io.inspect()
+            name = "unit-" + evidence.chip
+            binding = dict(chip=evidence.chip, epoch=evidence.epoch)
+            if not (state / name).exists():
+                create(state / name, vault.seal(binding))
+            require(vault.unseal(read(state, name)) == binding, "device security changed")
+        from .policy import WINDOW
+        selector = io.read_range(*WINDOW["selector"])
+        try:
+            active = slot(selector)
+        except Blocked:
+            active = None  # archive and incident assessment must remain possible
+        if isinstance(inv, RuntimeCatalog):
+            inv = inv.bind(evidence, active, request["healthy"])
+        else:
+            inv = replace(inv, boot_history=active)
     return stack.enter_context(Service(io, inv, vault, publisher, signer, events,
                                        cancel.is_set)), folder, vault
 
@@ -104,7 +122,10 @@ def transact(pipe, cancel, root, cfg, port, msg, lab):
             else:
                 mode, setting = {"partial": ("partial", "keep"), "full": ("full", "keep"),
                                  "clean": ("full", "reset")}[action]
-                review = svc.prepare(folder, mode, setting, roles=msg.get("roles"))
+                roles = msg.get("roles")
+                if roles == ["application"]:
+                    roles = [svc.selected_slot]
+                review = svc.prepare(folder, mode, setting, roles=roles)
                 if not DEMO:
                     require(review.package == PIN[3], "not the approved gift package")
                 if msg.get("expected"):
