@@ -1,0 +1,532 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PST firmware v1 draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "packageId",
+    "version",
+    "sourceCommit",
+    "build",
+    "hardware",
+    "layout",
+    "tableSha256",
+    "components",
+    "plans",
+    "requires",
+    "afterBoot",
+    "transitions",
+    "firstBoot",
+    "appSecureVersion",
+    "minimumPst",
+    "signerId"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        1
+      ]
+    },
+    "kind": {
+      "enum": [
+        "firmware"
+      ]
+    },
+    "packageId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "sourceCommit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "maxLength": 128
+    },
+    "build": {
+      "enum": [
+        "development",
+        "protected"
+      ]
+    },
+    "hardware": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "model",
+          "pcb",
+          "case",
+          "chip",
+          "chipRevision",
+          "flashBytes"
+        ],
+        "properties": {
+          "model": {
+            "enum": [
+              "ESP32-S3-Touch-LCD-3.49"
+            ]
+          },
+          "pcb": {
+            "enum": [
+              "Rev1.1"
+            ]
+          },
+          "case": {
+            "enum": [
+              "A"
+            ]
+          },
+          "chip": {
+            "enum": [
+              "ESP32-S3"
+            ]
+          },
+          "chipRevision": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+            "maxLength": 128
+          },
+          "flashBytes": {
+            "enum": [
+              16777216
+            ]
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "layout": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "type",
+          "subtype",
+          "offset",
+          "size",
+          "flags"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+            "maxLength": 128
+          },
+          "type": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "subtype": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16777216
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16777216
+          },
+          "flags": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "tableSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "maxLength": 128
+    },
+    "components": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "filename",
+          "size",
+          "sha256",
+          "role",
+          "offset"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*(?:[.][a-zA-Z0-9_-]+)*[.]bin$",
+            "maxLength": 128
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16777216
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "maxLength": 128
+          },
+          "role": {
+            "enum": [
+              "bootloader",
+              "table",
+              "selector",
+              "app0",
+              "app1",
+              "assets"
+            ]
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 16777216
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 6,
+      "uniqueItems": true
+    },
+    "plans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode",
+          "roles",
+          "compatibleBoot",
+          "compatibleAssets",
+          "selectedSlot"
+        ],
+        "properties": {
+          "mode": {
+            "enum": [
+              "full",
+              "partial"
+            ]
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "bootloader",
+                "table",
+                "selector",
+                "app0",
+                "app1",
+                "assets"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true
+          },
+          "compatibleBoot": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "maxLength": 128
+            },
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true
+          },
+          "compatibleAssets": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "maxLength": 128
+            },
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true
+          },
+          "selectedSlot": {
+            "enum": [
+              "ota_0",
+              "ota_1",
+              "either"
+            ]
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secureBoot",
+        "flashEncryption",
+        "profiles",
+        "hmacBlock",
+        "enrollment",
+        "download",
+        "usbRecovery",
+        "antiRollback",
+        "secureVersion",
+        "signingKeyDigests"
+      ],
+      "properties": {
+        "secureBoot": {
+          "enum": [
+            "off",
+            "v2"
+          ]
+        },
+        "flashEncryption": {
+          "enum": [
+            "off",
+            "development",
+            "release"
+          ]
+        },
+        "profiles": {
+          "enum": [
+            "ordinary",
+            "hmac"
+          ]
+        },
+        "hmacBlock": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            {
+              "enum": [
+                "none"
+              ]
+            }
+          ]
+        },
+        "enrollment": {
+          "enum": [
+            "none",
+            "attested"
+          ]
+        },
+        "download": {
+          "enum": [
+            "open",
+            "secure",
+            "disabled"
+          ]
+        },
+        "usbRecovery": {
+          "enum": [
+            "available",
+            "restricted"
+          ]
+        },
+        "antiRollback": {
+          "enum": [
+            "off",
+            "on"
+          ]
+        },
+        "secureVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            {
+              "enum": [
+                "unavailable"
+              ]
+            }
+          ]
+        },
+        "signingKeyDigests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      }
+    },
+    "afterBoot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secureBoot",
+        "flashEncryption",
+        "profiles",
+        "hmacBlock",
+        "enrollment",
+        "download",
+        "usbRecovery",
+        "antiRollback",
+        "secureVersion",
+        "signingKeyDigests"
+      ],
+      "properties": {
+        "secureBoot": {
+          "enum": [
+            "off",
+            "v2"
+          ]
+        },
+        "flashEncryption": {
+          "enum": [
+            "off",
+            "development",
+            "release"
+          ]
+        },
+        "profiles": {
+          "enum": [
+            "ordinary",
+            "hmac"
+          ]
+        },
+        "hmacBlock": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            {
+              "enum": [
+                "none"
+              ]
+            }
+          ]
+        },
+        "enrollment": {
+          "enum": [
+            "none",
+            "attested"
+          ]
+        },
+        "download": {
+          "enum": [
+            "open",
+            "secure",
+            "disabled"
+          ]
+        },
+        "usbRecovery": {
+          "enum": [
+            "available",
+            "restricted"
+          ]
+        },
+        "antiRollback": {
+          "enum": [
+            "off",
+            "on"
+          ]
+        },
+        "secureVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            {
+              "enum": [
+                "unavailable"
+              ]
+            }
+          ]
+        },
+        "signingKeyDigests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "enroll",
+          "secureBoot",
+          "encrypt",
+          "restrictDownload",
+          "raiseVersion",
+          "changeKeys",
+          "migrateStorage"
+        ]
+      },
+      "minItems": 0,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "firstBoot": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "normal",
+          "provision",
+          "migrate",
+          "erase",
+          "unknown"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "appSecureVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 32
+    },
+    "minimumPst": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "signerId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    }
+  }
+}

@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PST backup v1 draft",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "backupId",
+    "createdUtc",
+    "pstVersion",
+    "backendVersion",
+    "chipIdentity",
+    "hardware",
+    "observed",
+    "backupType",
+    "layout",
+    "tableSha256",
+    "firmwareId",
+    "coverage",
+    "restore",
+    "observationRecordSha256"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "enum": [
+        1
+      ]
+    },
+    "kind": {
+      "enum": [
+        "backup"
+      ]
+    },
+    "backupId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "createdUtc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "pstVersion": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "backendVersion": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "chipIdentity": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "maxLength": 128
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "pcb",
+        "case",
+        "chip",
+        "chipRevision",
+        "flashBytes"
+      ],
+      "properties": {
+        "model": {
+          "enum": [
+            "ESP32-S3-Touch-LCD-3.49"
+          ]
+        },
+        "pcb": {
+          "enum": [
+            "Rev1.1"
+          ]
+        },
+        "case": {
+          "enum": [
+            "A"
+          ]
+        },
+        "chip": {
+          "enum": [
+            "ESP32-S3"
+          ]
+        },
+        "chipRevision": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+          "maxLength": 128
+        },
+        "flashBytes": {
+          "enum": [
+            16777216
+          ]
+        }
+      }
+    },
+    "observed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "secureBoot",
+        "flashEncryption",
+        "profiles",
+        "hmacBlock",
+        "enrollment",
+        "download",
+        "usbRecovery",
+        "antiRollback",
+        "secureVersion",
+        "signingKeyDigests"
+      ],
+      "properties": {
+        "secureBoot": {
+          "enum": [
+            "off",
+            "v2",
+            "unknown"
+          ]
+        },
+        "flashEncryption": {
+          "enum": [
+            "off",
+            "development",
+            "release",
+            "unknown"
+          ]
+        },
+        "profiles": {
+          "enum": [
+            "ordinary",
+            "hmac",
+            "unknown"
+          ]
+        },
+        "hmacBlock": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            {
+              "enum": [
+                "none",
+                "unknown"
+              ]
+            }
+          ]
+        },
+        "enrollment": {
+          "enum": [
+            "none",
+            "attested",
+            "unknown"
+          ]
+        },
+        "download": {
+          "enum": [
+            "open",
+            "secure",
+            "disabled",
+            "unknown"
+          ]
+        },
+        "usbRecovery": {
+          "enum": [
+            "available",
+            "restricted",
+            "unknown"
+          ]
+        },
+        "antiRollback": {
+          "enum": [
+            "off",
+            "on",
+            "unknown"
+          ]
+        },
+        "secureVersion": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 32
+            },
+            {
+              "enum": [
+                "unavailable",
+                "unknown"
+              ]
+            }
+          ]
+        },
+        "signingKeyDigests": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$",
+            "maxLength": 128
+          },
+          "minItems": 0,
+          "maxItems": 3,
+          "uniqueItems": true
+        }
+      }
+    },
+    "backupType": {
+      "enum": [
+        "raw-full"
+      ]
+    },
+    "layout": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "type",
+              "subtype",
+              "offset",
+              "size",
+              "flags"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+                "maxLength": 128
+              },
+              "type": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "subtype": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 255
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 16777216
+              },
+              "size": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 16777216
+              },
+              "flags": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4294967295
+              }
+            }
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tableSha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "maxLength": 128
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "firmwareId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+      "maxLength": 128
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "filename",
+        "size",
+        "sha256",
+        "offset",
+        "secondReadSha256"
+      ],
+      "properties": {
+        "filename": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]*(?:[.][a-zA-Z0-9_-]+)*[.]bin$",
+          "maxLength": 128
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "maxLength": 128
+        },
+        "offset": {
+          "enum": [
+            0
+          ]
+        },
+        "secondReadSha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "maxLength": 128
+        }
+      }
+    },
+    "restore": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sameChip",
+        "sameSecurityEpoch",
+        "eligibility",
+        "limitations"
+      ],
+      "properties": {
+        "sameChip": {
+          "enum": [
+            true
+          ]
+        },
+        "sameSecurityEpoch": {
+          "enum": [
+            true
+          ]
+        },
+        "eligibility": {
+          "enum": [
+            "recheck",
+            "archive-only"
+          ]
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,95}$",
+            "maxLength": 128
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        }
+      }
+    },
+    "observationRecordSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "maxLength": 128
+    }
+  }
+}
