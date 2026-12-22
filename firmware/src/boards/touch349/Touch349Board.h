@@ -60,7 +60,7 @@ class Touch349Board : public Board {
   bool saveClock(time_t utc) override;
   Sensors readSensors() override;
   bool keyDown() override;
-  void setBrightness(int pct, bool show_level = true) override;
+  void setBrightness(int pct, bool show_level = true, bool manual = true) override;
   int brightness() const override { return brightness_pct_; }
   void setDim(int pct) override;
   int dimLevel() const override { return dim_pct_; }

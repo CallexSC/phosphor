@@ -1,5 +1,6 @@
 #pragma once
 #include "StorageRevision.h"
+#include "Brightness.h"
 #include <cmath>
 #include <esp_image_format.h>
 #include <esp_ota_ops.h>
@@ -19,7 +20,7 @@
 
 namespace diagnostics {
 using namespace vfd;
-enum Page { Closed, Cpu, Ram, Psram, Storage, System };
+enum Page { Closed, Cpu, Ram, Psram, Storage, System, Battery, Power };
 static int page, offset;
 static bool fresh;
 static uint32_t sampled;
@@ -41,19 +42,49 @@ struct Data {
   const char *model, *slot;
 };
 static Data data;
+static char values[6][26];
+
+static void powerSample()
+{
+  const auto &s = Adc_Snapshot();
+  auto put = [](int i, const char *fmt, auto... args) {
+    snprintf(values[i], sizeof values[i], fmt, args...);
+  };
+  if (page == Battery) {
+    put(0, "#%u  %d/8", unsigned(s.sequence), s.valid);
+    put(1, s.valid ? "%d / %d" : "-", s.raw, s.inputMv);
+    put(2, s.valid ? "%d" : "-", s.terminalMv);
+    put(3, s.filteredMv ? "%d / %d%%" : "-", s.filteredMv, s.pct);
+    const char *status = !s.sequence ? L("WAIT","BEKLE") :
+        !s.valid ? L("INVALID","HATA") : millis()-s.at > 10000 ? L("STALE","ESKİ") :
+        s.seed ? L("INIT","İLK") : L("FILTER","FİLTRE");
+    if (s.filteredMv) put(4,"%s %u",status,unsigned(millis()-s.goodAt));
+    else put(4,"%s -",status);
+    put(5, s.interval ? "%u" : "-", unsigned(s.interval));
+  } else {
+    auto &p = brightness::policy;
+    int cfg = board().brightness();
+    put(0,"#%u",unsigned(s.sequence));
+    put(1,"%u / %u",unsigned(esp_timer_get_time()/1000000),unsigned(esp_reset_reason()));
+    put(2,"%d / %d",cfg,p.effective(cfg,board().displayOn()));
+    put(3,p.night<0 ? "-" : "%d%%",p.night);
+    put(4,"%s",!p.low ? "-" : p.manual ? L("MANUAL","ELLE") : "10%");
+    put(5,"%s",L("UNKNOWN","BİLİNMİYOR"));
+  }
+}
 
 static const char *name(int i)
 {
   const char *names[] = {L("< BACK","< GERİ"), "CPU", "RAM", "PSRAM",
-                         L("STORAGE","DEPOLAMA"), L("SYSTEM","SİSTEM")};
+                         L("STORAGE","DEPOLAMA"), L("SYSTEM","SİSTEM"),
+                         L("BATTERY","PİL"), L("POWER","GÜÇ")};
   return names[i];
 }
 
 static void selectPage(int i)
 {
-  page = constrain(i, 0, int(System));
-  if (page <= 2) offset = 0;
-  if (page >= 4) offset = 1;
+  page = constrain(i, 0, int(Power));
+  offset = constrain(page-3, 0, 3);
   fresh = false;
 }
 
@@ -67,6 +98,7 @@ static int loadPercent(uint32_t idle, uint32_t elapsed)
 // 32-bit ESP timer counters and discard gaps across visibility changes.
 static void sample()
 {
+  if (page == Battery || page == Power) return powerSample();
   if (page == Cpu || page == System) data.model = ESP.getChipModel();
   if (page == Cpu) {
     static uint32_t last, idle[2];
@@ -170,6 +202,16 @@ static void draw()
     fresh = true;
   }
   char b[80];
+  if (page == Battery || page == Power) {
+    const char *battery[] = {L("SAMPLE / OK","ÖRNEK / OK"),L("RAW / PIN MV","HAM / PIN MV"),
+      L("CALC MV","HESAP MV"),L("FILT MV / EST","FİLT MV / TAH"),
+      L("GOOD AGE MS","YAŞ MS"),L("INTERVAL MS","ARALIK MS")};
+    const char *power[] = {L("SAMPLE","ÖRNEK"),L("UP S / RESET","SÜRE S / KOD"),
+      L("SET / LIT %","AYAR / IŞIK %"),L("NIGHT CAP","GECE SINIR"),
+      L("LOW BATT","AZ PİL"),L("USB / CHARGE","USB / ŞARJ")};
+    for (int i=0;i<6;i++) line(10+26*i,page==Battery ? battery[i] : power[i],values[i]);
+    return;
+  }
   auto &d = data;
   if (page == Cpu) {
     line(12,"CPU",d.model);

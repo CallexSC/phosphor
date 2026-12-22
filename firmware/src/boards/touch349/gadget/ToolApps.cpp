@@ -701,7 +701,7 @@ static void lampEnter()
 
 static void lampExit()
 {
-  if (lamp_prev_bright >= 0) board().setBrightness(lamp_prev_bright, false);
+  if (lamp_prev_bright >= 0) board().setBrightness(lamp_prev_bright, false, false);
   lamp_prev_bright = -1;
 }
 

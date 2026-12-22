@@ -1,3 +1,5 @@
+**Round 7B hardware confirmation** — Operator verified Wavy Rev1.1. ESP32-S3 rev 0.2 at 240 MHz, 16 MiB flash, 8 MiB OPI PSRAM, 640 × 172. Wavy02 uses Samsung INR18650-35E nominal 3500 mAh. USB, charger state, termination and current remain unavailable.
+
 # Round 7A · Wavy02 measurement sheet
 
 Use with [O1–O7 and component references](ROUND7A_INVESTIGATION.md). No measurements below have been taken. No firmware or configuration changes required for the first pass.
@@ -40,3 +42,22 @@ For M13–M15 sample at −30, −5, 0, +5, +10, +30, +60, +120 and +180 s where
 - Only if already safely accessible to a qualified operator, compare board VBAT and BAT_ADC against the same board ground at steady load. A single meter can bracket pin readings with repeat VBAT readings. Ratio = VBAT / pin V. Compare calibrated pin mV with meter pin mV and terminal V with board VBAT independently. Account for probe loading (nominal source resistance 66.7 kΩ, a 10 MΩ meter lowers the tap by about 0.66%). Without isolated points or known meter impedance label only aggregate error. Never adjust gain from percent.
 - Repeat M12 on separate matched runs with a fixed workload from comparable ordinary start to the same conservative stopping condition. Plot voltage against elapsed fraction. Remaining fraction of that **observed interval** is a runtime proxy only. Report incomplete tails as unknown. Compare repeat runs held out from fitting, include step recovery and repeat with different loads and cells. No extrapolation to chemical empty or full.
 - True charge-reference testing requires independently integrated battery current with a suitable calibrated logger and safe approved setup. Energy needs paired voltage and current. USB input measurements include charging and conversion losses. Measure display, motion and analysis variants one at a time with identical workloads and repeated controls, including wake time, dropouts, memory minima and largest blocks. No board modification authorized. Stop before choosing coefficients, profiles or savings claims if references are missing.
+
+## 7B synchronized pass (pending, supersedes earlier collection order)
+
+Use the safety and repeat controls above. Film meter and Battery page together with an independent clock. Under System → Diagnostics scroll past System to Battery and Power. Capture Power before and after each series. Match by sample number or mark unmatched. Display refresh is ~1 s while visible. Record dark tests externally with /status only where appropriate. Opening Settings changes the workload.
+
+Battery shows attempt number and valid count of eight, rounded mean raw count and calibrated pin mV, calculated terminal mean mV, filtered mV and estimated percent. Means use successful conversions only. Age is ms since last good batch. INIT seeds, FILTER updates, STALE means >10 s since a successful latest attempt, INVALID means zero valid with old filter retained if available. Dashes mean unavailable. Interval is ms between attempts. Power shows uptime seconds and reset code, configured and effective light, night ceiling, low episode ceiling or manual override. USB and charge are unknown. Record cable changes by observation.
+
+```text
+ID,repeat,external_time,cable_action,load,DMM_mV,seq,ok,raw,pin_mV,calc_mV,filter_mV,est_pct,state,good_age_ms,interval_ms,up_s,reset,set_pct,lit_pct,night,low,notes
+[ ] B01 Stable unplugged paired readings. Compare calc minus meter and filter minus calc.
+[ ] B02 Normal restart. Record earliest visible sequence, reset and settling. Mark missed seed.
+[ ] B03 Attach USB. Capture two batches before and every batch for three minutes after.
+[ ] B04 Disconnect. Repeat B03 timing. Distinguish reboot from an uninterrupted filter.
+[ ] B05 Repeat B01–04 at fixed brightness under idle, background radio and MD-349 loads.
+[ ] B06 At natural low entry verify 5, 10 and 70 settings across episodes. Check 15 night cap.
+[ ] B07 Raise manually. Repeat samples, change pages, saver, lock, PWR, timeout, wake, alarm and acknowledge.
+[ ] B08 Check recovery after three estimates >=22%, next natural low, reboot and saved level.
+[ ] B09 Later run longer discharge series above only after paired data review.
+```

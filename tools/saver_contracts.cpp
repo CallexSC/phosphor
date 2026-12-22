@@ -59,13 +59,14 @@ bool setup, modal, validTime=true, display_on_=true;
 bool Clock_Usable(){return validTime;}
 struct DateTime {int year,month,day,hour,minute,second;};
 namespace settings {
-constexpr int NIGHT_DIM_PCT=5;
+constexpr int NIGHT_DIM_PCT=15;
 int nightMode(){return 0;}
 bool nightWindow(int,int&,int&){return false;}
 }
 struct Board {
   int dim=-1;
   bool lit=true;
+  int brightness(){return 70;}
   int displayOn(){return lit;}
   void setDisplayOn(bool on){display_on_=on;}
   void setDim(int pct){dim=pct;}
@@ -450,12 +451,13 @@ int main(){
             auto &d=diag::data;
             int priorFs=fsReads;
             ++storageRevision::value();
-            for(int k=1;k<=5;++k){
+            for(int k=1;k<=7;++k){
+              reading.goodAt=nowMs-426;
               tapAt(50,ROW_Y+(k-diag::offset)*ROW_H);
               assert(diag::page==k);
               int before=diag::reads;
               clear(); drawList(); diag::draw(); diag::draw();
-              assert(diag::reads==before+(k==2?2:1));
+              assert(diag::reads==before+(k==2||k==7?2:k==6?0:1));
               if(k==1){
                 assert(d.load[0]==-1 && d.load[1]==-1);
                 nowMs+=1000; clear(); drawList(); diag::draw();
@@ -686,7 +688,7 @@ int main(){
   }
   engine={};
   phase=Phase::Idle;
-  ringing=priorityOverlay=banner_prompt=setup=modal=consumeDown=false;
+  ringing=priorityOverlay=setup=modal=consumeDown=false;
   state.mode_until_ms=0;
   auto drag=[](int y,int dy,int dx=0){
     lastGesture=-1;
@@ -723,7 +725,7 @@ int main(){
     }
   }
   // The actual MD-349 registration, lifecycle and dimming paths run against
-  // a board spy. Tap an actionable Settings row beneath the prompt.
+  // a board spy. Automatic dimming must leave the Settings row actionable.
   nowMs=60000;
   state.batt_v=3.5f;
   state.batt_pct=19;
@@ -737,44 +739,58 @@ int main(){
   pageTick();
   assert(Apps_FullScreen() && returnPage==Mode::Md349);
   dimTick({2026,12,20,12,0,1});
-  assert(banner_prompt && bannerOn() && !lowbatt_armed && board().dim==-1);
-  auto tapRow=[](){poll(true,50,ROW_Y);poll(false,50,ROW_Y);};
+  auto &policy=brightness::policy;
+  assert(policy.low && board().dim==10);
   int taps=settingsTaps;
-  tapRow();
-  assert(!banner_prompt && !bannerOn() && lowbatt_dim && board().dim==20);
-  assert(settingsTaps==taps && state.mode==Mode::Settings);
-  tapRow(); // A subsequent tap on the same row belongs to Settings again.
+  poll(true,50,ROW_Y);poll(false,50,ROW_Y);
   assert(settingsTaps==taps+1);
   assert(drag(10,100)==-1 && state.mode==Mode::Md349);
   pageTick();
   assert(cur==&APP_MD349 && md::libraryPage && md::lastIndex==7);
   assert(player::requests==requests && player::resets==resets);
-  state.charging=true;
-  dimTick({2026,12,20,12,0,2});
-  assert(!lowbatt_dim && lowbatt_armed && board().dim==-1);
-  state.charging=false;
+  for(int pct : {5,10,75}) {
+    assert(policy.effective(pct,true)==(pct>10?10:pct));
+    assert(!policy.effective(pct,false));
+  }
+  policy.night=5;
+  assert(policy.cap()==5);
+  policy.night=15;
+  assert(policy.cap()==10);
+  assert(policy.adjustment(90,false)==10);
+  assert(policy.adjustment(10,true)==10);
+  setBrightness(70,false);
+  assert(policy.manual && board().dim==15);
+  assert(policy.cap()==15);
+  for(int pct : {19,22,21,22,22,19,22,22}){
+    ++reading.sequence; reading.pct=pct;
+    dimTick({2026,12,20,12,0,2});
+    dimTick({2026,12,20,12,0,2});
+    assert(policy.low && policy.manual && board().dim==-1);
+  }
+  ++reading.sequence;
   dimTick({2026,12,20,12,0,3});
-  tapRow(); // MD-349 itself is full screen and hides the prompt.
-  assert(banner_prompt && !lowbatt_dim && board().dim==-1);
-  const App lamp={"lamp","Lamp","Lamp",nullptr,false,true};
-  finish();
-  cur=&lamp;
-  state.mode=Mode::App;
-  tapRow();
-  assert(banner_prompt && !lowbatt_dim && board().dim==-1);
-  nowMs+=LOW_BATT_PROMPT_MS;
-  assert(!bannerOn());
-  banner_prompt=false;
-  state.mode=Mode::Clock;
-  pageTick();
-  assert(!cur);
-  state.charging=true;
+  assert(!policy.low && !policy.manual);
+  ++reading.sequence; reading.pct=19;
   dimTick({2026,12,20,12,0,4});
-  state.charging=false;
+  assert(policy.low && board().dim==10);
+  setBrightness(80,false);
+  int savedWrites=writesBright;
+  for(bool automatic : {false,true}){
+    displayAccess::ui.locked=automatic;
+    setDisplayOn(false);
+    assert(!policy.effective(brightness_pct_,display_on_));
+    ringing=true;
+    setDisplayOn(true);
+    dimTick({2026,12,20,12,0,4});
+    assert(policy.effective(brightness_pct_,display_on_)==80);
+    accessAction(displayAccess::Acknowledge);
+    assert(!ringing);
+    displayAccess::ui.locked=false;
+    assert(policy.manual && writesBright==savedWrites);
+  }
+  policy={};
   dimTick({2026,12,20,12,0,5});
-  assert(banner_prompt && bannerOn());
-  tapRow();
-  assert(!banner_prompt && lowbatt_dim && board().dim==20);
+  assert(policy.low && !policy.manual && policy.effective(brightness_pct_,true)==10 && brightness_pct_==80 && writesBright==savedWrites);
   state.mode=Mode::Settings;
   assert(drag(0,100)==int(Gesture::SwipeDown));
   state.mode=Mode::Agenda;
@@ -977,5 +993,5 @@ int main(){
     acknowledge();
     puts("Alarm A01-A20 scheduler, input, display, storage and audio requests passed.");
   }
-  puts("Settings, battery prompt, MD-349 lifecycle, saver pools, timing, contact and Snow motion passed.");
+  puts("Settings, automatic battery cap, MD-349 lifecycle, saver pools, timing, contact and Snow motion passed.");
 }

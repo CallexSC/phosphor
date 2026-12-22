@@ -23,6 +23,7 @@
 #include "Radio.h"
 #include "RadioFace.h"
 #include "Settings.h"
+#include "Brightness.h"
 #include "SettingsUi.h"
 #include "WifiUi.h"
 #include "Saver.h"
@@ -172,7 +173,6 @@ static void showBanner(const char *en, const char *tr, uint32_t ms)
   banner_until_ms = millis() + ms;
   state.dirty = true;
 }
-static bool banner_prompt = false;  // the banner is the low-battery question: a tap answers yes
 static bool bannerOn() { return banner_until_ms && (int32_t)(banner_until_ms - millis()) > 0; }
 
 // First-visit hints: each page of the ring shows one line the first time it is entered, then never again. The seen
@@ -1056,7 +1056,7 @@ static bool fullScreenApp(Mode mode)
 
 static bool edgeReady()
 {
-  return !ringing && phase != Phase::Done && !priorityOverlay && !banner_prompt &&
+  return !ringing && phase != Phase::Done && !priorityOverlay &&
          !state.mode_until_ms && !startup::active() && !Net_SetupActive() &&
          !saver::engine.current && !player::modal() && board().displayOn();
 }
@@ -1110,7 +1110,7 @@ static void saverTick()
   bool inhibit = displayAccess::ui.locked || displayAccess::ui.level ||
                  priority || touching || !ring || state.mode == Mode::Agenda ||
                  state.mode_until_ms || board().displayOn() == 0 || startup::active() ||
-                 banner_prompt || Net_SetupActive() ||
+                 Net_SetupActive() ||
                  (state.mode == Mode::Settings && SettingsUi_Modal()) ||
                  (state.mode == Mode::Md349 && player::modal());
   if (saver::engine.tick(millis(), inhibit, esp_random)) {
@@ -1162,53 +1162,17 @@ static void hintTick()
     banner_until_ms = 0;
     state.dirty = true;
   }
-  if (!banner_until_ms) banner_prompt = false;
-}
-
-// Night dim and the low-battery question. Both use the board's temporary dimming, so the saved brightness is never
-// touched, and a manual brightness change (which ends the dimming) wins until the next night window / the next charge.
-#define LOW_BATT_PCT 20
-#define LOW_BATT_DIM_PCT 20
-#define LOW_BATT_PROMPT_MS 8000
-static bool night_in = false;     // inside the night window (edge detection: dim once per window)
-static bool lowbatt_armed = true; // ask again only after a charge
-static bool lowbatt_dim = false;  // the user said yes: stay dim until charging
-
-static void applyDim()
-{
-  board().setDim(lowbatt_dim ? LOW_BATT_DIM_PCT : night_in ? settings::NIGHT_DIM_PCT : -1);
 }
 
 static void dimTick(const DateTime &now)
 {
-  static int last_sec = -1;
-  if (now.second == last_sec) return;
-  last_sec = now.second;
-
+  auto &p = brightness::policy;
   int a, b, m = now.hour * 60 + now.minute;
-  bool in = settings::nightWindow(settings::nightMode(), a, b) && (a < b ? m >= a && m < b : m >= a || m < b);
-  if (in != night_in) {
-    night_in = in;
-    if (in) {
-      board().setDim(lowbatt_dim ? LOW_BATT_DIM_PCT : settings::NIGHT_DIM_PCT);
-    } else if (board().dimLevel() >= 0) {  // still dim from the night (not a hand change): back to the saved level
-      applyDim();
-    }
-  }
-
-  if (state.charging) {
-    lowbatt_armed = true;
-    if (lowbatt_dim) {  // charged (or plugged in): the low-battery dimming ends
-      lowbatt_dim = false;
-      if (board().dimLevel() >= 0) applyDim();
-    }
-  } else if (lowbatt_armed && state.batt_pct >= 0 && state.batt_pct < LOW_BATT_PCT && state.batt_v >= 3.2f &&
-             millis() > 30000 && !ringing && !bannerOn() && board().displayOn() != 0 &&
-             !displayAccess::ui.locked && !displayAccess::ui.level) {
-    lowbatt_armed = false;  // one question per battery session
-    banner_prompt = true;
-    showBanner("LOW BATTERY: DIM SCREEN? TAP = YES", "PİL AZ: EKRAN KISILSIN MI? DOKUN = EVET", LOW_BATT_PROMPT_MS);
-  }
+  bool in = settings::nightWindow(settings::nightMode(), a, b) &&
+            (a < b ? m >= a && m < b : m >= a || m < b);
+  p.night = in ? settings::NIGHT_DIM_PCT : -1;
+  p.update(Adc_Snapshot(), millis(), state.batt_v, state.charging);
+  if (board().dimLevel() != p.cap()) board().setDim(p.cap());
 }
 
 void Gadget_Tick(const DateTime &now)
@@ -1251,7 +1215,7 @@ void Gadget_Tick(const DateTime &now)
     }
   }
   timerTick();
-  startup::tick(ringing || phase == Phase::Done || Net_SetupActive() || banner_prompt);
+  startup::tick(ringing || phase == Phase::Done || Net_SetupActive());
   saverTick();
   if (!displayAccess::ui.locked && !displayAccess::ui.level && !saver::engine.current &&
       !priorityOverlay && phase != Phase::Done && !touching) autoPage();
@@ -1458,7 +1422,7 @@ static void tapTimer(int x, int y)
 
 bool Gadget_TouchDown(int x, int y)
 {
-  if (state.mode != Mode::App || ringing || phase == Phase::Done || (banner_prompt && bannerOn())) return false;
+  if (state.mode != Mode::App || ringing || phase == Phase::Done) return false;
   if (!Apps_TouchDown(x, y)) return false;
   state.dirty = true;
   return true;
@@ -1473,14 +1437,6 @@ void Gadget_Gesture(Gesture g, int x, int y, bool physical)
     return;
   }
   if (startup::cancel()) return;
-  if (banner_prompt && bannerOn() && !fullScreenApp(state.mode) && g == Gesture::Tap) {  // yes to "dim the screen?"
-    banner_prompt = false;
-    banner_until_ms = 0;
-    lowbatt_dim = true;
-    applyDim();
-    state.dirty = true;
-    return;
-  }
   if (ringing) {
     stopAlarm();
     return;

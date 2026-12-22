@@ -53,10 +53,10 @@ class Board {
   virtual void setVolume(int pct) {}
 
   // Backlight, optional (backlit panels only). brightness() is -1 without a control.
-  virtual void setBrightness(int pct, bool show_level = true) {}  // show_level: the level overlay
+  virtual void setBrightness(int pct, bool show_level = true, bool manual = true) {}  // show_level: the level overlay
   virtual int brightness() const { return -1; }
   // Temporary dimming (night mode, low battery): the backlight follows min(pct, brightness) without touching the saved
-  // level; pct -1 ends it. Any manual brightness change ends it too (dimLevel() is -1 again). Boards without a
+  // level; pct -1 ends it. Manual changes respect active caps. Boards without a
   // backlight control ignore it.
   virtual void setDim(int pct) {}
   virtual int dimLevel() const { return -1; }

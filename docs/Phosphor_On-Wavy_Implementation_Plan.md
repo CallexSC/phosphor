@@ -156,6 +156,8 @@ Classic retains all seven original pose masks. CAT and SLAY are independent choi
 
 ## Lab Round 7 — Battery and power management
 
+**Current 7B direction supersedes the historical targets below.** R7B-01–04 implemented, host checked. See DEVNOTES §73 and ROUND7A_LAB.md. Estimation changes, Battery Saver and five-minute cap deferred.
+
 **22 December 2026 · Review gate.** [7A investigation and findings](ROUND7A_INVESTIGATION.md) and [Wavy02 sheet](ROUND7A_LAB.md). R7.1 recorded. R7.2 and R7.4 need synchronized measurements. R7.5 found LED-only STAT and no direct VBUS sense on V2. R7.3 is proposed only. R7.6 awaits calibration evidence. R7.7–9 remain original targets pending policy review, particularly USB bypass. R7.10 feasibility reviewed, retain 240 MHz. No implementation, build or physical acceptance in 7A.
 
 | ID | Task |

@@ -141,7 +141,7 @@ with tempfile.TemporaryDirectory() as work:
     tone = re.search("enum class ToneSource[^;]+;", body(gadget / "Radio.h"))[0]
     lab = "\n".join([tone, radio[radio.index("static portMUX_TYPE beep_mux"):radio.index("// Called by the audio library")],
                      body(gadget.parent / "Backlight.h"), body(gadget.parent / "WakeGuard.h"),
-                     body(src / "hw/RtcCalendar.h"), body(gadget / "Location.h"), adc[adc.index("float Adc_GetBatteryVoltage"):]])
+                     body(src / "hw/RtcCalendar.h"), body(gadget / "Location.h"), body(src / "hw/adc_bsp.h"), adc[adc.index("float Adc_GetBatteryVoltage"):]])
     clock = net[net.index("enum class Source"):net.index("// Arduino event callback")]
     clock += net[net.index("static constexpr uint32_t witness"):net.index("static void networkTask")]
     clock += "void boot() {" + net[net.index("  int64_t boot ="):net.index("  Diag_Event(DiagEvent::RtcRead")] + "}"

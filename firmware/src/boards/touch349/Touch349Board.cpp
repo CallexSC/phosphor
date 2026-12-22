@@ -19,7 +19,7 @@
 #include "../../core/net.h"
 #include "../../core/Diagnostics.h"
 #include "../../hw/RtcCalendar.h"
-#include "../../hw/adc_bsp.h"
+#include "gadget/Brightness.h"
 #include "../../hw/i2c_equipment.h"
 
 #define LCD_HOST SPI3_HOST
@@ -312,10 +312,10 @@ void Touch349Board::fadeBacklight(int from_pct, int to_pct, int ms)
 
 // Shows the level overlay at once (unless the caller shows the level itself), then the light glides to the new level.
 // With the screen off it only stores it.
-void Touch349Board::setBrightness(int pct, bool show_level)
+void Touch349Board::setBrightness(int pct, bool show_level, bool manual)
 {
   int from = lightPct();
-  dim_pct_ = -1;  // a hand on the brightness wins over night mode / low-battery dimming
+  dim_pct_ = brightness::policy.adjustment(pct, manual);
   brightness_pct_ = constrain(pct, BRIGHTNESS_MIN_PCT, 100);
   if (display_on_) {
     if (show_level) {
@@ -330,7 +330,7 @@ void Touch349Board::setBrightness(int pct, bool show_level)
   prefs.end();
 }
 
-// Dims (or ends the dimming) without saving: night mode and the low-battery prompt. Never below the panel's minimum.
+// Dims (or ends the dimming) without saving: night mode and low battery. Never below the panel's minimum.
 void Touch349Board::setDim(int pct)
 {
   int from = lightPct();
@@ -425,7 +425,7 @@ void Touch349Board::accessTouch(bool down, int x, int y, uint32_t now)
       state.dirty = true;
     } else {
       ui.adjusting = false;
-      if (ui.preview != brightness_pct_) setBrightness(ui.preview,false);
+      if (ui.preview != brightness_pct_ || (brightness::policy.low && !brightness::policy.manual && ui.preview > 10)) setBrightness(ui.preview,false);
     }
   }
 }

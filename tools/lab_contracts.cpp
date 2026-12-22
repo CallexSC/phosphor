@@ -63,10 +63,16 @@ int main()
   assert(events==2);
   mode=0;
   Adc_Update();
+  const auto &s=Adc_Snapshot();
+  assert(s.seed && s.sequence==3 && s.valid==8 && s.raw==1900 && s.inputMv==1367 && s.terminalMv==4101 && s.filteredMv==4101);
   assert(events==5 && Adc_GetBatteryLevel()==95 && !Adc_IsCharging());
   assert(curvePercent(3)==0 && curvePercent(4.2f)==100);
   mode=2;
   Adc_Update();
+  assert(!s.seed && !s.valid && s.filteredMv==4101);
+  mode=0;
+  Adc_Update();
+  assert(!s.seed && s.valid==8 && s.filteredMv==4101);
   assert(Adc_GetBatteryLevel()==95);
 
   Radio_Beep(ToneSource::TimerEnd,1318,110,2,90);

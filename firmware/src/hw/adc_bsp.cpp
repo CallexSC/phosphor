@@ -28,7 +28,7 @@ void Adc_PortInit(float divider) {
   ESP_ERROR_CHECK(adc_oneshot_config_channel(adc1_handle, ADC_CHANNEL_3, &config));
 }
 
-float Adc_GetBatteryVoltage(int *data) {
+float Adc_GetBatteryVoltage(int *data, int *inputMv) {
   int value = 0;
   int tage = 0;
   float vol = 0;
@@ -37,6 +37,7 @@ float Adc_GetBatteryVoltage(int *data) {
   if (err == ESP_OK && adc_cali_raw_to_voltage(cali_handle, value, &tage) == ESP_OK) {
     vol = 0.001 * tage * battery_divider;
   }
+  if (inputMv) *inputMv = tage;
   if (data) {
     *data = vol > 0 ? value : -1;
   }
@@ -64,6 +65,9 @@ static float curvePercent(float v) {
 }
 
 // Smoothed state, advanced by Adc_Update() (every few seconds from the sensor loop).
+// Owned and read by the main loop, including Diagnostics.
+static BatterySample sample;
+const BatterySample &Adc_Snapshot() { return sample; }
 static float smooth_v = 0;
 static bool charging = false;
 static float charge_ref_v = 0;
@@ -77,18 +81,32 @@ static uint32_t charge_ref_ms = 0;
 void Adc_Update(void) {
   // Average a few raw reads: one sample jumps by tens of mV while the radio draws current.
   float sum = 0;
-  int ok = 0, rawSum = 0;
+  int ok = 0, rawSum = 0, inputSum = 0;
   for (int i = 0; i < 8; i++) {
-    int raw;
-    float v = Adc_GetBatteryVoltage(&raw);
-    if (v > 0) { rawSum += raw; sum += v; ok++; }
+    int raw, mv;
+    float v = Adc_GetBatteryVoltage(&raw, &mv);
+    if (v > 0) { rawSum += raw; inputSum += mv; sum += v; ok++; }
   }
+  auto &s = sample;
+  uint32_t at = millis();
+  s.interval = s.sequence ? at - s.at : 0;
+  s.at = at;
+  ++s.sequence;
+  s.valid = ok;
+  s.seed = ok && smooth_v <= 0;
   if (!ok) {
     Diag_Event(DiagEvent::BatteryState, charging, 0);
     return;
   }
   float v = sum / ok;
   smooth_v = smooth_v <= 0 ? v : smooth_v + SMOOTH_ALPHA * (v - smooth_v);
+
+  s.goodAt = at;
+  s.raw = (rawSum + ok/2)/ok;
+  s.inputMv = (inputSum + ok/2)/ok;
+  s.terminalMv = lroundf(v*1000);
+  s.filteredMv = lroundf(smooth_v*1000);
+  s.pct = Adc_GetBatteryLevel();
 
   // This board has no charge-status pin (the TCA9554 only has the battery latch and the amp pin used, and the charger
   // IC is not wired to a GPIO), so "charging" is inferred from the voltage: at the top, or climbing over two minutes.
@@ -105,8 +123,8 @@ void Adc_Update(void) {
     charge_ref_ms = now;
   }
   if (smooth_v >= CHARGE_FULL_V) charging = true;
-  Diag_Event(DiagEvent::BatteryRaw, (rawSum + ok/2)/ok, lroundf(v*1000));
-  Diag_Event(DiagEvent::BatteryFilter, lroundf(smooth_v*1000), Adc_GetBatteryLevel());
+  Diag_Event(DiagEvent::BatteryRaw, s.raw, s.terminalMv);
+  Diag_Event(DiagEvent::BatteryFilter, s.filteredMv, s.pct);
   Diag_Event(DiagEvent::BatteryState, charging, ok);
 }
 

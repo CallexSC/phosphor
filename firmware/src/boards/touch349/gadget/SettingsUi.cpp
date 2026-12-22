@@ -490,7 +490,7 @@ static void drawList()
     text(name, LIST_X + 18, y+(scale==1 ? 4 : 0), scale, focus ? LIT_INK : DIM_INK);
   }
   rect(DIV_X, 12, 1, H - 24, GHOST);
-  if (diag) rect(DIV_X-1, 42+24*diagnostics::offset, 3, 94, DIM);
+  if (diag) rect(DIV_X-1, 42+17*diagnostics::offset, 3, 67, DIM);
   if (!inside) rect(DIV_X-1, 12+(H-24)*top/roots, 3, (H-24)*ROWS/roots, DIM);
   if (!inside) {
     text(L(cat.en, cat.tr), PX0, 15, 2, HOT_INK);
