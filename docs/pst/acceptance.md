@@ -1,5 +1,28 @@
 # FT-01 · decision and qualification plan
 
+## FT-06 · local practice acceptance, 22 December 2026
+
+**Simulated workflows passed. Physical release remains unqualified.** Tested FT-05 source at 677c1e9 on Windows 11 x64 build 26100 with CPython 3.14.6. PST 0.2.0-dev.1 practice ZIP is 23,384,162 bytes. Its SHA-256 is `d733f441d449da9d064105e0fe2fcf8b91af45ea8e1e35de555de6ade4e9fc72`. This digest identifies a local evaluation artifact. It is not a publisher signature.
+
+|Evidence|Result|
+|---|---|
+|Regression discovery|52 tests in 82.616 s passed, including synthetic ROM, package and backup tampering, cancellation, same-unit restore, interrupted recovery, lease handling, private Windows vault, renderer and terminal integration|
+|Additional profile suite|3 passed in 5.486 s. Repeated risk gate at 80×24 with keyboard input, corrupt preferences with incident retained, portable preferences, path separation and unique log names|
+|Installation coverage|Guided partial and both individual components, full keep and restore, interrupted clean with A restore, worker restart with clean completion and subsequent matching update. No device discovery or real firmware inputs|
+|Packaging|Source and frozen self-tests passed. Fresh extraction to a Unicode path with spaces. Verified ZIP CRC, 998 file hashes, 20 manual references and four SVGs. Windows System32 alone on PATH. Two complete extracted self-tests took 5.17 and 4.49 s including backup and simulated readback|
+
+Run from the checkout in the locked isolated Windows environment. The acceptance script checks this exact archive before extracting. A fresh build will have a different hash due to new simulation receipts, screenshot timestamps and packaging metadata.
+
+```powershell
+$env:PYTHONPATH = "$PWD\companion\src;$PWD\companion\tests"
+python -B -X utf8 -m unittest discover -s companion/tests
+python -B -X utf8 companion/accept_windows.py $PracticeZipPath
+```
+
+The worker calls Python methods directly. The log records operation phases, API names, range and progress data, backend version, verification and sanitized failure text. There is no shell flash command or per-method process exit code. Raw loader output, Windows ACL helper streams, keys, private paths and serial frames are deliberately excluded. Keep logs private even in practice.
+
+This was a fresh extraction on the development host. Clean Windows VM, real console fonts and clipboard behavior, assistive technology, endpoint protection, signing, redistribution clearance, hardware and security commissioning remain open. No live port enumeration, physical tests, firmware changes, release or distribution. Keep the hardware adapter excluded from this package. The original qualification matrix below remains a plan, including cases beyond this run.
+
 ## FT-01B review update
 
 Proposal A approved with orientation correction. See [installation and recovery](installation.md), [updated proofs](previews.html) and [review evidence](review.md). FT-02 requires new approval. Keep the existing safety gates.

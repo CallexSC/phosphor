@@ -118,3 +118,39 @@ class Console(unittest.IsolatedAsyncioTestCase):
         await self.start()
         await self.approve(True)
         self.assertIn("verified-",a.result)
+
+    async def test_restart_finish_and_update(self):
+        a = self.app
+        await self.p.press("2")
+        await a.choose("clean")
+        await self.start(True)
+        await self.approve(True)
+        self.assertTrue(a.pending)
+        # Simulate the session ending with an unresolved incident.
+        from pst.worker import send
+        send(a.pipe,"quit")
+        a.worker.join(10)
+        self.assertEqual(a.worker.exitcode,0)
+        await a.choose("back")
+        await a.choose("recovery")
+        await a.choose("finish")
+        await self.start()
+        await self.approve(True)
+        self.assertFalse(a.pending,a.result)
+        self.assertIn("verified-",a.result)
+        await a.choose("back")
+        await self.p.press("3")
+        await self.start()
+        await self.approve()
+        self.assertIn("Already matches",a.result)
+
+    async def test_partial_choices(self):
+        a = self.app
+        for choice in ("assets","app"):
+            await self.p.press("3")
+            a.query_one("#roles",Select).value = choice
+            await self.start()
+            self.assertEqual({row[0] for row in a.rows},{"app0" if choice=="app" else "assets"})
+            await self.approve()
+            self.assertIn("verified-",a.result)
+            await a.choose("back")

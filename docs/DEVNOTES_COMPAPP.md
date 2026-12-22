@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-06 - Verify extracted Windows practice ZIP and restart recovery
+
+FT-05 archive unchanged. 52 synthetic regression checks plus 3 additional profile checks passed. Both extracted self-tests passed from a Unicode path with isolated environment variables. See docs/pst/acceptance.md for repeatable commands, limits, results and remaining qualification. No physical operations, firmware changes or release. Ready for owner-requested final review.
+
 ## FT-05 - Package Windows practice edition with local illustrated guide
 
 Built unsigned Windows x64 practice ZIP using CPython 3.14.6 and PyInstaller 6.22.0 from the dedicated version-locked environment. Firmware, serial and esptool runtime excluded. Source and frozen self-tests passed. CRC, 999 entries, four parsed SVGs, all packaged source bytes compared to checkout. ZIP 23,384,162 bytes, SHA-256 d733f441d449da9d064105e0fe2fcf8b91af45ea8e1e35de555de6ade4e9fc72. Local evaluation only. Includes source, build environment inventory and available license files. Lock is version-only. Redistribution, native runtime and license clearance, publisher signing and hardware qualification remain open.
