@@ -72,7 +72,9 @@ After independent review and separately authorized installation, retain every ea
 - [ ] C04 Enter Lamp under each cap and both. Follow D01–D05 below for the revised controls, restart, restoration and LAN checks.
 - [ ] C05 R7B-F04 remains open. Connect USB during a restricted episode. Record reset, external cable timing, existing inferred charging indication where available and successive estimates. Check uninterrupted recovery at three valid estimates >=22%, independent of the heuristic. Repeat with intentional override before recovery. Separate any reboot from recovery and keep USB/charge unknown on Power.
 
-## 7D LABWAVY Lamp pass · pending
+## 7D LABWAVY Lamp pass · core controls accepted 22 December 2026
+
+Round 7E confirmed boot, 25% entry, single-tap progression and close, and double-tap color cycling. Extremely fast pairs sometimes register as one brightness tap. Accepted for Christmas pending recipient feedback. Keep the detailed cases below open where unreported. See [DEVNOTES §77](DEVNOTES_Phosphor.md) for the battery run and its limits.
 
 Retain all prior checks. Use the same external timing and Power observations as 7C. Record observed release spacing, latency, missed inputs, exit destination, color, visible light and any unexpected preference changes. Keep thermal and battery safety limits in force.
 

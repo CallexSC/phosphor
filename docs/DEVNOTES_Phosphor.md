@@ -2179,3 +2179,38 @@ SHA-256 checked against copies under ignored R7D/build/{protected,development}. 
 - Assets 57e9069293dae441290ff25b9e95725df9502fb29d2bab60cc1dc9aee5c0f86b
 
 Stop for independent diff review and [LABWAVY D01–05](ROUND7A_LAB.md). All earlier acceptance and release gates remain pending where unresolved. R7B-F04 stays open and R7B-06 remains deferred until after Christmas. No deployment, hardware work, provisioning or push.
+
+## 77. Lab Round 7E · LABWAVY acceptance and battery investigation · 22 December 2026
+
+Clean start bdad0ae (v2.0.3-127-gbdad0ae). Firmware unchanged from 7134d85. Local build/ application contains v2.0.3-126-g7134d85 and matches §76 development. Rechecked SHA-256 for both archived image pairs and packs against §76. The report does not identify the flashed build mode.
+
+**Physical evidence supplied by owner.** Application and assets only, both writes hash-verified by esptool. Boot passed in full. LABWAVY v1.1, ESP32-S3 QFN56 rev v0.2, 8 MB embedded PSRAM, 16 MB quad flash, 40 MHz crystal, USB Serial/JTAG. Lamp opened at 25%, singles advanced levels then closed, doubles cycled colors. Extremely fast doubles occasionally counted as singles. Accepted for Christmas, defer pending recipient feedback. No changes to gestures. See [remaining cases](ROUND7A_LAB.md).
+
+**Endurance report.** Operational throughout three hours on battery. SET/EFF/CMD 47%, saver after 5 min, scene change every 5 min, lock after 15 min, auto-off observed with independent timeout unknown. Mixed idle, dark and manual diagnostic checks. Times approximate, clock photographs separate. Every captured batch had 8/8 valid, intervals 5001–5023 ms.
+
+|Nominal min|Sample|Calculated / filtered mV|EST / clock %|
+|---|---|---|---|
+|5|257|3857 / 3856|63 / 63|
+|15|382|3852 / 3848|61 / 61|
+|30|572|3846 / 3841|60 / 60|
+|60|943|3829 / 3825|56 / 56|
+|120|1704|3783 / 3786|45 / 46|
+|180|2454|3736 / 3743|31 / 31|
+
+T+5 to T+180 fell 113 mV and 32 displayed points. No capacity, total runtime or power-saving inference. No final Power capture before reconnect. Reset field 11 left uninterpreted.
+
+**R7E-01.** Bolt initially absent, appeared on USB and persisted about two minutes after unplugging. Power stayed UNKNOWN on both sources. Bank output 5.7–6.2 W includes system load. [Waveshare revision guide](https://docs.waveshare.com/ESP32-S3-Touch-LCD-3.49/Resources-And-Documents) maps Rev1.1 to V2. Retrieved the [V2 sheet](https://github.com/waveshareteam/ESP32-S3-Touch-LCD-3.49-V2/blob/d614cfca6c43daed5696f2c2b423ce04bf9266a1/hardware/schematic/ESP32-S3-Touch-LCD-3.49-Schematic-V2.pdf) and matched its Git blob to the [7A wiring review](ROUND7A_INVESTIGATION.md). Relying on that sheet trace, ETA6098 STAT drives LED1. Neither STAT nor VBUS has a documented MCU or expander sense input. GPIO4 measures divided VBAT. USB data cannot establish charger presence. No electrical verification. DiagnosticsPanel.h:78 deliberately prints UNKNOWN. A separately labeled voltage inference could reuse state.charging, but even a flat trend can retain true. Leave the hardware row and layout intact.
+
+adc_bsp.cpp:71–79,111–128 seeds a reference on first good batch. At the first valid batch after at least 120000 ms, compare filtered voltage and replace the reference. Rise >=20 mV sets true, fall >=20 mV clears, otherwise hold. Each valid batch >=4.18 V filtered forces true after comparison. No further debounce, cable event or expiry. A fall below 4.18 V alone cannot clear it. Window phase and smoothing explain possible persistence beyond one window, with no guaranteed maximum. Exact observed crossing unknown.
+
+**R7E-02.** adc_bsp.cpp:109,135–136 and Touch349Board.cpp:700–703 use the same rounded curve result. firmware.ino:40–50,190–206 copies to state before rendering. Gadget.cpp:385–393,438 and ClockFaces.cpp:181,213 use that state. DiagnosticsPanel.h:60–75,90–94,201–219 formats the main-loop snapshot on page entry and on the first draw >=1000 ms after refresh. No extra conversion. Normal visible clock frame <=500 ms, Settings <=1000 ms (Gadget.cpp:1306–1332). Allow up to about 2 s for cached text after an update if refresh just misses a frame, plus loop latency. Add nominal 5 s to reach a new batch from a physical change. No hard bound during stalls or invalid reads. Failed batches retain the last estimate, with INVALID and good age in diagnostics. STALE applies when a valid batch is over 10 s old.
+
+Separate captures can straddle updates (#112 94 vs 95, #151 91 vs 93). Initial #72 3836 mV 59% vs separately reported 89% remains unexplained. One ordinary frame delay does not establish that gap. No demonstrated same-sample disagreement.
+
+**R7E-03.** adc_bsp.cpp:46–65,81–109 averages positive readings from eight attempts, seeds directly then moves 10% toward each valid mean. #151 was 3878 calculated vs 4057 filtered. After brief reconnect and removal #2482 was 3748 vs 3777 mV, 42%, up 34 filtered mV and 11 points over #2454. The curve rises from 30% at 3740 to 40% at 3770 mV. Elevated history decays by 0.9 per good update at fixed input. Neither transition measures stored charge. Intervening samples unknown. The bolt reads the filter without feeding back. Brightness.h:18–30 uses the inference to inhibit new low episodes after warmup (>30 s, valid, >=3.2 V and <20%). Three successive valid estimates >=22% clear an active episode independently. Changing lag or inference could alter protection timing.
+
+Host arithmetic check only, synthetic 5 s steps starting at 3743 mV. 24 inputs at 4100 gave 4072 filtered and bolt on. Switching to 3748 gave 4039 on the first step, then 3774 and bolt off at step 24. Separately, 3777 converges to 3750 after 24 inputs at 3748. No reconstruction of actual cable timing.
+
+**R7E-04.** Apparent 1211 ms at #2454 remains uncertain. SettingsUi.cpp:828–831 clears before drawing. DiagnosticsPanel.h:45,60–75,182–186,211–219 replaces the full bounded string, right aligns with width fallback and spaces rows 26 px apart. FILTER plus space and ten unsigned digits fits 26 bytes including terminator. No concurrent ADC writer or partial text replacement identified. No confirmed artifact or cause. Revisit only on repeat evidence.
+
+**R7E-05.** Documentation only. No firmware correction justified, no new suite or builds, zero resource delta. §76 retains host and dual-build evidence. No new release blocker or further endurance run required. Carry forward all unresolved review, physical, runtime margin, credential protection, provisioning and artwork gates. R7B-F04 restricted USB recovery remains open and R7B-06 deferred until after Christmas. Retain all other prior deferrals. No release authorization implied.
