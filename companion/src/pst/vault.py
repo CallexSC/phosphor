@@ -99,6 +99,17 @@ def dpapi(data, protect):
 
 
 class Vault:
+    @classmethod
+    def incident_location(cls, state):
+        state = private(state)
+        reader = cls.__new__(cls)
+        reader._init_key(Ed25519PrivateKey.from_private_bytes(
+            dpapi(read(state, "receipt.dpapi"), False)), ())
+        anchor = reader.unseal(read(state, "active"))
+        record = reader.unseal(read(state, "location"))
+        require(record["tx"] == anchor["root"]["tx"], "incident location changed")
+        return record["path"]
+
     def __init__(self, backups, state, *, trusted=()):
         self.root = private(backups)
         self.state = private(state)

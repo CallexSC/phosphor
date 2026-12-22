@@ -74,6 +74,13 @@ def load(root):
             warning = "Preferences damaged. Defaults restored. Check original backup location."
     for p in (root / "State", *(root / k for k in FOLDERS)):
         checked(p)
+    state = root/"State"
+    if (state/"active").exists() and (state/"location").exists():
+        from .vault import Vault
+        try:
+            cfg["Backups"] = Vault.incident_location(state)
+        except Exception:
+            warning = "Cannot authenticate incident location. Preserve State and contact support."
     return cfg, warning
 
 

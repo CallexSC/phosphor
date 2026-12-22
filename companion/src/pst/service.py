@@ -17,6 +17,7 @@ class Transport(Protocol):
     def inspect(self) -> Evidence: ...
     def read(self, progress) -> bytes: ...
     def write(self, start: int, payload: bytes) -> None: ...
+    def read_range(self, start: int, length: int) -> bytes: ...
     def reboot(self) -> None: ...
 
 
@@ -158,7 +159,7 @@ class Service:
         return self._review(tx, "restore", saved, target, source=source,
                             version=meta["firmwareId"])
 
-    def recover(self, finish_package=None):
+    def recover(self, finish_package=None, *, resume=False):
         self.invalidate()
         e = self._check()
         history = self._journal.history(e)
@@ -170,12 +171,13 @@ class Service:
             return None
         folder = Path(finish_package).absolute() if finish_package else None
         finish = bundle(folder, self._publisher, self._signer) if folder else None
-        if not finish:
+        if not finish and not resume:
             self._vault.load(root["original"], e, self._inventory, restore=True)
         saved = self._capture("incident", root["tx"])
-        target = self._journal.assess(e, self._inventory, saved[0], finish)
-        return self._review(root["tx"], "finish" if finish else "recover", saved, target,
-                            request=folder, source=root["original"], digest=root["package"],
+        target = self._journal.assess(e, self._inventory, saved[0], finish, resume=resume)
+        action = "resume" if resume else "finish" if finish else "recover"
+        return self._review(root["tx"], action, saved, target,
+                            request=folder, source=root["source"] if resume else root["original"], digest=root["package"],
                             version=finish[1]["version"] if finish else "",
                             incident=sha(canonical(self._journal.cursor)))
 
@@ -186,7 +188,7 @@ class Service:
         p, request = pending
         require(consent.confirmed is True and consent.action == p.action
                 and consent.token == p.token and consent.suffix == p.suffix, "consent mismatch")
-        if p.action in ("full-reset", "restore", "recover", "finish"):
+        if p.action in ("full-reset", "restore", "recover", "finish", "resume"):
             require(consent.accept_data_loss is True, "data loss not acknowledged")
         generation = self._generation
         e = self._check()
@@ -198,10 +200,10 @@ class Service:
         reopened, receipt = self._vault.load(p.backup, e, self._inventory)
         require(reopened == data and receipt == meta, "backup changed")
         del reopened
-        repair = p.action in ("recover", "finish")
+        repair = p.action in ("recover", "finish", "resume")
         if repair:
             finish = bundle(request, self._publisher, self._signer) if request else None
-            target = self._journal.assess(e, self._inventory, data, finish)
+            target = self._journal.assess(e, self._inventory, data, finish, resume=p.action=="resume")
             require(sha(canonical(self._journal.cursor)) == p.incident, "incident changed")
         else:
             require(not self._journal.pending(), "incident pending")
@@ -221,7 +223,7 @@ class Service:
             self._emit("already-matching")
             return "already-matching"
         if repair:
-            self._journal.append("finish" if p.action == "finish" else "repair", p.backup)
+            self._journal.append("finish" if p.action in ("finish","resume") else "repair", p.backup)
         else:
             self._journal.begin(p, e, data, target)
         self._finished = True
@@ -238,6 +240,13 @@ class Service:
                     require(generation == self._generation and not self._cancelled(), "revoked")
                     started = True
                     self._io.write(start, target[start:end])
+                self._emit("range-check", api="read", offset=start, size=end-start)
+                observed = self._io.read_range(start, end-start)
+                require(len(observed)==end-start, "short range read")
+                if observed != target[start:end]:
+                    self._boundary(e)
+                    self._journal.append("mismatch", sha(observed))
+                    raise Blocked("range readback mismatch")
                 done += end - start
                 self._emit("write", done, total)
             self._boundary(e)

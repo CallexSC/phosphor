@@ -103,8 +103,8 @@ def transact(pipe, cancel, root, cfg, port, msg):
         else:
             if action == "restore":
                 review = svc.restore(msg["backup"])
-            elif action in ("recover", "finish"):
-                review = svc.recover(folder if action == "finish" else None)
+            elif action in ("recover", "finish", "resume"):
+                review = svc.recover(folder if action == "finish" else None, resume=action=="resume")
             else:
                 mode, setting = {"partial": ("partial", "keep"), "full": ("full", "keep"),
                                  "clean": ("full", "reset")}[action]

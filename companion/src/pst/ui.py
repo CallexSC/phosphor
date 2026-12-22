@@ -57,7 +57,7 @@ A clean installation also clears the fallback slot. The memory card is untouched
 ACTIONS = {"backup":"Backup Device", "partial":"Partial • keep settings",
            "full":"Full • keep settings", "clean":"Clean installation",
            "restore":"Restore Backup", "recover":"Restore original A",
-           "finish":"Finish trusted clean installation"}
+           "resume":"Finish original trusted restore", "finish":"Finish trusted clean installation"}
 
 
 class Terminal(App):
@@ -154,6 +154,7 @@ class Terminal(App):
         elif p == "recovery":
             yield Static(HELP)
             yield btn("recover","Restore original A")
+            yield btn("resume","Finish original trusted restore")
             yield btn("finish","Finish trusted clean installation")
         elif p == "identify":
             yield Static(ACTIONS[self.operation])
@@ -192,7 +193,7 @@ class Terminal(App):
                          f"Plan digest   {r['expected']}",markup=False)
             if not r["backup_restorable"]:
                 yield Static("! Current snapshot is archive-only. It cannot be used to restore firmware.")
-            if self.operation in ("clean","restore","recover","finish"):
+            if self.operation in ("clean","restore","recover","finish","resume"):
                 yield Static(LOSS)
                 yield Checkbox("I accept the listed data loss",id="loss")
             else:
@@ -440,7 +441,7 @@ class Terminal(App):
                 loss = any(w.value for w in self.query("#loss"))
                 if not self.fits() or suffix!=r["suffix"] or not self.query_one("#confirm",Checkbox).value:
                     return self.tell("Check the suffix, review box and terminal size (80×24 minimum).")
-                if r["action"] in ("full-reset","recover","restore","finish") and not loss:
+                if r["action"] in ("full-reset","recover","restore","finish","resume") and not loss:
                     return self.tell("Explicit data-loss acknowledgment required.")
                 self.request(kind="consent",token=r["token"],action=r["action"],suffix=suffix,
                              confirmed=True,loss=loss)
@@ -451,7 +452,7 @@ class Terminal(App):
                 await self.go(name)
             else:
                 self.operation = "full" if name=="keep" else name
-                if self.pending and self.operation not in ("recover","finish"):
+                if self.pending and self.operation not in ("recover","finish","resume"):
                     return await self.go("recovery","Pending incident • maintain power.")
                 self.step = 0
                 self.transcript, self.rows = [], []

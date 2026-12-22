@@ -72,6 +72,9 @@ class Fake:
             return b"X" + blob[1:]
         return blob
 
+    def read_range(self, start, length):
+        return bytes(self.data[start:start+length])
+
     def write(self, start, payload):
         self.writes.append((start, len(payload)))
         self.data[start:start + len(payload)] = ERASED * len(payload)

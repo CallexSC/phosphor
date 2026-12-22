@@ -37,6 +37,9 @@ class Journal:
                          before=sha(before), ranges=sha(canonical(review.ranges)),
                          slot=review.slot, expected=sha(expected))
         self.cursor = dict(root=self.root, seq=0, previous="0" * 64)
+        # Keep absolute paths off portable receipts and bind to this local incident.
+        atomic(self.v.state / "location", self.v.seal(dict(tx=review.transaction,
+                                                          path=str(self.v.root))))
         # Preparation never authorizes a write. Publish its anchor first.
         atomic(self.head, self.v.seal(self.cursor))
         atomic(folder / "planned.bin", expected)
@@ -104,10 +107,10 @@ class Journal:
         self.root, self.cursor = root, anchor
         return records
 
-    def assess(self, evidence, inventory, current, finish=None):
+    def assess(self, evidence, inventory, current, finish=None, *, resume=False):
         records = self.history(evidence)
         ident = self.root["original"]
-        original, m = self.v.load(ident, evidence, inventory, restore=finish is None)
+        original, m = self.v.load(ident, evidence, inventory, restore=finish is None and not resume)
         require(m["transactionId"] == self.root["tx"] and m["purpose"] == "before-write"
                 and m["receiptKeySha256"] == self.v.pin, "incident provenance")
         planned = read(self.v.directory(ident), "planned.bin", SIZE)
@@ -120,18 +123,30 @@ class Journal:
         # snapshot fixes that intermediate state before a repair can be attempted.
         baseline, target = original, planned
         run = []
+        fault = None
         for row in records[1:]:
             if row["kind"] in ("repair", "finish"):
                 snapshot, meta = self.v.load(row["value"], evidence, inventory)
                 require(meta["purpose"] == "incident" and meta["transactionId"] == self.root["tx"],
                         "missing incident copy")
-                check_damage(baseline, target, run, snapshot)
+                check_damage(baseline, target, run, snapshot, fault)
+                fault = None
                 baseline, target, run = snapshot, (planned if row["kind"] == "finish" else original), []
             elif row["kind"] == "write":
+                require(fault is None, "write after failed readback")
                 run.append(row["value"])
+            elif row["kind"] == "mismatch":
+                require(run and fault is None, "unexpected mismatch")
+                fault = row["value"]
             else:
                 require(row["kind"] == "verified", "invalid incident state")
-        check_damage(baseline, target, run, current)
+        check_damage(baseline, target, run, current, fault)
+        if resume:
+            require(self.root["action"] == "restore" and finish is None,
+                    "original restore required")
+            source, _ = self.v.load(self.root["source"], evidence, inventory, restore=True)
+            require(source == planned, "restore source changed")
+            return source
         if finish is not None:
             from dataclasses import replace
             from .package import install
@@ -144,7 +159,7 @@ class Journal:
         return original
 
 
-def check_damage(before, target, run, now):
+def check_damage(before, target, run, now, fault=None):
     authorized = list(changes(before, target))
     require(len(run) <= len(authorized)
             and run == [[start, end] for _, start, end in authorized[:len(run)]],
@@ -154,6 +169,11 @@ def check_damage(before, target, run, now):
         expected[start:end] = target[start:end]
     if run:
         start, end = run[-1]
+        if fault is not None:
+            require(sha(now[start:end]) == fault, "different failed range")
+            expected[start:end] = now[start:end]
+            require(now == expected, "changes outside incident")
+            return
         for pos in range(start, end, SECTOR):
             block = now[pos:pos + SECTOR]
             goal = target[pos:pos + SECTOR]

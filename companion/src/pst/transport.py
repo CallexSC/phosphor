@@ -97,6 +97,10 @@ class _Loader:
             self._speed(921600)
             return self._esp.read_flash(0, SIZE, lambda n, total, offset: progress(n))
 
+    def read_range(self, start, length):
+        with _quiet():
+            return self._esp.read_flash(start, length, lambda *_: None)
+
     def write(self, start, payload):
         import esptool
         require(start >= 0 and start % SECTOR == len(payload) % SECTOR == 0

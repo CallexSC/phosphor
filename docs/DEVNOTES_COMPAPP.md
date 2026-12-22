@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-06B1 - Resume trusted restores and bind failed ranges and recovery location
+
+Existing records identify shipped 4d42d7e development with matching current layout, bootloader and app0 in the archived merged image. The earlier double-read section 24 archive used a different final partition. No exact signed security epoch or current storage proof is available. Do not commission from those backups. C02 H02 H03 addressed with authenticated original restore continuation and fresh B, immediate range checks with signed mismatch evidence, and a private signed local incident locator. 24 simulated recovery and service checks passed. No device or firmware changes.
+
 ## FT-06 - Verify extracted Windows practice ZIP and restart recovery
 
 FT-05 archive unchanged. 52 synthetic regression checks plus 3 additional profile checks passed. Both extracted self-tests passed from a Unicode path with isolated environment variables. See docs/pst/acceptance.md for repeatable commands, limits, results and remaining qualification. No physical operations, firmware changes or release. Ready for owner-requested final review.
