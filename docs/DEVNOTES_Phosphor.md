@@ -2146,3 +2146,36 @@ SHA-256 verified against copies under ignored R7C/build/{protected,development}.
 - Protected 9b98ff142ab26b88757935a50d942c08de2440200a785cf09d3c07599445de96 / 9c44d7511f17ba9acbfa2f0c413f47b57b9a7496b68f1642a92ddc0fc6eb2b36
 - Development 196c6166d2401c80d7102216da30c8b4aa922dce49f3323f619800bd6348ebf2 / e5f9d60e0f83ba1871084664957744bfcf8e05f7dc26fdf2fe8a4b5bf20f0c30
 - Assets 510aed8a8b6951bd4688acb862a5f57eee30bf3f3d63afa84459b8e3654306d7
+
+## 76. Lab Round 7D · Lamp controls and brightness isolation
+
+Local baseline dbfb5b7, firmware 7134d85 (v2.0.3-126-g7134d85). Only additional host coverage and documentation follow that firmware commit. Supersedes the Lamp rows and override expectations in §75.
+
+**R7D-01/02.** ToolApps.cpp starts each session at 25%. A single advances to 50%, 100%, then Apps_Close returns to Tools. Horizontal navigation still exits. Vertical swipes no longer adjust the level. The existing warm white through rainbow sequence wraps and the color index survives reopening in RAM. Two releases less than 280 ms apart advance only the color, including at 100%. The board already classifies holds and swipes. Its BOOT double-click tracks a separate physical button. Lamp pairs completed tap gestures locally just inside that 300 ms interval. A single waits 280 ms plus tick latency. Unsigned subtraction handles rollover. A late release resolves an overdue single first and starts a new pair only if still open. No position matching. Touch349Board.cpp suppresses fallback taps for Lamp drags reaching the existing 20 px travel threshold and consumes releases spanning entry or exit.
+
+**R7D-03/04 and F01/F02.** Touch349Board.cpp/.h reserve lamp_pct_ for Lamp and clear it on Restore. Only Manual can set policy overrides and persist a changed level. Automatic cap changes still update dim_pct_ behind Lamp without initiating a fade. Entry, steps and lit exit command the driver directly to keep taps responsive. The existing level panel shows steps. Valid LAN changes update SET and the live manual policy without replacing the Lamp target or showing a misleading LAN overlay. Invalid requests still fail before the setter. Board.h and DiagnosticsPanel.h use the board's actual target for EFF including zero in darkness. CMD remains the last driver command. No extra telemetry or ADC reads. One timestamp and a pending flag, no new heap owner, task, timer, preference or partition.
+
+Exit cancels pending input on final single, horizontal swipe, explicit close, same or different app replacement and page synchronization. Display off (including sleep/lock) and PWR shutdown close Lamp after dark to avoid a bright restore pulse. Apps.cpp rejects opening Lamp while dark. Lock and overlay routing stay in place. Fresh boot initializes the target inactive and pending flag clear. Existing shutdown and latch logic takes precedence. No separate automatic critical-voltage shutdown was identified in the firmware. No new threshold or cutoff was introduced. Physical battery protection is unverified.
+
+**R7D-05 and F03.** tools/saver_fixture.py and saver_contracts.cpp replace the policy-contamination expectations. Production callbacks, tap timing, hold and reversed drag handling, app dispatch, dimming, policy, setter, LAN parsing, diagnostic rows and power paths run with simulated time, samples, preferences, app lookup, LEDC, radio drain, latch and panel. Checks cover color wrap and retention, all levels, rollover, cancellation, replacement, dark rejection, restoration, overlapping limits, recovery, new episodes, schedule edges and legitimate LAN overrides. Restart behavior is supported by source initialization and preference-write checks. Actual reset, touch timing, electrical cutoff and emitted light require hardware. No claim of an end-to-end network or physical test.
+
+Final check_native passed including Lamp lifecycle, A01–A20, display guards, BOOT slider, lock and touch ownership, settings, storage, media, ADC, Agenda, startup and all 77 local frames. check_lab, check_regressions (10), check_audio_pause, Node Agenda and locations and PowerShell check_compiler_log passed. During fixture work corrected mock dim and display synchronization, Turkish test encoding and a stale helper name before the final pass.
+
+### Build and archive evidence
+
+Pinned §75 versions verified. Windows PowerShell 5.1 build.ps1 -SkipLibraryInstall -LocalStartupGifs with ROUND11_ACCEPTANCE inputs, adding -ProtectedKey 0 only for protected. One successful compilation per mode. Full version found in application and merged images. Both passed check_artifacts including crash privacy and local artwork, plus check_storage_elf. Project owns dump entries with SDK flash, UART and ELF writers absent. Protected needs pre-enrolled block 0. No compiler warnings or errors. Expected development ordinary NVS and local artwork notices. Keep both local pending rights clearance.
+
+|Mode|Sketch B vs e30353b|Application B vs e30353b|OTA used / free B|Compile / total s|
+|---|---:|---:|---:|---:|
+|Protected|2,271,578 (+236)|2,271,728 (+240)|48.14% / 2,446,864|540.55 / 547.65|
+|Development|2,268,318 (+236)|2,268,464 (+240)|48.08% / 2,450,128|520.73 / 527.82|
+
+Each uses 114,664 static B (+8), 213,016 remaining. Assets 78 items, 1,275,184 B (+0), 20.27%, 5,016,272 free. Only the version field differs from archived 7C. No measured soft threshold crossed. Runtime margins remain unmeasured.
+
+SHA-256 checked against copies under ignored R7D/build/{protected,development}. Development remains in build/. Application and 16,777,216 B merged image respectively, then separate pack.
+
+- Protected 80f3472d332dfc2e4d11a758688b3f23439aaf70468887e1e1e4d47a386026cd / 448e30ca87e5765627d22cc6c6a737ffd6f4a435eac84fb54d0a02e2adcfcf73
+- Development 184d7f55f1dad413f4febe179162359d1d58ea86c13f03d6c0ad53baa60411e7 / c235bbfb4f21481335addc8d7e81324b1b7d9f2d65e8620c3d0796a295443e65
+- Assets 57e9069293dae441290ff25b9e95725df9502fb29d2bab60cc1dc9aee5c0f86b
+
+Stop for independent diff review and [LABWAVY D01–05](ROUND7A_LAB.md). All earlier acceptance and release gates remain pending where unresolved. R7B-F04 stays open and R7B-06 remains deferred until after Christmas. No deployment, hardware work, provisioning or push.

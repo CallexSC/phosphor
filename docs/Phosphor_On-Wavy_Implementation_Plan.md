@@ -156,7 +156,7 @@ Classic retains all seven original pose masks. CAT and SLAY are independent choi
 
 ## Lab Round 7 — Battery and power management
 
-**7C correction at e30353b.** Manual light changes and explicit Lamp use can release Night Dim for the current window and, above 10%, the current low episode. Power distinguishes saved level, policy result and last command. See [LABWAVY checks](ROUND7A_LAB.md) and DEVNOTES §75. Independent review and physical acceptance remain mandatory.
+**7D correction at 7134d85.** Lamp starts at 25%. Single taps select 50%, 100%, then close. Double taps cycle colors. Lamp temporarily bypasses ordinary limits while the live policy tracks night and battery changes. Only manual requests can release active limits, including valid LAN changes during Lamp. Power distinguishes configured level, effective target and last command. See [LABWAVY checks](ROUND7A_LAB.md) and DEVNOTES §76. Independent review and physical acceptance remain mandatory.
 
 ### R7B-06 · Post-Christmas motion investigation
 

@@ -881,9 +881,31 @@ int main(){
     assert(!policy.manual && !policy.nightManual);
     for(auto invalid:{"", "5x", "-1", "101", "99999999999"}) remoteBrightness(invalid);
     assert(!policy.manual && !policy.nightManual);
-    const App lamp={"lamp","Lamp","Lamp",nullptr,false,true,lampEnter,lampExit,nullptr,lampGesture,lampTick,nullptr};
+    // Keep the mock display readback in sync with the extracted power functions.
+
+    for(int path=0;path<4;path++){
+      assert(Apps_Open("lamp",false));
+      assert(lamp_pct_==25);
+      assert(Apps_Gesture(Gesture::Tap,100,30));
+      lampDim(10);
+      assert(applied_pct_==25);
+      if(path==0) {assert(Apps_Open("other",false)); assert(cur==&other); Apps_Close();}
+      if(path==1) {assert(Apps_Open("lamp",false)); assert(!lamp_pending); Apps_Close();}
+      if(path==2) lampDisplay(false);
+      if(path==3) lampPowerOff();
+      assert(!lamp_pending && !cur && lamp_pct_==-1 && !policy.manual && !policy.nightManual);
+      assert(writesBright==savedWrites);
+      if(path>=2) {
+        board().lit=display_on_;
+        assert(!display_on_ && !applied_pct_ && !Apps_Open("lamp",false));
+        if(path==3) assert(drained && !latch);
+        lampDisplay(true); board().lit=display_on_;
+        assert(lightPct()==10);
+      } else assert(applied_pct_==10);
+    }
+    puts("Lamp replacement, re-entry, display off, dark rejection, shutdown and cap delivery passed");
     auto openLamp=[&](){
-      state.mode=Mode::App; from_menu=Mode::Tools; cur=&lamp; cur->enter();
+      assert(Apps_Open("lamp",false));
       assert(!lamp_pending && lamp_pct_==25);
     };
     auto tap=[](){assert(Apps_Gesture(Gesture::Tap,200,90));};

@@ -39,8 +39,6 @@ def run_saver(root, work, args, body):
     assert "gameTime::display(on);" in part("../Touch349Board.cpp")
     assert "setBrightness(pct, BrightnessRequest::Manual, true)" in part("../../../core/net.cpp")
     assert "BrightnessRequest::Manual" in ui("case BRIGHT: {", "case TIME_ZONE:")
-    assert "if (lamp_pct_ >= 0) Apps_Close();" in part("../Touch349Board.cpp", "void Touch349Board::setDisplayOn", "// PWR held")
-    assert "a == &APP_LAMP && !board().displayOn()" in part("Apps.cpp")
     prod = [
         part("../../../core/state.h", "enum class Mode", "struct DeviceState"),
         "struct { Mode mode; bool dirty; uint32_t mode_until_ms; String name;",
@@ -151,6 +149,17 @@ def run_saver(root, work, args, body):
         "setBrightness(pct, BrightnessRequest::Manual, true);}",
         part("ToolApps.cpp", "struct LampColor", "// hue 0..359").replace("board().setBrightness","setBrightness"),
         part("../Touch349Board.cpp","void Touch349Board::isolateContact","void Touch349Board::tick").replace("Touch349Board::",""),
+        # Lamp lifecycle with the board driver and app lookup boundaries mocked.
+        'const App APP_LAMP={"lamp","Lamp","Lamp",nullptr,false,true,lampEnter,lampExit,nullptr,lampGesture,lampTick,nullptr};',
+        'const App other={"other","Other","Other",nullptr,false,true,nullptr,nullptr,nullptr,nullptr,nullptr,nullptr};',
+        'const App *find(const char *key, Mode &menu){menu=Mode::Tools; return !strcmp(key,"lamp") ? &APP_LAMP : &other;}',
+        part("Apps.cpp", "bool Apps_Open(", "// Ends the app"),
+        "bool unfold_next_,anim_,shown_,latch=true,drained;",
+        "void collapse(bool){} void setPowerLatch(bool b){latch=b;} void Radio_Drain(){drained=true;}",
+        part("../Touch349Board.cpp","void Touch349Board::setDisplayOn","void Touch349Board::deliberateWake")
+            .replace("Touch349Board::","").replace("setDisplayOn(", "lampDisplay(").replace("powerOff(", "lampPowerOff("),
+        part("../Touch349Board.cpp","void Touch349Board::setDim","void Touch349Board::isolateContact")
+            .replace("Touch349Board::setDim","lampDim"),
         part("../Touch349Board.cpp","void Touch349Board::checkButtons","// A tap on the glass").replace("Touch349Board::",""),
         "void Gadget_Tick(const DateTime& now){",
         "if(!now.year && Gadget_Alert()) display_on_=true;",  # Pre-injected alerts in the access tests.
