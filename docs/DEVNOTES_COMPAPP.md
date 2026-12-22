@@ -1,5 +1,9 @@
 # Phosphor Service Terminal · companion development history
 
+## FT-05 - Package Windows practice edition with local illustrated guide
+
+Built unsigned Windows x64 practice ZIP using CPython 3.14.6 and PyInstaller 6.22.0 from the dedicated version-locked environment. Firmware, serial and esptool runtime excluded. Source and frozen self-tests passed. CRC, 999 entries, four parsed SVGs, all packaged source bytes compared to checkout. ZIP 23,384,162 bytes, SHA-256 d733f441d449da9d064105e0fe2fcf8b91af45ea8e1e35de555de6ade4e9fc72. Local evaluation only. Includes source, build environment inventory and available license files. Lock is version-only. Redistribution, native runtime and license clearance, publisher signing and hardware qualification remain open.
+
 ## FT-04 - Render the Case A introduction and six accessible themes
 
 The 40-frame study now draws directly to 120 by 36 terminal cells, with a compact title at smaller sizes. Uses the six proof palettes, OS reduced motion and NO_COLOR, directional activity and text alongside every state. Eight UI and rendering tests passed, then four visual checks repeated after reducing idle redraws. Verified cell bounds, button and port orientation, theme contrast, consumed skip and compact layout in headless Textual. Real terminal font, palette remapping and mouse acceptance remain manual checks.

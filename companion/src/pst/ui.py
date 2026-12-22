@@ -236,7 +236,8 @@ class Terminal(App):
         elif p=="credits":
             yield Static("Phosphor • GPLv3\nhttps://github.com/melihkoray/phosphor\n"
                          "Christmas fork • https://github.com/CallexSC/phosphor\n"
-                         "PST • Python, Textual, esptool, pyserial and PyInstaller.\n"
+                         f"PST {VERSION} • Python 3.14.6, Textual 8.2.0, PyInstaller 6.22.0.\n"
+                         "Practice runs without serial support. See licenses/inventory.txt.\n"
                          "See manual/index.html and the licenses directory for notices and source.")
         if p not in ("risk","guide","menu","working","review"):
             yield btn("back","Back")

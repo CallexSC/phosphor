@@ -3,6 +3,7 @@ import json
 import os
 import re
 import stat
+import sys
 from datetime import datetime
 from pathlib import Path
 from functools import lru_cache
@@ -54,7 +55,8 @@ def decode(raw):
 
 @lru_cache
 def schema(kind):
-    path = Path(__file__).resolve().parents[3] / "docs" / "pst" / (kind + ".schema.json")
+    root = Path(sys._MEIPASS) if getattr(sys,"frozen",False) else Path(__file__).resolve().parents[3]
+    path = root / "docs" / "pst" / (kind + ".schema.json")
     return Draft202012Validator(json.loads(path.read_bytes()))
 
 

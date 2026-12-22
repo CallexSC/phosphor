@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'">
+<title>PST • Practice field guide</title>
+<style>
+:root{--bg:#061417;--fg:#b7d9d8;--hi:#68fff1;--warn:#ffc778}
+body{margin:auto;max-width:52rem;padding:1.5rem;background:var(--bg);color:var(--fg);font:1.08rem/1.6 system-ui;overflow-wrap:anywhere}
+h1,h2,strong,a,summary{color:var(--hi)}h1,h2,code,small{font-family:Consolas,monospace}h1{line-height:1.1;font-size:clamp(2rem,7vw,4rem)}
+h2{border-top:1px solid;padding-top:1rem;margin-top:3rem}small{letter-spacing:.14em}
+nav,label{display:flex;flex-wrap:wrap;gap:.8rem}select,input{font:inherit;max-width:100%;border:1px solid;padding:.25rem;background:var(--bg);color:var(--fg)}
+:focus-visible{outline:3px solid var(--warn)}aside{border-left:4px solid;padding:1rem;color:var(--warn)}
+img{display:block;width:100%;margin:1rem 0}li{margin-bottom:.55rem}figure{margin:1rem 0;font-size:.95rem}
+@media print{body{background:white;color:black;padding:0;font:11pt/1.4 sans-serif}h1,h2,strong,a,aside{color:black}figure,h2{break-inside:avoid}h2{break-after:avoid}nav,label,header>a{display:none}section[hidden]{display:block}}
+</style>
+<header id="top"><a href="#start">Skip to instructions</a>
+<p><small>PHOSPHOR / FIELD GUIDE &nbsp; 349-A</small></p>
+<h1>Meet Wavy.</h1>
+<aside>Practice edition • No USB access. You can try every step here with a virtual Wavy. This copy cannot update the Wavy on your desk.</aside>
+<img src="case-a.svg" alt="Case A in landscape with three upper-right buttons and USB-C on the right">
+<label>Palette <select id="theme"><option>VFD Cyan<option>Amber CRT<option>Green Phosphor<option>IBM Blue<option>Monochrome<option>High Contrast</select></label>
+<p><label>Find chapters <input id="find" type="search" placeholder="Try recovery or settings"></label></p>
+<nav><a href="#start">Start</a><a href="#identify">Identify</a><a href="#packages">Packages</a><a href="#backup">Backup</a>
+<a href="#install">Install</a><a href="#restore">Restore</a><a href="#security">Security</a><a href="#recovery">Recovery</a>
+<a href="#preferences">Preferences</a><a href="#credits">Credits</a></nav></header>
+<main>
+<section id="start"><h2>01 / Start here</h2>
+<p>Extract the entire ZIP into a local folder. Keep <code>_internal</code> beside <code>PST.exe</code>. Run PST.exe as your normal Windows user. No Python installation, network or cable is needed. If Windows blocks it, stop and check its origin with the maintainer. Leave security protections on.</p>
+<p>Try 120 columns × 36 lines in Windows Terminal. At 80 × 24 use Tab to scroll through controls. Any key skips the drawing. Read the risk notice on every launch and press Space on its checkbox, then choose Continue. The guide can be hidden and reopened with F1. Press a menu number or use Tab, Space and Enter. Esc goes back or requests a safe stop.</p>
+<p>Physical flashing can make a device unusable. Power loss and incompatible firmware can destroy data even with a backup. This software comes without warranty to the extent allowed by law. Your statutory rights remain unaffected.</p>
+<figure><img src="menu.svg" alt="Practice menu showing eight numbered choices, recovery and operation log"><figcaption>Choose 1 to take a backup, or 3 for a compatible update.</figcaption></figure></section>
+<section id="identify"><h2>02 / Identify one Wavy</h2>
+<p>In practice, select Scan three times to simulate connected, unplugged and reconnected snapshots. Alternatively type COM8. Confirm the board and choose Check identity. Nothing needs to be plugged in.</p>
+<p>A future commissioned build needs stable power, a data cable, the correct driver and the confirmed Case A board. Close other serial tools and isolate other boards. Check Device Manager for a disappearing and returning port. A charging cable or a busy port can hide it. Manual entry still requires the unit and security checks. Never unplug during a write.</p></section>
+<section id="packages"><h2>03 / Which files belong together?</h2>
+<p>Practice signs its own synthetic files. It ignores external firmware. A commissioned build requires a reviewed <code>firmware.json</code>, <code>firmware.sig</code> and exactly the listed components in the configured Firmware folder. Keep versions together. A loose binary, a renamed file or a different signer cannot authorize installation.</p>
+<p>The 16 MiB padded <code>phosphor-full.bin</code> spans persistent storage. PST uses component plans even for Clean. A full-device backup has a separate restore path.</p></section>
+<section id="backup"><h2>04 / Keep a safety copy</h2>
+<p>Choose 1, identify the board and wait for Backup verified. Every write also takes its own copy. Two complete 16 MiB reads must agree. Keep the whole timestamped folder, the receipt and the public key together. Record the displayed receipt fingerprint separately. Do not edit the files.</p>
+<p>Default practice data lives in <code>%LOCALAPPDATA%&#92;Phosphor&#92;PST-Practice</code>. See Settings for the exact Backups folder. Allow at least 100 MiB free and more for repeated runs. Keep real archives on a private local drive. They can contain passwords and appointments. A verified copy may be archive-only. Never send it to support.</p></section>
+<section id="install"><h2>05 / Install and verify</h2>
+<ol><li><strong>3 · Partial, keep settings</strong> is the usual update. Guided uses the approved plan. Select Application only or Assets only for a supported subset. Application targets the confirmed startup slot. The boot components stay in place.</li>
+<li><strong>2 · Full, keep settings</strong> reinstalls boot components, selects app0 and writes the application and assets on a compatible layout. Preserved bytes cannot guarantee future firmware will understand them.</li>
+<li><strong>2 · Clean installation</strong> resets internal flash including Wi-Fi, settings, alarms, appointments and fallback firmware. Use only when you intend to start over. The memory card is separate.</li></ol>
+<p>Identify the board. Read the backup ID, port, version, slot, final digest and all changed ranges. The end address is excluded. Cancel on any mismatch. Type the exact six-character unit suffix, tick the review checkbox and accept data loss if prompted. Resizing cancels review. Choose the final confirmation only when ready.</p>
+<figure><img src="review.svg" alt="Partial review with backup and unit details, target digest and sector ranges"><figcaption>Example only. Use the details from your current review.</figcaption></figure>
+<p>Wait for readback. Already matches means no write was needed. Verified boot pending means the bytes matched. Boot, About, pictures, touch and retained settings still need separate checks. Reset unconfirmed means the reset could not be confirmed.</p>
+<img src="output.svg" alt="Final operation log after simulated readback"></section>
+<section id="restore"><h2>06 / Restore a backup</h2>
+<p>Choose 4, select the exact timestamped archive, confirm the same unit and continue. A new copy captures the current state. Restore replaces later changes. Review and accept the loss explicitly. Older versions require trusted compatible images, layout and security state. Stop if the key, receipt, version floor or identity fails validation. A new PC cannot infer trust from the files inside the backup.</p></section>
+<section id="security"><h2>07 / Why a unit may be blocked</h2>
+<p>Secure Boot limits which signed applications can boot. Flash encryption can bind stored bytes to a chip. PST's local Windows profile protects its receipt key separately. Never disable protection or attempt to change device keys to force a restore. Protected, unknown and uncommissioned devices are outside this build.</p></section>
+<section id="recovery"><h2>08 / After an interruption</h2>
+<p>To practise, enable Simulate cable loss before a write that changes bytes. Keep the same profile and backup folder. Select Recovery from the menu. The original safety copy is A. Recovery captures the interrupted state as B before repair.</p>
+<ol><li>On hardware maintain power. Never boot an incomplete application. Re-enter ROM by holding BOOT through RESET and releasing BOOT. Re-identify the same device under maintainer guidance.</li>
+<li>Choose Restore original A for a trusted restorable snapshot. For an interrupted clean operation with archive-only A, choose Finish trusted clean installation with the same signed package. This still erases settings.</li>
+<li>Review again. If blocked, preserve State, A, B and all receipts. Never delete the incident marker. Save the operation log, review it for private information and ask the maintainer for help.</li></ol></section>
+<section id="preferences"><h2>09 / Make it yours</h2>
+<p>Choose 5 to change the theme, intro, operation movement, guide, log saving and folders. Browse or type separate local paths. Save creates the final folder and checks access. Export writes preferences.json to Logs. Import stages it for review. Keep private paths private. Windows reduced motion takes precedence.</p>
+<p>Copy depends on clipboard support. Save writes a new timestamped text file to Logs. If saving fails, keep the output open and check permissions and space. Never forward secrets. Ctrl+F searches this entire guide when the filter is empty.</p></section>
+<section id="credits"><h2>10 / Credits and source</h2>
+<p>PST 0.2.0-dev.1 • local practice evaluation. See the adjacent source directory for the build scripts and Python sources. <a href="../licenses/inventory.txt">Build inventory</a> lists versions and project addresses. License texts are under licenses. Redistribution clearance remains pending.</p>
+<p>Original <a href="https://github.com/melihkoray/phosphor">Phosphor</a> and <a href="https://github.com/CallexSC/phosphor">Christmas fork</a> • <a href="../licenses/Phosphor-GPL-3.txt">GPLv3</a>. These project links open external sites only if selected. No firmware or movie artwork is included.</p></section>
+</main><a href="#top">Back to top</a>
+<script>
+const filter=document.querySelector('#find'),palette=document.querySelector('#theme');
+function search(){for(const s of document.querySelectorAll('section'))s.hidden=!s.textContent.toLowerCase().includes(filter.value.toLowerCase().trim())}
+filter.oninput=search;
+document.querySelector('nav').onclick=()=>{filter.value='';search()};
+palette.onchange=()=>{const colors=['061417 b7d9d8 68fff1 ffc778','190f06 ffe1b4 ffb343 fff0cd','05150b caf3cc 72ff8d eaff99','051367 f0f3ff 76ffff ffff78','121212 dddddd ffffff ffffff','000000 ffffff ffff00 00ffff'][palette.selectedIndex].split(' ');
+['bg','fg','hi','warn'].forEach((key,i)=>document.documentElement.style.setProperty('--'+key,'#'+colors[i]))};
+</script></html>
