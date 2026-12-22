@@ -2074,8 +2074,25 @@ From clean acf9b66. Operator confirmed Rev1.1. See [paired checklist](ROUND7A_LA
 
 Gadget replaces the question with automatic entry after >30 s on a valid batch below 20%, >=3.2 V and existing heuristic false. Brightness.h combines 10% and Night Dim 15% as ceilings. Dark wins. Board settings, HTTP, BOOT slider and lamp explicit requests above 10 release only the battery cap until three consecutive valid estimates >=22% clear the episode. This release margin avoids ordinary boundary chatter and ignores inferred charge alone for release. Automatic lamp restoration is excluded. No automatic writes. Restart reloads saved brightness, losing override and restarting grace. No calibration or inferred USB decision.
 
-Native production fixtures passed including faults, navigation, caps, lock, wake, alarm, restart model and EN/TR previews in build/R7B-preview. check_lab, check_regressions (10), check_audio_pause and diff checks passed. Physical validation, runtime margins and all earlier gates remain open.
+Native production fixtures passed including faults, navigation, caps, lock, wake, alarm, restart model and EN/TR previews retained in R7B-be2882e/build/previews. check_lab, check_regressions (10), check_audio_pause and diff checks passed. Physical validation, runtime margins and all earlier gates remain open.
 
 ## 74. Lab Round 7B lifecycle checkpoint
 
-Mandatory checkpoint c9ea610. R7B-05 found global raw and knock diagnostics. R7B-06 deferred to preserve continuous readings. R7B-07 uses Touch349Board display transitions and GameTime.h for all Play clocks. Apps gates game tick and input while dark. Blackjack drops pending and latched knocks on resume. No audio, alarm or hardware changes. Three 32-bit counters plus flag and one Blackjack generation, no allocation. Host coverage exercises Play callback retention, rollover, repeated sleep, tools isolation and clock use. R7B-08 source assessment only. See ROUND7B_RUNTIME.md for findings and pending checks. Dual build evidence to follow.
+Mandatory checkpoint c9ea610. R7B-05 found global raw and knock diagnostics. R7B-06 deferred to preserve continuous readings. R7B-07 uses Touch349Board display transitions and GameTime.h for all Play clocks. Apps gates game tick and input while dark. Blackjack drops pending and latched knocks on resume. No audio, alarm or hardware changes. Three 32-bit counters plus flag and one Blackjack generation, no allocation. Host coverage exercises Play callback retention, rollover, repeated sleep, tools isolation and clock use. R7B-08 source assessment only. See ROUND7B_RUNTIME.md for findings and pending checks. Dual build evidence below.
+
+### Final verification · 2026-12-22
+
+v2.0.3-122-gbe2882e confirmed in both applications and both full images. Same pinned Windows PowerShell 5.1 tools and dependencies as §71. build.ps1 -SkipLibraryInstall -LocalStartupGifs with the private inputs in ROUND11_ACCEPTANCE, adding -ProtectedKey 0 for protected. First launch stopped before compilation because CLI build-directory cleanup encountered the open result log. Moved output capture and copies outside that directory. One successful compilation per mode. No compiler warnings. Expected local-only artwork warning and ordinary development NVS notice. Protected requires pre-enrolled block 0. No deployment.
+
+|Mode|Sketch vs §71|App vs §71|OTA free|Compile / total seconds|
+|---|---:|---:|---:|---:|
+|Protected|2,270,906 (+1,516)|2,271,056 (+1,520)|2,447,536|561.59 / 568.62|
+|Development|2,267,610 (+1,524)|2,267,760 (+1,520)|2,450,832|518.55 / 525.46|
+
+Both static RAM 114,648 (+208), compiler remainder 213,032. Assets unchanged at 78 items, 1,275,184 B, 5,016,272 free. No soft limits reached. Runtime memory and energy unmeasured. check_artifacts with local GIFs, crash privacy and check_storage_elf passed. Hash-verified copies in ignored R7B-be2882e/build/{protected,development}. Development remains in build/. SHA-256 for app and 16,777,216 B merged firmware, then separate pack.
+
+- Protected f0dbb0e5a8a372f8b1752f4f8132ffe1375b33ceb4f75d18a10362ab89b16ad9 / beb97548b03f062cbb0f83af5f9b15b4738ce4ff9245e03e021fa1689094d62d
+- Development ca7d937d0d09c96fe95e951eec0bd800eaa37fe4fbff12fed36a1cc3cbae63aa / f764f758cd9d7fa9424cbe11d7ab8d21a837c130612a6394860719d67b7f4531
+- Assets ae8d9457920da4a29586186b9e0081b0d1696484f887ce985c27d8e7a52cbb46
+
+Final check_native passed after correcting the isolated Agenda fixture and aligning synthetic ADC timestamps. Added initialization, stale, invalid and combined-cap renderer assertions. Reviewed EN/TR output. Node Agenda, locations and PowerShell compiler-log checks passed. Only fixture and documentation changes after be2882e. See [runtime checks](ROUND7B_RUNTIME.md) and [paired measurements](ROUND7A_LAB.md). Carry earlier open issues including startup, SYNTH, MP3, runtime margins and protected qualification forward. Stop for independent diff review and operator authorization. No calibration, deployment or push.

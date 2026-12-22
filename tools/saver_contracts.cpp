@@ -488,7 +488,11 @@ int main(){
             int priorFs=fsReads;
             ++storageRevision::value();
             for(int k=1;k<=7;++k){
-              reading.goodAt=nowMs-426;
+              reading.at=reading.goodAt=nowMs-426;
+              if(k==7){
+                brightness::policy.low=true;
+                brightness::policy.night=15;
+              }
               tapAt(50,ROW_Y+(k-diag::offset)*ROW_H);
               assert(diag::page==k);
               int before=diag::reads;
@@ -504,6 +508,29 @@ int main(){
               theme::decorate();
               snprintf(name,sizeof name,"diagnostic-%d-%d",themeId,k);
               saveFrame(name);
+              if(k==7){
+                assert(!strcmp(diag::values[2],"70 / 10"));
+                brightness::policy={};
+              }
+              if(k==6){
+                auto original=reading;
+                assert(strstr(diag::values[4],L("FILTER","FİLTRE")));
+                for(int phase=0;phase<3;++phase){
+                  reading=original;
+                  if(phase==0) reading.seed=true;
+                  if(phase==1) reading.at=reading.goodAt=nowMs-10001;
+                  if(phase==2) reading.valid=0;
+                  diag::fresh=false;
+                  clear(); drawList(); diag::draw();
+                  assert(strstr(diag::values[4],phase==0?L("INIT","İLK"):
+                      phase==1?L("STALE","ESKİ"):L("INVALID","HATA")));
+                  if(phase==2) assert(!strcmp(diag::values[1],"-") && !strcmp(diag::values[3],"3687 / 18%"));
+                  theme::decorate();
+                  snprintf(name,sizeof name,"diagnostic-%d-state-%d",themeId,phase);
+                  saveFrame(name);
+                }
+                reading=original;
+              }
               if(k==4){
                 auto *v=d.volumes;
                 assert(v[0].used==2231760 && v[1].used==1275184 && v[2].used==61440);
