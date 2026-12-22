@@ -69,11 +69,13 @@ int nightMode(){return 0;}
 bool scheduled=false;
 bool nightWindow(int,int &a,int &b){a=1320;b=420;return scheduled;}
 }
+int lightPct();
 struct Board {
   int dim=-1;
   bool lit=true;
   int brightness(){return brightness_pct_;}
   int requestedBrightness(){return ::requestedBrightness();}
+  int effectiveBrightness(){return lit ? lightPct() : 0;}
   int appliedBrightness(){return applied_pct_;}
   int displayOn(){return lit;}
   void setDisplayOn(bool on){display_on_=on;}
@@ -498,7 +500,7 @@ int main(){
             for(int k=1;k<=7;++k){
               reading.at=reading.goodAt=nowMs-426;
               if(k==7){
-                brightness_pct_=70; setDuty(10);
+                brightness_pct_=70; board().dim=10; setDuty(10);
                 brightness::policy.low=true;
                 brightness::policy.night=15;
               }
@@ -519,7 +521,7 @@ int main(){
               saveFrame(name);
               if(k==7){
                 assert(!strcmp(diag::values[2],"70 / 10 / 10"));
-                brightness::policy={};
+                brightness::policy={}; board().dim=-1;
               }
               if(k==6){
                 auto original=reading;
@@ -879,21 +881,77 @@ int main(){
     assert(!policy.manual && !policy.nightManual);
     for(auto invalid:{"", "5x", "-1", "101", "99999999999"}) remoteBrightness(invalid);
     assert(!policy.manual && !policy.nightManual);
-    lampEnter();
+    const App lamp={"lamp","Lamp","Lamp",nullptr,false,true,lampEnter,lampExit,nullptr,lampGesture,lampTick,nullptr};
+    auto openLamp=[&](){
+      state.mode=Mode::App; from_menu=Mode::Tools; cur=&lamp; cur->enter();
+      assert(!lamp_pending && lamp_pct_==25);
+    };
+    auto tap=[](){assert(Apps_Gesture(Gesture::Tap,200,90));};
+    auto wait=[](unsigned ms){nowMs+=ms; Apps_Tick();};
+    auto pair=[&](){
+      int color=lamp_idx, level=lamp_pct_;
+      tap(); wait(279); assert(lamp_idx==color && lamp_pct_==level);
+      tap(); wait(300);
+      assert(lamp_idx==(color+1)%7 && lamp_pct_==level && !lamp_pending);
+    };
+    assert(!lamp_idx && LAMP_COUNT==7);
+    touching_=true; down_used_=false;
+    openLamp();
+    assert(down_used_);
+    trackGesture(false,200,90,nowMs);
+    assert(!lamp_pending);
+    trackGesture(true,200,90,nowMs);
+    trackGesture(true,225,90,nowMs+20);
+    trackGesture(true,200,90,nowMs+40);
+    trackGesture(false,200,90,nowMs+60);
+    assert(!lamp_pending);
+    trackGesture(true,200,90,nowMs);
+    trackGesture(true,200,90,nowMs+1500);
+    trackGesture(false,200,90,nowMs+1600);
+    assert(!lamp_pending);
     night();
-    rows("80 / 80 / 80");
-    assert(policy.manual && policy.nightManual);
-    setBrightness(100,R::Lamp,true);
+    rows("80 / 25 / 25");
+    for(auto g:{Gesture::LongPress,Gesture::SwipeUp,Gesture::SwipeDown}) {
+      Apps_Gesture(g,0,0); wait(800);
+      assert(!lamp_pending && !lamp_idx && lamp_pct_==25);
+    }
+    nowMs=UINT32_MAX-100;
+    for(int i=0;i<7;i++) pair();
+    assert(!lamp_idx);
+    nowMs=UINT32_MAX-100;
+    tap(); wait(279); rows("80 / 25 / 25");
+    wait(1); rows("80 / 50 / 50");
+    pair();
+    tap(); wait(280); rows("80 / 100 / 100");
+    assert(lamp_idx==1 && duty==0);
+    pair();
+    remoteBrightness("99x");
     rows("80 / 100 / 100");
-    assert(duty==0);
-    setBrightness(80,R::Restore,false);
-    rows("80 / 80 / 80");
+    assert(!policy.manual && !policy.nightManual);
+    tap(); wait(280);
+    assert(!cur && state.mode==Mode::Tools && lamp_idx==2);
+    rows("80 / 10 / 10");
+    openLamp(); tap(); Apps_Gesture(Gesture::SwipeRight,0,0);
+    openLamp(); wait(500); rows("80 / 25 / 25");
+    tap(); state.mode=Mode::Clock; Apps_Tick();
+    assert(!cur && !lamp_pending && lamp_pct_<0);
     assert(writesBright==savedWrites);
-    setBrightness(90,R::Lamp,true);
+    openLamp();
+    dimTick({2026,12,21,7,0,0});
+    assert(policy.cap()==10 && policy.night<0);
+    Apps_Close(); rows("80 / 10 / 10");
+    openLamp();
+    night();
+    tap(); wait(280);
     remoteBrightness("55");
-    lampExit();
+    rows("55 / 50 / 50");
+    assert(policy.manual && policy.nightManual);
+    Apps_Close();
+    openLamp(); Apps_Close();
+    assert(policy.manual && policy.nightManual);
     rows("55 / 55 / 55");
     assert(writesBright==savedWrites+1);
+    openLamp();
     reading.pct=22;
     for(bool valid:{true,true,false,true,true,true}){
       assert(policy.low);
@@ -905,8 +963,16 @@ int main(){
     dimTick({2026,12,21,7,0,0});
     assert(!policy.nightManual && policy.cap()==-1);
     night();
-    setDuty(15);
+    rows("55 / 25 / 25");
+    Apps_Close();
     rows("55 / 15 / 15");
+    openLamp();
+    reading.pct=18; ++reading.sequence; night();
+    assert(policy.low && !policy.manual);
+    rows("55 / 25 / 25");
+    Apps_Close(); rows("55 / 10 / 10");
+    policy={}; night();
+    assert(writesBright==savedWrites+1);
     setBrightness(55,R::Manual,false);
     night();
     rows("55 / 55 / 55");

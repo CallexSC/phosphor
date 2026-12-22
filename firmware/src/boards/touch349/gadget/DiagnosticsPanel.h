@@ -49,7 +49,7 @@ static void brightnessRows()
 {
   const auto &p = brightness::policy;
   snprintf(values[2], sizeof values[2], "%d / %d / %d", board().brightness(),
-           p.effective(board().requestedBrightness(), board().displayOn()), board().appliedBrightness());
+           board().effectiveBrightness(), board().appliedBrightness());
   if (p.nightManual) snprintf(values[3], sizeof values[3], "%s", L("MANUAL","ELLE"));
   else snprintf(values[3], sizeof values[3], p.night<0 ? "-" : "%d%%", p.night);
   snprintf(values[4], sizeof values[4], "%s", !p.low ? "-" : p.manual ? L("MANUAL","ELLE") : "10%");

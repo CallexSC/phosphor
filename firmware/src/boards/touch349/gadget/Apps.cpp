@@ -1,6 +1,7 @@
 #ifdef BOARD_TOUCH349
 
 #include "Apps.h"
+#include "../../../core/Board.h"
 #include "GameTime.h"
 #include "Agenda.h"
 #include "../../../core/state.h"
@@ -155,7 +156,7 @@ bool Apps_Open(const char *key, bool physical)
 {
   Mode menu;
   const App *a = find(key, menu);
-  if (!a) return false;
+  if (!a || (a == &APP_LAMP && !board().displayOn())) return false;
   // Only menu apps are addressable by key.
   (void)physical;
   if (cur) {  // another one is open (a /cmd): close it quietly first

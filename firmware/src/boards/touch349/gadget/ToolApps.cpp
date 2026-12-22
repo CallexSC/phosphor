@@ -693,20 +693,42 @@ static constexpr int LAMP_COUNT = sizeof(LAMP) / sizeof(LAMP[0]), LAMP_RAINBOW =
 static int lamp_idx = 0;
 static uint32_t lamp_name_until = 0;
 
+// Pair completed taps only. The board owns contact cancellation and holds.
+static constexpr uint32_t LAMP_PAIR_MS = 280;
+static uint32_t lamp_tap_ms;
+static bool lamp_pending;
+
 static void lampEnter()
 {
-  if (board().brightness() >= 0) board().setBrightness(board().brightness(), BrightnessRequest::Lamp, false);
+  lamp_pending = false;
+  board().setBrightness(25, BrightnessRequest::Lamp, false);
   lamp_name_until = millis() + 1500;
 }
 
 static void lampExit()
 {
-  if (board().brightness() >= 0) board().setBrightness(board().brightness(), BrightnessRequest::Restore, false);
+  lamp_pending = false;
+  board().setBrightness(board().brightness(), BrightnessRequest::Restore, false);
+}
+
+// Also resolve an expired first tap if another release arrives before the next tick.
+static bool lampAdvance()
+{
+  lamp_pending = false;
+  int level = board().requestedBrightness();
+  if (level == 100) {
+    Apps_Close();
+    return false;
+  }
+  board().setBrightness(level == 25 ? 50 : 100, BrightnessRequest::Lamp, true);
+  return true;
 }
 
 static void lampTick()
 {
-  if (lamp_name_until && (int32_t)(millis() - lamp_name_until) >= 0) {
+  uint32_t now = millis();
+  if (lamp_pending && now - lamp_tap_ms >= LAMP_PAIR_MS && !lampAdvance()) return;
+  if (lamp_name_until && (int32_t)(now - lamp_name_until) >= 0) {
     lamp_name_until = 0;
     state.dirty = true;
   }
@@ -714,20 +736,18 @@ static void lampTick()
 
 static bool lampGesture(Gesture g, int, int)
 {
-  int b = board().requestedBrightness();
-  switch (g) {
-    case Gesture::Tap:
-      lamp_idx = (lamp_idx + 1) % LAMP_COUNT;
-      lamp_name_until = millis() + 1500;
-      return true;
-    case Gesture::SwipeUp:
-      if (b >= 0) board().setBrightness(min(100, (b / 10 + 1) * 10), BrightnessRequest::Lamp, true);
-      return true;
-    case Gesture::SwipeDown:
-      if (b >= 0) board().setBrightness(max(5, (b + 9) / 10 * 10 - 10), BrightnessRequest::Lamp, true);
-      return true;
-    default: return true;
+  if (g != Gesture::Tap) return true;
+  uint32_t now = millis();
+  if (lamp_pending && now - lamp_tap_ms < LAMP_PAIR_MS) {
+    lamp_pending = false;
+    lamp_idx = (lamp_idx + 1) % LAMP_COUNT;
+    lamp_name_until = now + 1500;
+  } else {
+    if (lamp_pending && !lampAdvance()) return true;
+    lamp_pending = true;
+    lamp_tap_ms = now;
   }
+  return true;
 }
 
 // hue 0..359 at full saturation and value

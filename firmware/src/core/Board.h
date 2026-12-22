@@ -58,6 +58,7 @@ class Board {
   virtual void setBrightness(int pct, BrightnessRequest request, bool show_level) {}  // show_level: the level overlay
   virtual int brightness() const { return -1; }
   virtual int requestedBrightness() const { return brightness(); }
+  virtual int effectiveBrightness() const { return displayOn() ? requestedBrightness() : 0; }
   virtual int appliedBrightness() const { return -1; }
   // Temporary dimming (night mode, low battery): the backlight follows min(pct, brightness) without touching the saved
   // level; pct -1 ends it. Manual changes can release caps. Boards without a

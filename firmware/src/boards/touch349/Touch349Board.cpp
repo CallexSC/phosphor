@@ -318,16 +318,28 @@ void Touch349Board::setBrightness(int pct, BrightnessRequest request, bool show_
 {
   int from = lightPct();
   pct = constrain(pct, BRIGHTNESS_MIN_PCT, 100);
-  dim_pct_ = brightness::policy.adjustment(pct, request != BrightnessRequest::Restore);
-  lamp_pct_ = request == BrightnessRequest::Lamp ? pct : -1;
+  if (request == BrightnessRequest::Lamp) {
+    if (lamp_pct_ < 0 && touching_) down_used_ = true;  // already down at remote entry
+    lamp_pct_ = pct;
+  } else {
+    if (request == BrightnessRequest::Restore) {
+      if (touching_) down_used_ = true;  // don't release into the next page
+      lamp_pct_ = -1;
+      level_until_ms_ = 0;
+    }
+    dim_pct_ = brightness::policy.adjustment(pct, request == BrightnessRequest::Manual);
+  }
   bool save = request == BrightnessRequest::Manual && brightness_pct_ != pct;
   if (save) brightness_pct_ = pct;
   if (display_on_) {
-    if (show_level) {
+    if (show_level && (lamp_pct_ < 0 || request == BrightnessRequest::Lamp)) {
       level_until_ms_ = millis() + LEVEL_SHOW_MS;
       render(now());
     }
-    if (from != lightPct()) fadeBacklight(from, lightPct(), 90);
+    if (from != lightPct()) {
+      if (request == BrightnessRequest::Manual) fadeBacklight(from, lightPct(), 90);
+      else setDuty(lightPct());
+    }
   }
   if (!save) return;
   Preferences prefs;
@@ -341,7 +353,7 @@ void Touch349Board::setDim(int pct)
 {
   int from = lightPct();
   dim_pct_ = pct < 0 ? -1 : constrain(pct, BRIGHTNESS_MIN_PCT, 100);
-  if (display_on_) fadeBacklight(from, lightPct(), 400);
+  if (display_on_ && lamp_pct_ < 0) fadeBacklight(from, lightPct(), 400);
 }
 
 void Touch349Board::isolateContact()
@@ -465,6 +477,7 @@ void Touch349Board::setDisplayOn(bool on)
   fadeBacklight(lightPct(), 0, 100);
   setDuty(0);
   display_on_ = false;
+  if (lamp_pct_ >= 0) Apps_Close();
 }
 
 // PWR held: dark screen, then the battery latch opens. On battery the board is off once PWR is let go; on USB it keeps
@@ -473,7 +486,7 @@ void Touch349Board::powerOff()
 {
   wake_.shutdown(millis());
   Radio_Drain();
-  if (Apps_Active()) Apps_Close();
+  if (Apps_Active() && lamp_pct_ < 0) Apps_Close();  // Lamp exits after dark
   setDisplayOn(false);
   setPowerLatch(false);
   touch_x0_ = touch_x_ = -1000;
@@ -754,7 +767,7 @@ void Touch349Board::trackGesture(bool down, int x, int y, uint32_t now_ms)
       // The edge owns cancelled vertical drags too.
     } else if (abs(dy) >= VSWIPE_MIN_PX && abs(dy) > abs(dx)) {
       Gadget_Gesture(dy < 0 ? Gesture::SwipeUp : Gesture::SwipeDown, touch_x0_, touch_y0_);
-    } else {
+    } else if (lamp_pct_ < 0 || touch_travel_ < 20) {
       Gadget_Gesture(Gesture::Tap, touch_x0_, touch_y0_);
     }
   }

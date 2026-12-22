@@ -63,6 +63,7 @@ class Touch349Board : public Board {
   void setBrightness(int pct, BrightnessRequest request, bool show_level) override;
   int brightness() const override { return brightness_pct_; }
   int requestedBrightness() const override { return lamp_pct_ < 0 ? brightness_pct_ : lamp_pct_; }
+  int effectiveBrightness() const override { return display_on_ ? lightPct() : 0; }
   int appliedBrightness() const override { return applied_pct_; }
   void setDim(int pct) override;
   int dimLevel() const override { return dim_pct_; }
@@ -138,7 +139,7 @@ class Touch349Board : public Board {
   int8_t lamp_pct_ = -1;
   uint8_t applied_pct_ = 0;  // last command, including fade steps
   int dim_pct_ = -1;         // temporary dimming on top of it, -1 = none
-  int lightPct() const { return dim_pct_ >= 0 ? min(dim_pct_, requestedBrightness()) : requestedBrightness(); }
+  int lightPct() const { return lamp_pct_ >= 0 || dim_pct_ < 0 ? requestedBrightness() : min(dim_pct_, brightness_pct_); }
   int brightness_pct_ = 78;  // the factory duty (200 of 255) until someone sets it; kept across restarts
 
   bool display_on_ = true;

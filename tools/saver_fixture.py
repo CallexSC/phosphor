@@ -39,6 +39,8 @@ def run_saver(root, work, args, body):
     assert "gameTime::display(on);" in part("../Touch349Board.cpp")
     assert "setBrightness(pct, BrightnessRequest::Manual, true)" in part("../../../core/net.cpp")
     assert "BrightnessRequest::Manual" in ui("case BRIGHT: {", "case TIME_ZONE:")
+    assert "if (lamp_pct_ >= 0) Apps_Close();" in part("../Touch349Board.cpp", "void Touch349Board::setDisplayOn", "// PWR held")
+    assert "a == &APP_LAMP && !board().displayOn()" in part("Apps.cpp")
     prod = [
         part("../../../core/state.h", "enum class Mode", "struct DeviceState"),
         "struct { Mode mode; bool dirty; uint32_t mode_until_ms; String name;",
@@ -147,7 +149,7 @@ def run_saver(root, work, args, body):
         part("../../../core/net.cpp", "      int pct = 0;", "      board().setBrightness(pct,").replace(
             'server.send(400, "text/plain", "expected 5..100\\n");', ""),
         "setBrightness(pct, BrightnessRequest::Manual, true);}",
-        part("ToolApps.cpp", "static uint32_t lamp_name_until", "static void lampTick").replace("board().setBrightness","setBrightness"),
+        part("ToolApps.cpp", "struct LampColor", "// hue 0..359").replace("board().setBrightness","setBrightness"),
         part("../Touch349Board.cpp","void Touch349Board::isolateContact","void Touch349Board::tick").replace("Touch349Board::",""),
         part("../Touch349Board.cpp","void Touch349Board::checkButtons","// A tap on the glass").replace("Touch349Board::",""),
         "void Gadget_Tick(const DateTime& now){",
