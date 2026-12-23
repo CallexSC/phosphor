@@ -1,0 +1,23 @@
+PHOSPHOR / CHRISTMAS MAGIC 2026 - SOURCE & LICENSE
+
+Original project: https://github.com/melihkoray/phosphor
+Christmas fork: https://github.com/CallexSC/phosphor
+Exact firmware commit: 7134d858b3adf13ff285afb1412578ae2b5eb2f9
+Source reference:
+https://github.com/CallexSC/phosphor/tree/7134d858b3adf13ff285afb1412578ae2b5eb2f9
+
+The firmware project is GPL-3.0. See LICENSE.txt and the original source
+notices in the accompanying source archive. The archive is a Git export of
+the tracked firmware, vendored libraries, ordinary assets and build scripts
+at the exact commit. No repository history, development records, credentials,
+service terminal or local raw startup artwork is provided.
+
+The supplied private gift asset binary contains locally prepared cosmetic
+content whose wider redistribution rights have not been established. A
+source-only rebuild without those private local inputs will not reproduce
+that asset binary byte for byte. Preserve the supplied original binary.
+The firmware code and its ordinary tracked assets retain their respective
+licenses, including the original project copyright and notices.
+
+Neither the source archive nor the firmware needs to be built to follow
+the update guide. The original signed manifests are retained unchanged.

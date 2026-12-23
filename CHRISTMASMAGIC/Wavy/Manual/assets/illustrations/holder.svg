@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="420" viewBox="0 0 1000 420" role="img" aria-labelledby="title desc">
+  <title id="title">Battery holder polarity matching reference</title>
+  <desc id="desc">Two schematic terminal details show a positive cell terminal matching the holder's actual plus mark, and a negative cell terminal matching its actual minus mark. This drawing does not identify which end is left or right in the enclosure.</desc>
+  <rect x="1" y="1" width="998" height="418" rx="18" fill="#081611" stroke="#326b56" stroke-width="2"/>
+  <g font-family="Arial,sans-serif" fill="#b9e8d0">
+    <text x="35" y="47" font-size="25" font-weight="bold">CASE A / INTERNAL BATTERY HOLDER</text>
+    <text x="35" y="77" font-size="17" fill="#91ae9e">Polarity-matching detail — not an installed-orientation drawing</text>
+  </g>
+  <g stroke="#76b69b" stroke-width="3" fill="#16352b">
+    <rect x="48" y="112" width="430" height="206" rx="14"/>
+    <rect x="522" y="112" width="430" height="206" rx="14"/>
+    <rect x="78" y="147" width="118" height="136" rx="9" stroke-dasharray="8 5"/>
+    <rect x="552" y="147" width="118" height="136" rx="9" stroke-dasharray="8 5"/>
+    <circle cx="360" cy="214" r="63" fill="#263e35"/>
+    <circle cx="360" cy="214" r="48" fill="#081611" stroke="#e9b86d"/>
+    <circle cx="360" cy="214" r="31" fill="#bcc5ba"/>
+    <circle cx="834" cy="214" r="63" fill="#263e35"/>
+    <circle cx="834" cy="214" r="51" fill="#aebdb4"/>
+  </g>
+  <g font-family="Arial,sans-serif" text-anchor="middle" fill="#e1fff0">
+    <text x="137" y="181" font-size="15">Actual holder</text><text x="137" y="238" font-size="58" font-weight="bold">+</text><text x="137" y="267" font-size="15">marking</text>
+    <text x="611" y="181" font-size="15">Actual holder</text><text x="611" y="238" font-size="58" font-weight="bold">−</text><text x="611" y="267" font-size="15">marking</text>
+    <text x="360" y="298" font-size="18">Cell + terminal</text>
+    <text x="834" y="298" font-size="18">Cell − terminal</text>
+  </g>
+  <g stroke="#e8c278" stroke-width="3" fill="none">
+    <path d="M207 214H285m-9-8 9 8-9 8"/>
+    <path d="M681 214H759m-9-8 9 8-9 8"/>
+  </g>
+  <g font-family="Arial,sans-serif" fill="#e8c278" font-size="18" text-anchor="middle">
+    <text x="500" y="355">Match each end to its actual marked contact. Never infer position from this diagram.</text>
+    <text x="500" y="385">If either marking is unclear, stop. Do not force or pry the cell.</text>
+  </g>
+</svg>

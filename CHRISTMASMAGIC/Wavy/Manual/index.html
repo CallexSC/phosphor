@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Phosphor Christmas Magic 2026 offline owner’s handbook"><title>Phosphor — Christmas Magic Owner’s Handbook</title><link rel="stylesheet" href="assets/styles/manual.css"></head><body id="top"><a class="skip" href="#content">Skip to content</a><header class="mast"><a class="brand" href="#top">PHOSPHOR<small>CHRISTMAS MAGIC / 2026</small></a><div class="mastlinks"><span class="version mono">v2.0.3-126-g7134d85</span><a href="#content">Contents</a><a href="#top">Top</a></div></header><div class="layout"><aside class="sidebar" aria-label="Chapter navigation"><h2>Find a chapter</h2><label class="searchlabel" for="search">Search the handbook</label><input id="search" type="search" placeholder="Try battery, radio…" disabled><div id="results" class="searchresults" aria-live="polite" hidden></div><noscript><p>Search needs JavaScript; use your browser’s Find (Ctrl+F).</p></noscript><h2>Contents</h2><nav aria-label="Chapters"><ol class="toc"><li><a href="#welcome-to-phosphor"><span class="num">01</span><span>Welcome to Phosphor</span></a></li><li><a href="#hardware-battery"><span class="num">02</span><span>Hardware &amp; battery</span></a></li><li><a href="#getting-started"><span class="num">03</span><span>Getting started</span></a></li><li><a href="#controls-navigation"><span class="num">04</span><span>Controls &amp; navigation</span></a></li><li><a href="#clock-weather"><span class="num">05</span><span>Clock &amp; weather</span></a></li><li><a href="#md-349-digital-audio-system"><span class="num">06</span><span>MD-349 · Digital audio system</span></a></li><li><a href="#internet-radio"><span class="num">07</span><span>Internet radio</span></a></li><li><a href="#agenda-personal-organizer"><span class="num">08</span><span>Agenda · Personal organizer</span></a></li><li><a href="#ambient-worlds-automatic-screensaver"><span class="num">09</span><span>Ambient worlds &amp; automatic screensaver</span></a></li><li><a href="#timers-tools-games"><span class="num">10</span><span>Timers, tools &amp; games</span></a></li><li><a href="#complete-settings-reference"><span class="num">11</span><span>Complete Settings reference</span></a></li><li><a href="#power-management"><span class="num">12</span><span>Power management</span></a></li><li><a href="#offline-operation-storage"><span class="num">13</span><span>Offline operation &amp; storage</span></a></li><li><a href="#care-maintenance"><span class="num">14</span><span>Care &amp; maintenance</span></a></li><li><a href="#firmware-updates-recovery"><span class="num">15</span><span>Firmware updates &amp; recovery</span></a></li><li><a href="#troubleshooting"><span class="num">16</span><span>Troubleshooting</span></a></li><li><a href="#technical-reference-acknowledgements"><span class="num">17</span><span>Technical reference &amp; acknowledgements</span></a></li></ol></nav><span class="version mono">RC1 · OWNER’S EDITION<br>Offline · English</span></aside><main class="main" id="content"><section class="chapter" id="welcome-to-phosphor" aria-labelledby="welcome-to-phosphor-title"><header class="chapterhead"><div class="eyebrow">Chapter 01 / 17</div><h1 id="welcome-to-phosphor-title">Welcome to Phosphor</h1><div class="rule"></div></header><p><strong>Christmas Magic 2026 · Owner's handbook</strong></p>
+<p>Robin, welcome to your little desk companion. Wavy brings together a retro electronic clock, weather station, digital music deck, internet radio, pocket organizer, tiny animated worlds and a few things to play with. It is designed to work locally, without a cloud account or subscription. Set it up the way you like; hide anything you don't use.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/vfd_clock.png" class="theme-tab" aria-current="true" data-alt="One device, four visual personalities. Choose a theme to compare authentic clock captures. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_clock.png" class="theme-tab" aria-current="false" data-alt="One device, four visual personalities. Choose a theme to compare authentic clock captures. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_clock.png" class="theme-tab" aria-current="false" data-alt="One device, four visual personalities. Choose a theme to compare authentic clock captures. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_clock.png" class="theme-tab" aria-current="false" data-alt="One device, four visual personalities. Choose a theme to compare authentic clock captures. (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/vfd_clock.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_clock.png" alt="One device, four visual personalities. Choose a theme to compare authentic clock captures. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>One device, four visual personalities. Choose a theme to compare authentic clock captures.</figcaption></figure><p><strong>Your release:</strong> Christmas-2026-RC1 · firmware <code>v2.0.3-126-g7134d85</code>. This manual covers that exact release, not older software that may still be on Wavy. To update, start with the firmware chapter. You needn't update just to read the manual.</p>
+<blockquote>
+<p><strong>Before connecting to Wi-Fi:</strong> This personal Christmas build stores Wi-Fi profiles and Agenda records without at-rest encryption. The local browser interface is HTTP, not HTTPS. Secure Boot and flash encryption are disabled. Use a separate guest network with disposable credentials, avoid sensitive appointments, and do not give strangers physical access. The swipe lock is an input guard, not a password or data protection. Full backups can contain private or previously deleted information; never upload or share them.</p>
+</blockquote>
+<h2 id="welcome-to-phosphor-how-to-use-this-handbook">How to use this handbook</h2>
+<p>Use the chapter navigation or search above. Each chapter has stable links and previous/next navigation. Screenshots are actual 640 × 172 firmware-renderer images generated for this RC1 with simulated, fictional data and peripherals; they illustrate the interface, not new hardware or networking tests. Select a theme where available and open any screenshot for its full native image. Real time, radio metadata, battery percentages, names and appointments will differ. No network connection is necessary to read, browse, print or search this manual. Without JavaScript, the text and links still work and screenshots remain individually viewable.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/startup_system_welcome.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/startup_system_welcome.png" alt="A calm greeting, if the System presentation is selected. There are also a few things best discovered on the device itself." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>A calm greeting, if the System presentation is selected. There are also a few things best discovered on the device itself.</figcaption></figure><nav aria-label="Chapter 1 navigation"><a href="#hardware-battery"><small>Next</small>Hardware &amp; battery</a></nav></section><section class="chapter" id="hardware-battery" aria-labelledby="hardware-battery-title"><header class="chapterhead"><div class="eyebrow">Chapter 02 / 17</div><h1 id="hardware-battery-title">Hardware &amp; battery</h1><div class="rule"></div></header><p>Wavy is the Waveshare ESP32-S3-Touch-LCD-3.49 V2 in its Case A enclosure. The following reference drawings are illustrations based on the supplied assembled-device photographs, not dimensioned manufacturer drawings. The photographs depict the case style; its color and installed software may differ from yours. The similar rear PCB photo was not treated as an exact Rev1.1 drawing.</p>
+<figure class="illustration"><div class="screenlabel"><span>TECHNICAL ILLUSTRATION</span><span>SCHEMATIC · NTS</span></div><a class="diagram-link" href="assets/illustrations/hardware.svg" target="_blank" rel="noopener"><img loading="lazy" src="assets/illustrations/hardware.svg" alt="Exterior identification — front, button-side and rear perspective (schematic, not to scale). Refer to the physical markings on your own Wavy."></a><figcaption>Exterior identification — front, button-side and rear perspective (schematic, not to scale). Refer to the physical markings on your own Wavy.</figcaption></figure><table>
+<thead>
+<tr>
+<th>Identification</th>
+<th>Specification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model / board</td>
+<td>Waveshare ESP32-S3-Touch-LCD-3.49, V2, PCB Rev1.1, Case A</td>
+</tr>
+<tr>
+<td>Processor</td>
+<td>ESP32-S3, dual-core, revision v0.2</td>
+</tr>
+<tr>
+<td>Touch display</td>
+<td>3.49-inch capacitive IPS, landscape 640 × 172 pixels</td>
+</tr>
+<tr>
+<td>Flash / PSRAM</td>
+<td>16 MiB flash; 8 MiB embedded PSRAM</td>
+</tr>
+<tr>
+<td>Audio</td>
+<td>ES8311 codec, mono speaker; integrated microphones (not a recording feature in this release)</td>
+</tr>
+<tr>
+<td>Motion / time</td>
+<td>IMU with accelerometer and gyro hardware; firmware uses acceleration for motion interactions; RTC for retained time</td>
+</tr>
+<tr>
+<td>Connections</td>
+<td>USB-C data/power; microSD (TF) slot</td>
+</tr>
+<tr>
+<td>Battery</td>
+<td>Case A uses one compatible 18650 lithium-ion cell; 3.7 V nominal-class single-cell supply. Confirm replacement compatibility with the actual board/case and existing cell.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="hardware-battery-the-exterior">The exterior</h2>
+<p>The long glass face is the touchscreen. The side with the three buttons includes RESET, PWR and BOOT, with the USB-C connection at the end. Use the enclosure icons and rear label to distinguish the buttons. The opposite long side has the microSD slot. USB-C supplies power and is used for firmware maintenance. Do not insert or remove a card while it is being used; use the SD eject control first.</p>
+<p>The <strong>PWR</strong> button is used for power/visibility, <strong>BOOT</strong> for locking/waking and brightness, and <strong>RESET</strong> for a hardware restart if required. Reset is not a factory reset. During ordinary firmware updating do not use BOOT/RESET to enter download mode: esptool handles connection automatically.</p>
+<h2 id="hardware-battery-battery-polarity-read-before-replacing-a-cell">Battery polarity: read before replacing a cell</h2>
+<p>Your battery is already installed. Leave it installed unless replacement is genuinely necessary. The cell sits in the internal Case A battery holder, behind the enclosure. The actual holder has positive and negative markings. Do not rely on an illustration for which end is left or right when installed.</p>
+<figure class="illustration"><div class="screenlabel"><span>TECHNICAL ILLUSTRATION</span><span>SCHEMATIC · NTS</span></div><a class="diagram-link" href="assets/illustrations/battery.svg" target="_blank" rel="noopener"><img loading="lazy" src="assets/illustrations/battery.svg" alt="18650 cell anatomy. The positive contact is isolated from the metal can by the insulating ring; the negative end is the opposite terminal. Flat-top positive contacts may be almost flush."></a><figcaption>18650 cell anatomy. The positive contact is isolated from the metal can by the insulating ring; the negative end is the opposite terminal. Flat-top positive contacts may be almost flush.</figcaption></figure><figure class="illustration"><div class="screenlabel"><span>TECHNICAL ILLUSTRATION</span><span>SCHEMATIC · NTS</span></div><a class="diagram-link" href="assets/illustrations/holder.svg" target="_blank" rel="noopener"><img loading="lazy" src="assets/illustrations/holder.svg" alt="Safe matching of identified cell terminals to the actual holder markings. The diagram does not identify which end is left or right in Wavy."></a><figcaption>Safe matching of identified cell terminals to the actual holder markings. The diagram does not identify which end is left or right in Wavy.</figcaption></figure><p><strong>Match the + end to the + marking and the − end to the − marking in the actual holder.</strong> A positive terminal often has a raised central contact and an insulating ring, but a flat-top cell may have little or no raised button. Use its printed polarity and terminal construction, never the ability to fit as a test of polarity. If you cannot identify both the holder's markings and the cell's terminals with certainty, stop and ask for help.</p>
+<p>Use only a compatible, undamaged single 18650 lithium-ion cell of the appropriate voltage, terminal style and physical length specified for the Case A unit. The project lab used a Samsung INR18650-35E 3500 mAh cell; this is a reference, not a promise that every third-party 18650 or protected/button-top variant fits. Do not substitute other lithium chemistries, multiple cells, spacers, loose foil or adapters. Consult the manufacturer's specifications if in doubt.</p>
+<ul>
+<li>Disconnect USB, then fully shut Wavy down before opening the case or replacing the battery. Display-off alone is not shutdown.</li>
+<li>Inspect the wrap, positive insulating ring and terminals. Do not use a cell with damaged insulation, dents, swelling, corrosion, leakage, overheating or unusual odor.</li>
+<li>Never short the terminals, carry a loose cell alongside metal items, puncture it, bend it or reverse it. Never force it into the holder.</li>
+<li>A tightly fitted cell is not a reason to pry with a screwdriver, knife or other sharp/conductive tool. If it cannot be removed gently and safely, stop and ask a qualified person for help. Do not tear the wrapper.</li>
+<li>Charge with the device's intended USB-C power input and a suitable reputable USB supply in a dry, ventilated area away from heat and flammable materials. Do not charge a damaged or abnormal cell. If the device becomes unusually hot, disconnect power if safe and stop using it. Store away from moisture, direct sunlight and conductive objects.</li>
+</ul>
+<p>No exact charge current, full-charge time, charge termination indicator or guaranteed runtime is specified in this manual. Battery percentage and the lightning symbol are estimates, not direct charger telemetry.</p>
+<nav aria-label="Chapter 2 navigation"><a href="#welcome-to-phosphor"><small>Previous</small>Welcome to Phosphor</a><a href="#getting-started"><small>Next</small>Getting started</a></nav></section><section class="chapter" id="getting-started" aria-labelledby="getting-started-title"><header class="chapterhead"><div class="eyebrow">Chapter 03 / 17</div><h1 id="getting-started-title">Getting started</h1><div class="rule"></div></header><h2 id="getting-started-first-power-on">First power-on</h2>
+<ol>
+<li>With the battery installed, hold <strong>PWR</strong> for about three seconds to start on battery. USB connection can also power the board. If nothing happens, connect a known good USB-C cable and supply, allow charging, and retry. Do not repeatedly manipulate the battery.</li>
+<li>Enjoy the startup presentation. A tap skips it; the normal Clock page follows. There is no network prerequisite to opening the basic pages.</li>
+<li>Swipe left or right to explore. Open Settings from the lower edge with a deliberate upward swipe, or continue sideways until Settings appears.</li>
+<li>Choose <strong>Region → Language</strong> (English or Turkish), <strong>Date &amp; Time → Time Zone</strong>, and <strong>Region → City</strong> for weather. The clock's time zone is independent of the weather city.</li>
+<li>Connect Wi-Fi if desired. Set the date/time manually if you want to remain offline. Test the clock, volume and screen brightness. Hide pages you don't need in <strong>Pages → Enabled</strong>.</li>
+</ol>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_display_overview.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_display_overview.png" alt="Settings: select a category from the left-hand list. The descriptive right-hand panel is not a button until an actual item is open." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Settings: select a category from the left-hand list. The descriptive right-hand panel is not a button until an actual item is open.</figcaption></figure><h2 id="getting-started-connect-to-wi-fi-locally">Connect to Wi-Fi locally</h2>
+<p>Use Settings → Network → Wi-Fi. Tap the connection/status panel to manage networks. Select Nearby/Add network, wait for the scan, select the desired guest SSID, enter the password and submit. The keyboard provides case, numbers, symbols, delete and password visibility; hold/swipe gestures must not take you out of the editor. A slow or failed join shows a recoverable status. Only a successful candidate connection is saved; an incorrect password should not replace a working profile. Avoid sensitive network credentials on this build.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/wifi_networks.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/wifi_networks.png" alt="Nearby networks — choose the network you intend to use." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Nearby networks — choose the network you intend to use.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/wifi_password.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/wifi_password.png" alt="Password entry (synthetic example); check case and symbols before submitting." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Password entry (synthetic example); check case and symbols before submitting.</figcaption></figure><p>The device can save up to 16 profiles. Use Saved networks for profile selection, priority (0–9, 9 highest), auto-connect, editing and confirmed deletion; a manual hidden SSID entry is available. The manager reconnects eligible saved networks in the background without requiring internet for a local connection. Explicit Disconnect suppresses automatic retries until re-enabled/manual connection or restart; Disable turns Wi-Fi off and persists. A failed scan or join can be retried. Forget/Erase all in Wi-Fi settings is destructive to saved profiles; it is not the BOOT button's function.</p>
+<p>For unusual setup situations the Wi-Fi page offers a <strong>Phone setup AP</strong>: explicitly activate the temporary password-protected setup network, use the displayed details/QR on a trusted device and finish or cancel it. It is not automatically opened on boot or when Wi-Fi fails. The established AP has a five-minute meaningful inactivity timeout and a maximum 15-minute session; it shuts down on completion/cancel. USB Improv is an additional setup interface for supported hosts, not needed for normal use. No open fallback network is intended. If the setup fails, stay offline or retry from Settings instead of resetting firmware.</p>
+<h2 id="getting-started-time-weather-and-device-identity">Time, weather and device identity</h2>
+<p>Network time (NTP) sets time when the Internet is available. Without internet use Settings → Date &amp; Time → Set Time to enter local date/time and confirm. See the Clock chapter for retained/unset status and daylight-saving transitions. Choose the appropriate time zone separately, for example Brussels or Berlin. For weather choose the actual city, not necessarily the nearest time-zone city. A weather response never changes the clock zone. The City panel can perform an explicit IP estimate, which may be inaccurate; confirm only if correct. For custom coordinates use the local browser settings described below.</p>
+<p>Set Settings → Personal → Device Name to personalize the device. Restart manually if the local network hostname needs to reflect a newly saved name. A display-name change is not a firmware update.</p>
+<nav aria-label="Chapter 3 navigation"><a href="#hardware-battery"><small>Previous</small>Hardware &amp; battery</a><a href="#controls-navigation"><small>Next</small>Controls &amp; navigation</a></nav></section><section class="chapter" id="controls-navigation" aria-labelledby="controls-navigation-title"><header class="chapterhead"><div class="eyebrow">Chapter 04 / 17</div><h1 id="controls-navigation-title">Controls &amp; navigation</h1><div class="rule"></div></header><h2 id="controls-navigation-the-page-ring">The page ring</h2>
+<p>The visible pages form a circular sequence: <strong>Clock → Radio → MD-349 → Agenda → Weather → Timer → Focus → Hourglass → Fish Tank → Snow → Fireplace → Lighthouse → Ship → Lava Lamp → Tools → Play → Settings → Clock.</strong> Swipe sideways to move through enabled pages. Clock and Settings remain available. Disabled pages are skipped; they are not uninstalled.</p>
+<figure class="illustration"><div class="screenlabel"><span>TECHNICAL ILLUSTRATION</span><span>SCHEMATIC · NTS</span></div><a class="diagram-link" href="assets/illustrations/gestures.svg" target="_blank" rel="noopener"><img loading="lazy" src="assets/illustrations/gestures.svg" alt="Use gentle, deliberate finger gestures. Start edge shortcuts on the indicated edge, not in the middle of the display."></a><figcaption>Use gentle, deliberate finger gestures. Start edge shortcuts on the indicated edge, not in the middle of the display.</figcaption></figure><table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Meaning in normal operation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tap</td>
+<td>Select or activate the item under your finger; exact action depends on page.</td>
+</tr>
+<tr>
+<td>Hold</td>
+<td>Secondary action, e.g. change a visualization, reset a timer, toggle a setting. Avoid dragging while holding.</td>
+</tr>
+<tr>
+<td>Swipe left/right</td>
+<td>Move through the page ring, or return to Tools/Play from a sub-app. Games can reserve swipes during play.</td>
+</tr>
+<tr>
+<td>Swipe up/down away from an edge</td>
+<td>Volume on ordinary pages; lists, Agenda and editors can consume this instead.</td>
+</tr>
+<tr>
+<td>Upward swipe from the bottom 16 pixels</td>
+<td>Open Settings from an eligible normal page; use substantial travel.</td>
+</tr>
+<tr>
+<td>Downward swipe from the top 16 pixels</td>
+<td>Return to the originating page when Settings was opened via the shortcut. Complete/cancel any modal edit first.</td>
+</tr>
+<tr>
+<td>Tap active screensaver/startup</td>
+<td>Dismiss it; the entire gesture is consumed so no underlying action is intended.</td>
+</tr>
+</tbody>
+</table>
+<p>Horizontal movement takes precedence over an edge gesture. Slow, gentle edge swipes (often near the left side) work better than a short flick. Agenda, active games/tools, previews, lock screens, alerts, confirmations and keyboards own their interaction; finish/cancel those or return to an ordinary page before using the Settings shortcut. The Settings item list scrolls vertically or through row stepping, with Back to the parent category. In an ordinary Settings page opened via the ring, swipe sideways to leave.</p>
+<h2 id="controls-navigation-the-physical-buttons">The physical buttons</h2>
+<table>
+<thead>
+<tr>
+<th>Button</th>
+<th>Tap / short action</th>
+<th>Hold or double action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BOOT</td>
+<td>On an ordinary lit page: lock and darken. From darkness: wake to lock. In brightness panel: close. Acknowledge an active timer/alarm first.</td>
+<td>Hold ~3 s: interactive brightness panel when applicable. Optional double-click from dark or visible lock: unlock if enabled. No Wi-Fi reset action.</td>
+</tr>
+<tr>
+<td>PWR</td>
+<td>Toggle screen on/off, or acknowledge active timer/alarm first.</td>
+<td>Hold ~3 s to request actual shutdown; on battery hold to start. USB may keep the system powered.</td>
+</tr>
+<tr>
+<td>RESET</td>
+<td>Hardware restart. Only use when a normal restart is necessary; can interrupt writes/audio.</td>
+<td>No normal Phosphor long action documented.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/lock_locked.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/lock_locked.png" alt="The swipe guard: wake to this view, then drag the handle from left toward the far right and release." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>The swipe guard: wake to this view, then drag the handle from left toward the far right and release.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/brightness_boot_slider.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/brightness_boot_slider.png" alt="BOOT hold: use the brightness slider, then release to apply. DONE, BOOT tap or inactivity closes it." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>BOOT hold: use the brightness slider, then release to apply. DONE, BOOT tap or inactivity closes it.</figcaption></figure><p>The lock is not a PIN or password. A completed swipe must travel substantially across the display; an incomplete one slides back. Settings → Personal → Lock Screen enables/disables BOOT double-click unlock and sets automatic locking. Automatic delays include 30 seconds; 1, 2, 5, 10, 15 and 30 minutes. By default auto-lock is off. When locked, background playback and timekeeping can continue; alarms/timers still take priority. Wake, acknowledge an alert and the original lock context returns where appropriate. Restart starts normally, not locked. The physical BOOT switch can occasionally miss very short presses; try a deliberate short press rather than pressing harder.</p>
+<nav aria-label="Chapter 4 navigation"><a href="#getting-started"><small>Previous</small>Getting started</a><a href="#clock-weather"><small>Next</small>Clock &amp; weather</a></nav></section><section class="chapter" id="clock-weather" aria-labelledby="clock-weather-title"><header class="chapterhead"><div class="eyebrow">Chapter 05 / 17</div><h1 id="clock-weather-title">Clock &amp; weather</h1><div class="rule"></div></header><h2 id="clock-weather-clock-and-daily-alarm">Clock and daily alarm</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/vfd_clock_12h.png" class="theme-tab" aria-current="true" data-alt="The 12-hour clock format includes the alarm&#x27;s AM/PM context. Set 12/24 hour in Date &amp; Time → Clock. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_clock_12h.png" class="theme-tab" aria-current="false" data-alt="The 12-hour clock format includes the alarm&#x27;s AM/PM context. Set 12/24 hour in Date &amp; Time → Clock. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_clock_12h.png" class="theme-tab" aria-current="false" data-alt="The 12-hour clock format includes the alarm&#x27;s AM/PM context. Set 12/24 hour in Date &amp; Time → Clock. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_clock_12h.png" class="theme-tab" aria-current="false" data-alt="The 12-hour clock format includes the alarm&#x27;s AM/PM context. Set 12/24 hour in Date &amp; Time → Clock. (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/vfd_clock_12h.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_clock_12h.png" alt="The 12-hour clock format includes the alarm&#x27;s AM/PM context. Set 12/24 hour in Date &amp; Time → Clock. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>The 12-hour clock format includes the alarm&#x27;s AM/PM context. Set 12/24 hour in Date &amp; Time → Clock.</figcaption></figure><p>Clock displays current time, date, battery estimate, alarm and relevant status. Tap the alarm bell or hold the clock to toggle the alarm; tap the alarm hours to advance one hour and minutes to advance five minutes. Hours cycle through the day even in 12-hour display. Confirm AM/PM carefully. An alarm is one daily scheduled time, not an Agenda reminder or a calendar recurrence editor. It needs a valid clock. When it rings, tap to acknowledge, or use BOOT/PWR. Scheduled duplicate firing within the same local minute is suppressed; changing to a different due minute can ring again. There is no catch-up for a skipped time and no general snooze/weekday scheduler. The alarm can wake a dark or locked screen; a radio wake can take over MD-349 without resuming the old track automatically. If radio cannot play, the alarm has tone fallback. Test with a nearby time before relying on it; use an independent alarm for important commitments.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/vfd_clock_ringing.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_clock_ringing.png" alt="Alarm active; acknowledge before continuing normal navigation." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Alarm active; acknowledge before continuing normal navigation.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/clock_unset.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/clock_unset.png" alt="If time is unset, synchronise or set it manually. Never assume a plausible but unverified date is trustworthy." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>If time is unset, synchronise or set it manually. Never assume a plausible but unverified date is trustworthy.</figcaption></figure><h2 id="clock-weather-clock-sources-and-daylight-saving">Clock sources and daylight saving</h2>
+<p>Time is kept as UTC internally with verified RTC retention, converted using your selected local time-zone rule. Network synchronization is optional once valid time exists; an RTC-retained time is not freshly synchronized and may drift. Settings → Date &amp; Time → Set Time shows status and allows editing the local date/time, review and confirmation. A skipped DST hour cannot be entered; a repeated hour may need an explicit occurrence choice. Use the retained-clock forget operation only for deliberate recovery/rollback when prompted, not every restart. Forgetting the RTC makes trusted time unavailable until manual set or network sync.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_date_time_set_time_edit.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_date_time_set_time_edit.png" alt="Adjust the local date and time using the step controls, then review and confirm." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Adjust the local date and time using the step controls, then review and confirm.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_date_time_time_zone.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_date_time_time_zone.png" alt="Pick the local time zone; select a rule-bearing city or a clearly labeled fixed offset as appropriate." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Pick the local time zone; select a rule-bearing city or a clearly labeled fixed offset as appropriate.</figcaption></figure><h2 id="clock-weather-weather">Weather</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/vfd_weather_clouds.png" class="theme-tab" aria-current="true" data-alt="Weather presentation in four themes. Forecasts and city data require internet access. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_weather_clouds.png" class="theme-tab" aria-current="false" data-alt="Weather presentation in four themes. Forecasts and city data require internet access. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_weather_clouds.png" class="theme-tab" aria-current="false" data-alt="Weather presentation in four themes. Forecasts and city data require internet access. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_weather_clouds.png" class="theme-tab" aria-current="false" data-alt="Weather presentation in four themes. Forecasts and city data require internet access. (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/vfd_weather_clouds.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_weather_clouds.png" alt="Weather presentation in four themes. Forecasts and city data require internet access. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Weather presentation in four themes. Forecasts and city data require internet access.</figcaption></figure><p>Weather shows the configured location's conditions and forecast where available. Select Region → City, choose a preset and tap the name to save, or explicitly request IP lookup then review the result. A custom LAN setting allows manual coordinates, label and supported online lookup. Temperature units are Celsius or Fahrenheit. A failed or offline cold boot can show unavailable/waiting weather; a previously fetched sample can remain until refresh. Weather refreshes in the background, normally on a roughly 20-minute cycle, with shorter retries after failures. It does not update the clock time zone. Tap relevant weather information to inspect the available forecast view. Forecasts are not emergency alerts or a substitute for official weather warnings.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/vfd_weather_forecast.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_weather_forecast.png" alt="Forecast view: weather samples reflect the selected location, not the clock&#x27;s time-zone preset." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Forecast view: weather samples reflect the selected location, not the clock&#x27;s time-zone preset.</figcaption></figure><nav aria-label="Chapter 5 navigation"><a href="#controls-navigation"><small>Previous</small>Controls &amp; navigation</a><a href="#md-349-digital-audio-system"><small>Next</small>MD-349 · Digital audio system</a></nav></section><section class="chapter" id="md-349-digital-audio-system" aria-labelledby="md-349-digital-audio-system-title"><header class="chapterhead"><div class="eyebrow">Chapter 06 / 17</div><h1 id="md-349-digital-audio-system-title">MD-349 · Digital audio system</h1><div class="rule"></div></header><p>MD-349 plays music from microSD entirely offline. It has a dedicated retro deck and separate three-row library browser. Sound is mono through the same speaker/engine used by Radio. Only one audio source plays at a time; opening another page does not itself stop playback.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_playing.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_playing.png" alt="The deck displays track name, position, mode, progress/duration where available, volume, audio format and analyzer." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>The deck displays track name, position, mode, progress/duration where available, volume, audio format and analyzer.</figcaption></figure><h2 id="md-349-digital-audio-system-prepare-a-card">Prepare a card</h2>
+<p>Use a compatible microSD card with a readable FAT filesystem (FAT32 is a practical choice for a normal 32 GB card). Back up the card before any formatting on a PC. Wavy does not format it automatically. Copy ordinary supported audio files into the root or folders, e.g. Music/Artist/Album. No sync service or special media software is required. Eject from Windows before inserting it into a powered-down Wavy or an explicitly safe-to-remove device. If the card is not found, use the SD controls to mount/retry.</p>
+<table>
+<thead>
+<tr>
+<th>Media</th>
+<th>Support</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MP3</td>
+<td>Main supported format. Unprotected conventional MP3 is the easiest choice.</td>
+</tr>
+<tr>
+<td>AAC</td>
+<td>ADTS AAC (.aac); common compatible streams/files.</td>
+</tr>
+<tr>
+<td>M4A</td>
+<td>Unprotected AAC in supported M4A containers; unusual atoms, DRM or other encodings may fail. Apple Voice Memos M4A was observed to fail on an earlier checkpoint; convert a copy to MP3 if necessary.</td>
+</tr>
+<tr>
+<td>WAV</td>
+<td>Supported PCM WAV (8/16-bit, mono/stereo input down to mono playback). Not every WAV encoding.</td>
+</tr>
+<tr>
+<td>FLAC, Opus, Vorbis, DRM</td>
+<td>Not supported in this build.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="md-349-digital-audio-system-library-and-play-all">Library and PLAY ALL</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_library_root.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_library_root.png" alt="Library root; tap folders to descend or select a track. The three-row listing scrolls with the arrows." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Library root; tap folders to descend or select a track. The three-row listing scrolls with the arrows.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_library_nested.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_library_nested.png" alt="Nested folder view. Use Parent/Root to go back without losing the running track; PLAY ALL includes playable descendants of the selected folder." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Nested folder view. Use Parent/Root to go back without losing the running track; PLAY ALL includes playable descendants of the selected folder.</figcaption></figure><p>Tap <strong>LIBRARY</strong> to open the browser. Root goes to the card's top level; Parent goes one folder up and restores the former window. Use arrows to step the three visible rows. A track tap cues or selects it according to the current deck state; PLAY ALL builds a recursive queue from the currently open folder. This is different from selecting an individual file, and it does not require updating the index first. The active track is highlighted if present in the visible listing. Return to Player to see the transport. Browsing alone does not interrupt an active queue. Session folder and scroll position persist during page navigation, not across card changes or every restart.</p>
+<p>Library Create/Update/Rebuild actions maintain a portable index on the card; the music files remain authoritative. Update discovers changes, Rebuild makes a fresh index. Stop local playback before mutations, wait for indexing and avoid removing the card. Cancel if needed: the prior valid index is retained where recovery succeeds. Missing, invalid or empty index does not mean your files were deleted. Browse live folders independently, including read-only cards where possible. No library is required for basic card use.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_library_options.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_library_options.png" alt="Library maintenance options. Indexing and playback are different operations." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Library maintenance options. Indexing and playback are different operations.</figcaption></figure><p>Recursive PLAY ALL limits: up to 8 directory levels from root, 239 path bytes, 50,000 examined entries and 10,000 playable tracks, subject to runtime resources. Hidden/system and unsupported files are skipped. A limit, memory or scan error rejects the candidate rather than silently truncating the queue. Try a smaller or shallower folder. Replacing a huge queue can use substantial PSRAM; maximum-size physical performance is not established.</p>
+<h2 id="md-349-digital-audio-system-playback-controls">Playback controls</h2>
+<p>Tap Play/Pause to start or resume; tap Stop to end the current playback. Previous/Next changes tracks (skipping directory rows during playing or paused transport; a paused skip cues the new track from its beginning). Change volume with the on-screen controls or ordinary vertical swipes. The mode selector cycles sequential playback, repeat one, repeat all/scope and shuffle; the on-screen mode indicates the active choice. A compatible track's EOF advances automatically in sequence. Progress may show dashes when duration is unknown. Track filename is the reliable title fallback; advanced tags or album artwork are not guaranteed. Controls may briefly show Busy while the shared audio/storage owner completes a request.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_paused.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_paused.png" alt="Paused playback preserves the current file until selection/stop/other-source takeover." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Paused playback preserves the current file until selection/stop/other-source takeover.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_repeat_one.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_repeat_one.png" alt="Repeat mode is shown on the deck; select the mode that matches the listening session." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Repeat mode is shown on the deck; select the mode that matches the listening session.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_invalid.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_invalid.png" alt="Invalid track: the file may be corrupt, unsupported or have an unusual container. Try a known-good MP3 or convert a copy on a PC." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Invalid track: the file may be corrupt, unsupported or have an unusual container. Try a known-good MP3 or convert a copy on a PC.</figcaption></figure><p>Switch to other pages or an automatic saver without stopping the current track. Explicit radio play replaces the MD stream; radio stop does not stop local playback. Conversely selecting a local track can take over the radio. An alarm may acquire the radio. No automatic replay after eject, remount or failed new collection.</p>
+<h2 id="md-349-digital-audio-system-eject-mount-and-errors">Eject, mount and errors</h2>
+<p>Tap the storage/SD control from MD-349 or Settings → Storage → SD Card. Choose Eject, confirm, then wait for <strong>SAFE TO REMOVE</strong> before physically removing the card. Eject stops local playback, closes files/indexing and unmounts; a delayed or failed eject is not safe-to-remove. A deliberately ejected card stays unmounted until explicitly mounted. After insertion choose Mount and confirm. Do not remove while indexing, ejecting, mounting or reading.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_safe.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_safe.png" alt="SAFE: it is now safe to remove the card after successful teardown." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>SAFE: it is now safe to remove the card after successful teardown.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_no_card.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_no_card.png" alt="NO CARD: tap and confirm the player restart/retry; this reinitializes MD-349/storage, not the entire Wavy." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>NO CARD: tap and confirm the player restart/retry; this reinitializes MD-349/storage, not the entire Wavy.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/md349_library_unavailable.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/md349_library_unavailable.png" alt="Library unavailable: use Retry or return to Player; existing playback need not be stopped merely to retry the library." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Library unavailable: use Retry or return to Player; existing playback need not be stopped merely to retry the library.</figcaption></figure><p>CARD ERROR / NO TRACKS / EMPTY / MISSING TRACK / READ FAILED have different causes. Check safe insertion, card format and a known-good file, retry or remount. A card removal or fault stops local reads; an uncertain teardown can require a normal restart. Do not format a card just because MD-349 reports an error.</p>
+<nav aria-label="Chapter 6 navigation"><a href="#clock-weather"><small>Previous</small>Clock &amp; weather</a><a href="#internet-radio"><small>Next</small>Internet radio</a></nav></section><section class="chapter" id="internet-radio" aria-labelledby="internet-radio-title"><header class="chapterhead"><div class="eyebrow">Chapter 07 / 17</div><h1 id="internet-radio-title">Internet radio</h1><div class="rule"></div></header><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/radio_bars.png" class="theme-tab" aria-current="true" data-alt="The Internet radio with its live-style display, shown in available theme captures (synthetic playback data). (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/radio_c64.png" class="theme-tab" aria-current="false" data-alt="The Internet radio with its live-style display, shown in available theme captures (synthetic playback data). (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/radio_amiga.png" class="theme-tab" aria-current="false" data-alt="The Internet radio with its live-style display, shown in available theme captures (synthetic playback data). (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/radio_atari.png" class="theme-tab" aria-current="false" data-alt="The Internet radio with its live-style display, shown in available theme captures (synthetic playback data). (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/radio_bars.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/radio_bars.png" alt="The Internet radio with its live-style display, shown in available theme captures (synthetic playback data). (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>The Internet radio with its live-style display, shown in available theme captures (synthetic playback data).</figcaption></figure><p>Connect to an Internet-capable Wi-Fi network. Tap the Radio display to play/stop, or tap a preset genre/group to start it. Repeated taps on that genre step through its stations. Default groups are 80S, SYNTH, 90S, CHILL, LOFI, JAZZ and TR90, with stations assigned to each. Custom station groups can be configured from the trusted LAN settings interface with direct stream URLs. Station availability changes independently of firmware. Only direct MP3 and AAC audio streams are supported; a normal web page, HLS playlist, Ogg/Opus stream or authenticated website cannot be treated as a supported direct stream. Connecting may take time; the firmware retries bounded failures. If NO SIGNAL/FAILED is shown, tap play or the station to retry, or select a different working station. Some preset endpoints can fail even with Wi-Fi connected. No broadcaster availability is guaranteed.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/radio_connecting.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/radio_connecting.png" alt="Connection in progress. Give it a moment; a failed connection does not imply a broken speaker." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Connection in progress. Give it a moment; a failed connection does not imply a broken speaker.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/radio_failed.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/radio_failed.png" alt="A failed stream; retry or select another station. Check Wi-Fi and internet before changing settings." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>A failed stream; retry or select another station. Check Wi-Fi and internet before changing settings.</figcaption></figure><h2 id="internet-radio-visualizations-and-dancers">Visualizations and dancers</h2>
+<p>Hold the equalizer area to cycle visualization styles (including bars, peaks, mirror, scope, VU, cassette and other provided looks); hold the dancer area to change the visual presentation where supported. The animation uses audio-derived tempo/levels, not literal stereo channels. Choose Settings → Personal → Radio Dancers and select Classic, Female, Male, Random, SLAY or Cat, then Save. A random choice holds for the listening session until playback intent ends; it does not jump on each track or frame. Cancel leaves the saved choice intact. Station titles and metadata depend on the stream; some offer none.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/radio_dancer_cat.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/radio_dancer_cat.png" alt="Cat dancer, one of the selectable styles." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Cat dancer, one of the selectable styles.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/radio_scope.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/radio_scope.png" alt="An alternative audio visualization. It is not a laboratory measurement." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>An alternative audio visualization. It is not a laboratory measurement.</figcaption></figure><p>Radio continues playing through ordinary page navigation, screensavers and display blanking. Return to Radio and stop when finished. Local playback, alarm ownership, network loss and shutdown can replace or end the stream; radio has live stop/reconnect, not a paused time-shift buffer. The same shared visualizer can reflect local music elsewhere. Volume changes apply to the shared output.</p>
+<nav aria-label="Chapter 7 navigation"><a href="#md-349-digital-audio-system"><small>Previous</small>MD-349 · Digital audio system</a><a href="#agenda-personal-organizer"><small>Next</small>Agenda · Personal organizer</a></nav></section><section class="chapter" id="agenda-personal-organizer" aria-labelledby="agenda-personal-organizer-title"><header class="chapterhead"><div class="eyebrow">Chapter 08 / 17</div><h1 id="agenda-personal-organizer-title">Agenda · Personal organizer</h1><div class="rule"></div></header><p>The Agenda is a local organizer with up to 16 appointments. It is not a cloud calendar or an independent appointment alarm system. The saved title uses printable ASCII, and dates/times are local civil times under the selected time zone. Use a valid clock before relying on the upcoming list. Records survive ordinary reboot and offline use; they are not encrypted, and logical deletion is not secure erasure.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/agenda_multiple.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/agenda_multiple.png" alt="The selected appointment is prominent; the next appointment appears below as a preview. Long selected titles scroll." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>The selected appointment is prominent; the next appointment appears below as a preview. Long selected titles scroll.</figcaption></figure><h2 id="agenda-personal-organizer-view-create-edit-and-delete">View, create, edit and delete</h2>
+<p>Use Prev/Next or vertical swipes to step by one, or tap the next preview. Open Manage to see all records, including past events. Choose New or select a row and Edit. In the shared form pick the title, enter text on the keyboard, set date and time using the steppers (24-hour entry), review and Save. The page uses your global 12/24-hour display choice. A missing title, impossible date, nonexistent/repeated local minute or storage failure is rejected with a clear state. Correct the draft or retry; do not keep tapping Save blindly. Cancel explicitly discards the draft.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/agenda_manage.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/agenda_manage.png" alt="Manage lets you choose an existing appointment or create a new one." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Manage lets you choose an existing appointment or create a new one.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/agenda_create.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/agenda_create.png" alt="New appointment form. The date/time fields and title share a single form." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>New appointment form. The date/time fields and title share a single form.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/agenda_keyboard_uppercase.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/agenda_keyboard_uppercase.png" alt="Tap keyboard keys to enter the title. Change case, number/symbol layout and backspace; save/cancel before leaving." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Tap keyboard keys to enter the title. Change case, number/symbol layout and backspace; save/cancel before leaving.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/agenda_edit.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/agenda_edit.png" alt="Edit uses the same form. Check the entry and save when ready." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Edit uses the same form. Check the entry and save when ready.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/agenda_delete.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/agenda_delete.png" alt="Delete requires explicit confirmation. Review the selected record, then confirm or cancel." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Delete requires explicit confirmation. Review the selected record, then confirm or cancel.</figcaption></figure><p>Horizontal gestures do not leave the form, keyboard or confirmation accidentally. Finish Save/Cancel first. The selected view refreshes after a change. Past records remain manageable; no catch-up alarms are created. Changing time zone keeps stored wall-clock appointment values, which may cause a civil-time conflict. A skipped or repeated new DST minute is rejected; edit conflicting records rather than assuming an absolute time conversion.</p>
+<h2 id="agenda-personal-organizer-local-browser-agenda-editor">Local-browser Agenda editor</h2>
+<p>Agenda offers a physical, temporary trusted-LAN editing session. Open its LAN/Edit option on Wavy and use the displayed local address and session code in a browser on the same permitted local network. The listener is on port 8081 during that explicit session. Client isolation on a guest network may block access: enable peer access only temporarily on a trusted isolated network if needed. Do not forward the port or expose it to the Internet. End the session on the browser and device when finished. A failed close or timeout is not proof of logout; close on the device. Device display-off closes the private Agenda view.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/agenda_lan_pairing.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/agenda_lan_pairing.png" alt="Temporary local pairing; all shown values are dummy examples." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Temporary local pairing; all shown values are dummy examples.</figcaption></figure><p>If only one recoverable generation remains, Wavy can request physical consent before displaying recovered items, which may include deleted records. An unsupported or unusable store is not a blank calendar. Stop editing and seek assistance rather than reformatting. Settings, Agenda and backup images remain private despite the device's local input guard.</p>
+<nav aria-label="Chapter 8 navigation"><a href="#internet-radio"><small>Previous</small>Internet radio</a><a href="#ambient-worlds-automatic-screensaver"><small>Next</small>Ambient worlds &amp; automatic screensaver</a></nav></section><section class="chapter" id="ambient-worlds-automatic-screensaver" aria-labelledby="ambient-worlds-automatic-screensaver-title"><header class="chapterhead"><div class="eyebrow">Chapter 09 / 17</div><h1 id="ambient-worlds-automatic-screensaver-title">Ambient worlds &amp; automatic screensaver</h1><div class="rule"></div></header><p>Phosphor has seven selectable ambient scenes: Fish Tank, Snow, Fireplace, Lighthouse, Ship, Lava Lamp and Weather. Each is also an ordinary selectable page. That distinction matters: when looking at an ordinary interactive scene, its touches and motion affect the scene; when the automatic screensaver or Preview is active, a tap exits instead of operating the scene. The motion effects remain active without dismissing the saver.</p>
+<h2 id="ambient-worlds-automatic-screensaver-explore-the-scenes">Explore the scenes</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/vfd_fish_tank.png" class="theme-tab" aria-current="true" data-alt="Fish Tank — natural and theme-rendered alternatives when corresponding authentic captures exist. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_fish_tank.png" class="theme-tab" aria-current="false" data-alt="Fish Tank — natural and theme-rendered alternatives when corresponding authentic captures exist. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_fish_tank.png" class="theme-tab" aria-current="false" data-alt="Fish Tank — natural and theme-rendered alternatives when corresponding authentic captures exist. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_fish_tank.png" class="theme-tab" aria-current="false" data-alt="Fish Tank — natural and theme-rendered alternatives when corresponding authentic captures exist. (Atari theme)" target="_blank" rel="noopener">Atari</a><a href="assets/screenshots/natural_fish_tank.png" class="theme-tab" aria-current="false" data-alt="Fish Tank — natural and theme-rendered alternatives when corresponding authentic captures exist. (Natural theme)" target="_blank" rel="noopener">Natural</a></div><a class="screen-link" href="assets/screenshots/vfd_fish_tank.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_fish_tank.png" alt="Fish Tank — natural and theme-rendered alternatives when corresponding authentic captures exist. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Fish Tank — natural and theme-rendered alternatives when corresponding authentic captures exist.</figcaption></figure><p><strong>Fish Tank:</strong> tap to feed the fish; tilt to affect the scene. <strong>Snow:</strong> tap or gently shake to stir snow; hold to change cabin/globe. Holidays controls the winter lights. <strong>Fireplace:</strong> tap to wake the cat. <strong>Lighthouse:</strong> tap for a large wave. <strong>Ship:</strong> tap the water; motion can affect the sea. <strong>Lava Lamp:</strong> tap for new colors. <strong>Weather:</strong> displays the configured location and available forecast data. Move Wavy gently; never shake it hard or strike the screen.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/vfd_snow_cabin.png" class="theme-tab" aria-current="true" data-alt="Snow cabin. Hold on the ordinary Snow page to switch to the globe. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_snow_cabin.png" class="theme-tab" aria-current="false" data-alt="Snow cabin. Hold on the ordinary Snow page to switch to the globe. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_snow_cabin.png" class="theme-tab" aria-current="false" data-alt="Snow cabin. Hold on the ordinary Snow page to switch to the globe. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_snow_cabin.png" class="theme-tab" aria-current="false" data-alt="Snow cabin. Hold on the ordinary Snow page to switch to the globe. (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/vfd_snow_cabin.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_snow_cabin.png" alt="Snow cabin. Hold on the ordinary Snow page to switch to the globe. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Snow cabin. Hold on the ordinary Snow page to switch to the globe.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/vfd_fireplace.png" class="theme-tab" aria-current="true" data-alt="Fireplace — the cat may wake when tapped. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_fireplace.png" class="theme-tab" aria-current="false" data-alt="Fireplace — the cat may wake when tapped. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_fireplace.png" class="theme-tab" aria-current="false" data-alt="Fireplace — the cat may wake when tapped. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_fireplace.png" class="theme-tab" aria-current="false" data-alt="Fireplace — the cat may wake when tapped. (Atari theme)" target="_blank" rel="noopener">Atari</a><a href="assets/screenshots/natural_fireplace.png" class="theme-tab" aria-current="false" data-alt="Fireplace — the cat may wake when tapped. (Natural theme)" target="_blank" rel="noopener">Natural</a></div><a class="screen-link" href="assets/screenshots/vfd_fireplace.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_fireplace.png" alt="Fireplace — the cat may wake when tapped. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Fireplace — the cat may wake when tapped.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/vfd_lighthouse.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_lighthouse.png" alt="Lighthouse scene; tap to raise a wave." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Lighthouse scene; tap to raise a wave.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/vfd_ship.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_ship.png" alt="Ship and water scene." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Ship and water scene.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/vfd_lava_palette_1.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_lava_palette_1.png" alt="Lava Lamp scene, distinct from the full-screen utility Lamp." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Lava Lamp scene, distinct from the full-screen utility Lamp.</figcaption></figure><h2 id="ambient-worlds-automatic-screensaver-automatic-screensaver-configuration">Automatic screensaver configuration</h2>
+<p>Open Settings → Display → Screensaver. ON/OFF determines automatic entry. Select Idle delay (1, 2, 5, 10, 15, 30 or 60 minutes), the scene mode, and Preview. Single chooses one specific scene. Random chooses a random allowed scene on each activation and avoids the preceding pick when possible; it does not rotate during one activation. Cycle rotates the selected/all scenes in the defined order; Each sets scene duration (15, 30, 60, 120, 300 or 600 seconds). All/Selected governs the eligible set in applicable modes. At least one scene must remain selected. Preview works even when automatic activation is Off. Tap to leave; normal idle timing resumes. There is no need to change page visibility to use a scene as a saver.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_display_screensaver_single.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_display_screensaver_single.png" alt="Single: choose one scene and preview it." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Single: choose one scene and preview it.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_display_screensaver_cycle.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_display_screensaver_cycle.png" alt="Cycle: picks from all/selected scenes and changes at Each interval." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Cycle: picks from all/selected scenes and changes at Each interval.</figcaption></figure><p>Alarm/timer completion, lock and priority events can interrupt a saver. Editing private Agenda or Wi-Fi, games/tools and other modal states inhibit idle entry. Sleep/auto-lock can still darken or lock the screen. A saver preserves the underlying page and active audio; it is not USB sleep or a power-off event. Auto Page (Settings → Pages) is a separate ambient-page rotation in the normal ring.</p>
+<nav aria-label="Chapter 9 navigation"><a href="#agenda-personal-organizer"><small>Previous</small>Agenda · Personal organizer</a><a href="#timers-tools-games"><small>Next</small>Timers, tools &amp; games</a></nav></section><section class="chapter" id="timers-tools-games" aria-labelledby="timers-tools-games-title"><header class="chapterhead"><div class="eyebrow">Chapter 10 / 17</div><h1 id="timers-tools-games-title">Timers, tools &amp; games</h1><div class="rule"></div></header><h2 id="timers-tools-games-timer-focus-and-hourglass">Timer, Focus and Hourglass</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/vfd_timer_idle.png" class="theme-tab" aria-current="true" data-alt="The countdown timer. Bottom keys add preset minutes or clear; tap the main display to start/pause. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_timer_idle.png" class="theme-tab" aria-current="false" data-alt="The countdown timer. Bottom keys add preset minutes or clear; tap the main display to start/pause. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_timer_idle.png" class="theme-tab" aria-current="false" data-alt="The countdown timer. Bottom keys add preset minutes or clear; tap the main display to start/pause. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_timer_idle.png" class="theme-tab" aria-current="false" data-alt="The countdown timer. Bottom keys add preset minutes or clear; tap the main display to start/pause. (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/vfd_timer_idle.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_timer_idle.png" alt="The countdown timer. Bottom keys add preset minutes or clear; tap the main display to start/pause. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>The countdown timer. Bottom keys add preset minutes or clear; tap the main display to start/pause.</figcaption></figure><p><strong>Timer:</strong> use the bottom minute keys (including the −1 minute adjustment) to build a countdown, then tap the main face to start/pause. Hold to reset; tap the clear key to return the timer to zero. A completed timer can wake the display and plays a notification; tap or press a button to acknowledge. It uses elapsed time rather than time-of-day. It is not an appointment reminder. <strong>Focus:</strong> tap to start/pause a work/rest session, hold to reset; use the focus/break timing settings in browser settings for your preferred intervals. Stay aware of notifications; this is a simple focus aid, not a productivity account. <strong>Hourglass:</strong> tap to cycle 5, 10, 15 and 20 minutes and refill the glass, then turn Wavy so the sand flows under gravity. Its behavior depends on orientation, not a precision stopwatch.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/vfd_focus_active.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/vfd_focus_active.png" alt="Focus session running; pause or reset when you need to." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Focus session running; pause or reset when you need to.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/hourglass_vertical.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/hourglass_vertical.png" alt="Hourglass uses acceleration/orientation." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Hourglass uses acceleration/orientation.</figcaption></figure><h2 id="timers-tools-games-tools">Tools</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/tools.png" class="theme-tab" aria-current="true" data-alt="Tools tiles: tap to open, then swipe sideways to return. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_tools.png" class="theme-tab" aria-current="false" data-alt="Tools tiles: tap to open, then swipe sideways to return. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_tools.png" class="theme-tab" aria-current="false" data-alt="Tools tiles: tap to open, then swipe sideways to return. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_tools.png" class="theme-tab" aria-current="false" data-alt="Tools tiles: tap to open, then swipe sideways to return. (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/tools.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/tools.png" alt="Tools tiles: tap to open, then swipe sideways to return. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Tools tiles: tap to open, then swipe sideways to return.</figcaption></figure><table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>How to use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Level</td>
+<td>Place Wavy gently on a stable surface. Tap to set the current orientation as zero; hold to clear the reference. This is a relative indicator, not a calibrated construction instrument.</td>
+</tr>
+<tr>
+<td>Coin</td>
+<td>Tap or gently shake to flip a virtual coin; wait for its result.</td>
+</tr>
+<tr>
+<td>Breathe</td>
+<td>Tap to start/pause a four-phase inhale/hold/exhale/hold animation (four seconds each); hold to toggle the beep. Follow only if comfortable.</td>
+</tr>
+<tr>
+<td>Score</td>
+<td>Tap the relevant side to add one, hold to subtract one. Scores run 0–99. Tap the top-center reset twice within two seconds to clear both.</td>
+</tr>
+<tr>
+<td>Lamp</td>
+<td>Full-panel light. Opens at 25%, single taps advance to 50%, 100%, then OFF and return to Tools. Double taps cycle colors without changing brightness.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/level.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/level.png" alt="Level: tap to zero the displayed reference, hold to clear." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Level: tap to zero the displayed reference, hold to clear.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/score.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/score.png" alt="Score: use the two score areas and the center reset control." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Score: use the two score areas and the center reset control.</figcaption></figure><h2 id="timers-tools-games-the-lamp-not-the-lava-lamp">The Lamp, not the Lava Lamp</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/lamp_brightness_50.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/lamp_brightness_50.png" alt="Lamp at 50%: the brightness overlay indicates the step. Captures cannot reproduce actual emitted brightness." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Lamp at 50%: the brightness overlay indicates the step. Captures cannot reproduce actual emitted brightness.</figcaption></figure><p>When opened the Lamp always starts at <strong>25%</strong>. The first deliberate single tap advances to <strong>50%</strong>, next to <strong>100%</strong>, next to <strong>off and closed</strong>. A double tap (two releases within about 280 ms) changes color only: warm/cool white, red, green, blue, amber and rainbow options are in the cycle. A single tap waits briefly to ensure it is not a double. Extremely fast doubles may occasionally be interpreted as singles; use two clear taps. Horizontal swipe returns to Tools; display-off or lock ends the Lamp. Ordinary screen brightness is restored on leaving: Lamp adjustments are temporary, do not persist a brightness preference and do not release normal Night Dim/battery policy. The Lamp is intentionally separate from the ambient Lava Lamp scene. Use full brightness sparingly on battery.</p>
+<h2 id="timers-tools-games-play">Play</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><div class="theme-tabs" aria-label="Screenshot theme"><a href="assets/screenshots/play.png" class="theme-tab" aria-current="true" data-alt="The three Play games. Tap a tile, then follow the game&#x27;s title/pause prompts. (VFD theme)" target="_blank" rel="noopener">VFD</a><a href="assets/screenshots/c64_play.png" class="theme-tab" aria-current="false" data-alt="The three Play games. Tap a tile, then follow the game&#x27;s title/pause prompts. (C64 theme)" target="_blank" rel="noopener">C64</a><a href="assets/screenshots/amiga_play.png" class="theme-tab" aria-current="false" data-alt="The three Play games. Tap a tile, then follow the game&#x27;s title/pause prompts. (Amiga theme)" target="_blank" rel="noopener">Amiga</a><a href="assets/screenshots/atari_play.png" class="theme-tab" aria-current="false" data-alt="The three Play games. Tap a tile, then follow the game&#x27;s title/pause prompts. (Atari theme)" target="_blank" rel="noopener">Atari</a></div><a class="screen-link" href="assets/screenshots/play.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/play.png" alt="The three Play games. Tap a tile, then follow the game&#x27;s title/pause prompts. (VFD theme)" class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>The three Play games. Tap a tile, then follow the game&#x27;s title/pause prompts.</figcaption></figure><p><strong>Keeper:</strong> tap a lane to light it and guide ships safely. Hold to pause; during active play swipes are reserved, so pause or return to title before swiping sideways to the tiles. <strong>21 (Blackjack):</strong> a ten-hand match, most hands won takes the match. Tap the available Hit/Stand choices, or gently knock once to Stand and twice to Hit where enabled. Do not actually strike the glass or enclosure hard. <strong>Runner:</strong> tap the top half to jump, bottom half to duck and avoid obstacles. Follow the in-game prompts for restart/pause and swipe sideways from the appropriate title/pause state to return. Game progress pauses while the display is dark; no physical action can bypass lock. Games are offline and need no SD card or account.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/keeper_ready.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/keeper_ready.png" alt="Keeper: use the lanes to protect the harbor." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Keeper: use the lanes to protect the harbor.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/blackjack_play.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/blackjack_play.png" alt="21: play a hand and keep track of the match." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>21: play a hand and keep track of the match.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/runner_run.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/runner_run.png" alt="Runner: upper and lower areas control movement." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Runner: upper and lower areas control movement.</figcaption></figure><nav aria-label="Chapter 10 navigation"><a href="#ambient-worlds-automatic-screensaver"><small>Previous</small>Ambient worlds &amp; automatic screensaver</a><a href="#complete-settings-reference"><small>Next</small>Complete Settings reference</a></nav></section><section class="chapter" id="complete-settings-reference" aria-labelledby="complete-settings-reference-title"><header class="chapterhead"><div class="eyebrow">Chapter 11 / 17</div><h1 id="complete-settings-reference-title">Complete Settings reference</h1><div class="rule"></div></header><p>Settings has eight categories and 22 items. Open from an eligible bottom-edge swipe or the normal page ring. Choose the left list category, then its actual row; the category summary on the right is descriptive. Scroll to reveal further items. Back returns to the previous level and preserves the list viewport. In typical value panels, the left/right controls step through choices; a center value or explicit Save applies where indicated. Some choices are immediately saved while staged edits require confirmation. If the panel reports SAVE FAILED, keep the previous active setting in mind and retry carefully. Never assume a preview alone is saved.</p>
+<h2 id="complete-settings-reference-display">Display</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_display_theme.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_display_theme.png" alt="Theme selection; choose the appearance of the entire UI." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Theme selection; choose the appearance of the entire UI.</figcaption></figure><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Options and effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Display → Theme</td>
+<td>VFD, C64, Amiga, Atari. Changes the color and visual design across pages. Natural appearance exists for some ambient artwork, not as a fabricated fifth global theme.</td>
+</tr>
+<tr>
+<td>Display → Brightness</td>
+<td>5–100%; panel arrows step approximately ten percentage points. BOOT hold offers fine adjustment. Deliberate adjustment can override current dim caps; persisted configured brightness is separate from applied level.</td>
+</tr>
+<tr>
+<td>Display → Night Dim</td>
+<td>Off, 22:00–07:00, 23:00–07:00, 00:00–08:00. Uses local clock and a 15% ceiling at night. A deliberate brightness adjustment releases the current night ceiling until the window ends or restart.</td>
+</tr>
+<tr>
+<td>Display → Screensaver</td>
+<td>ON/OFF, idle delay, Single/Random/Cycle, Scene(s), All/Selected, Each (Cycle only), Preview. See Ambient worlds for all timings and behavior.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_display_night_dim_scheduled.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_display_night_dim_scheduled.png" alt="Night Dim offers fixed overnight periods. It is not a permanent 15% brightness preference." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Night Dim offers fixed overnight periods. It is not a permanent 15% brightness preference.</figcaption></figure><h2 id="complete-settings-reference-date-time">Date &amp; Time</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Options and effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Date &amp; Time → Clock</td>
+<td>Toggle 24 HOUR / 12 HOUR. Includes alarm and Agenda presentation; time storage remains canonical.</td>
+</tr>
+<tr>
+<td>Date &amp; Time → Set Time</td>
+<td>Status of trusted time; edit local date/time; review/confirm; resolve repeated DST occurrence if applicable; forget RTC with explicit confirmation. NTP synchronization can set trusted time after internet connection.</td>
+</tr>
+<tr>
+<td>Date &amp; Time → Time Zone</td>
+<td>Select and tap to save one of 72 supported clock choices (some are fixed offsets, labeled as such). The zone changes local presentation of the retained absolute instant, not weather coordinates.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_date_time_set_time_status.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_date_time_set_time_status.png" alt="Time status distinguishes retained, synchronized, manual or unavailable time. Verify it after a firmware change or long shutdown." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Time status distinguishes retained, synchronized, manual or unavailable time. Verify it after a firmware change or long shutdown.</figcaption></figure><h2 id="complete-settings-reference-region">Region</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Options and effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Region → Language</td>
+<td>English or Turkish; changes UI labels.</td>
+</tr>
+<tr>
+<td>Region → Units</td>
+<td>°C (Celsius) or °F (Fahrenheit).</td>
+</tr>
+<tr>
+<td>Region → City</td>
+<td>Cycle among 76 weather presets, tap name to save a staged candidate. On current value, tap for explicit IP estimate; review before saving. For a custom label/latitude/longitude use trusted LAN settings.</td>
+</tr>
+<tr>
+<td>Region → Holidays</td>
+<td>By Date, Always, Off. Controls winter holiday lights on Snow; not a public holiday calendar.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_region_city.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_region_city.png" alt="Choose the weather location separately from the time zone." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Choose the weather location separately from the time zone.</figcaption></figure><h2 id="complete-settings-reference-pages">Pages</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Options and effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pages → Enabled</td>
+<td>Choose page with arrows, tap its name to show/hide. Clock and Settings always shown. Other ring pages can be hidden without deleting data.</td>
+</tr>
+<tr>
+<td>Pages → Auto Page</td>
+<td>Off, 1, 5 or 15 minutes. Automatically turns eligible ambient pages after inactivity. Does not launch games, private editors or media navigation. Pauses during interaction, saver or alerts.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_pages_enabled.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_pages_enabled.png" alt="Select one page at a time and toggle its visibility. This is how you simplify your own Wavy." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Select one page at a time and toggle its visibility. This is how you simplify your own Wavy.</figcaption></figure><h2 id="complete-settings-reference-network">Network</h2>
+<p>Settings → Network → Wi-Fi: current connection and local address; manage enable/disable, disconnect/resume, saved profiles, nearby discovery, manual/hidden SSID, priority and automatic policy settings, editing, confirmed deletion and erase-all, and explicit phone setup AP. A profile stores ordinary NVS data after connection success. Never confuse deletion with secure erasure. See Getting started for the actual connection flow.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_network_wifi.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_network_wifi.png" alt="Wi-Fi status and entry to management." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Wi-Fi status and entry to management.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/wifi_saved.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/wifi_saved.png" alt="Saved profile list; select a profile to inspect/connect or edit policy." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Saved profile list; select a profile to inspect/connect or edit policy.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/wifi_profile.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/wifi_profile.png" alt="Change priority and Auto policy, then Save policy. Editing network identity/password requires fresh password input." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Change priority and Auto policy, then Save policy. Editing network identity/password requires fresh password input.</figcaption></figure><h2 id="complete-settings-reference-storage">Storage</h2>
+<p>Settings → Storage → SD Card: mounted/unmounted status, cached capacity/free space, confirmed Eject or Mount/remount, progress and recoverable errors. Capacity is sampled by the media owner at mount, not continuously re-counted; an unavailable figure is not zero free space. Safe eject coordinates local audio, files and indexing. Never remove until safe. See MD-349 for library and media recovery. Settings does not provide an automatic card-format feature.</p>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_storage_sd_mounted.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_storage_sd_mounted.png" alt="Mounted card information and available eject action." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Mounted card information and available eject action.</figcaption></figure><h2 id="complete-settings-reference-personal">Personal</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Options and effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Personal → Device Name</td>
+<td>Edit using the shared keyboard, review/save. ASCII letters normalize to lowercase; digits retained, separators normalize. A LAN-suggested name requires local review/save. Network DHCP/mDNS name changes after restart.</td>
+</tr>
+<tr>
+<td>Personal → Startup</td>
+<td>Classic, Phosphor System, None and the two Christmas choices (Crash Override, Cereal Killer). Tap Style to cycle. Animation/static and Greeting controls appear where applicable. Preview uses the selected presentation, tap to skip. If assets unavailable, Classic fallback. No new behavior is implied by any animation.</td>
+</tr>
+<tr>
+<td>Personal → Lock Screen</td>
+<td>Swipe lock, optional BOOT double-click unlock (enabled by default), Auto Lock Off/On and delay 30 s/1/2/5/10/15/30 min. No PIN, no remote secure login, no protection against flash extraction.</td>
+</tr>
+<tr>
+<td>Personal → Radio Dancers</td>
+<td>Classic, Female, Male, Random, SLAY, Cat; Save/Cancel. Changes dancer presentation, not radio station or decoding.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_personal_device_name.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_personal_device_name.png" alt="Device identity panel; a locally saved name takes effect on-screen, with network name refreshed at restart." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Device identity panel; a locally saved name takes effect on-screen, with network name refreshed at restart.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_personal_startup_system.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_personal_startup_system.png" alt="Select/preview System or another startup presentation. The Christmas surprises are intentionally not pictured here." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Select/preview System or another startup presentation. The Christmas surprises are intentionally not pictured here.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_personal_lock_screen.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_personal_lock_screen.png" alt="Configure automatic locking and optional BOOT double-click." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Configure automatic locking and optional BOOT double-click.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_personal_radio_dancers.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_personal_radio_dancers.png" alt="Choose a dancer style and explicitly Save or Cancel." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Choose a dancer style and explicitly Save or Cancel.</figcaption></figure><h2 id="complete-settings-reference-system">System</h2>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What it provides</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>System → About</td>
+<td>Firmware version, release/build labels (UNSET is expected in this RC1), hardware and local address/support link where displayed. Verify the Git-derived version after an update.</td>
+</tr>
+<tr>
+<td>System → Help</td>
+<td>Short on-device reminders for gestures, clock, radio, timers, scenes, tools, play and buttons. Some inherited hints predate the final Lamp behavior; use this manual's final tap/double-tap instructions.</td>
+</tr>
+<tr>
+<td>System → Diagnostics</td>
+<td>Battery, Power, CPU, RAM, PSRAM, Storage and System panels. Technical read-only state, not commands or self-test certification. Scroll the list to see all panels; Back returns to System.</td>
+</tr>
+</tbody>
+</table>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_about.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_about.png" alt="About: the verified firmware version is the most useful identifier when asking for help." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>About: the verified firmware version is the most useful identifier when asking for help.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_diagnostics_cpu.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_diagnostics_cpu.png" alt="CPU: load per core over a measurement interval, current frequency, internal chip temperature where available, and other system readings. First sample or invalid interval may be N/A." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>CPU: load per core over a measurement interval, current frequency, internal chip temperature where available, and other system readings. First sample or invalid interval may be N/A.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_diagnostics_ram.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_diagnostics_ram.png" alt="RAM: allocatable internal byte-addressable heap (not all installed SRAM), current free/used, minimum and largest block, plus DMA-capable information as available. High usage is not automatically a leak." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>RAM: allocatable internal byte-addressable heap (not all installed SRAM), current free/used, minimum and largest block, plus DMA-capable information as available. High usage is not automatically a leak.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_diagnostics_psram.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_diagnostics_psram.png" alt="PSRAM: separate external heap, not added to internal RAM percentages. Capacity, free/minimum/largest and startup allocation counters where displayed." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>PSRAM: separate external heap, not added to internal RAM percentages. Capacity, free/minimum/largest and startup allocation counters where displayed.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_diagnostics_storage.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_diagnostics_storage.png" alt="Storage: application/OTA capacity, assets, writable filesystem and cached card snapshot. Values are rounded and unavailable while ownership/measurement is uncertain." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Storage: application/OTA capacity, assets, writable filesystem and cached card snapshot. Values are rounded and unavailable while ownership/measurement is uncertain.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_diagnostics_system.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_diagnostics_system.png" alt="System: chip, revision, version, uptime, active application slot and raw reset reason. Avoid sharing device-specific information publicly." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>System: chip, revision, version, uptime, active application slot and raw reset reason. Avoid sharing device-specific information publicly.</figcaption></figure><h2 id="complete-settings-reference-additional-local-browser-settings">Additional local browser settings</h2>
+<p>If Wavy and your computer/phone are on the same permitted trusted network, open the local settings address shown under Wi-Fi/About in your browser (normally the device's HTTP <code>/settings</code> page). Do not expose this service to the Internet, work networks or untrusted clients. A guest network with client isolation may block it; only permit local peers temporarily when necessary. The local interface is not authenticated administration or HTTPS. Its request header is not a password. For privacy, do not enter sensitive credentials or records in an untrusted browser session.</p>
+<p>The LAN page exposes Device Name proposal (physical Save required), location lookup/custom weather label, latitude −90…90 and longitude −180…180, time-zone selection, display language, clock format, temperature, night dim, visible pages, focus/short/long break durations (1–180, 1–60, 1–120 min respectively), radio groups and station names/URLs. Use its explicit save actions, review values and refresh after saving. Radio names are limited to 16 letters in the editor; URLs must be actual compatible direct audio streams. Keep custom settings and radio endpoints private where appropriate. Agenda is edited via its separate, time-limited local session, not by opening settings. Internet is needed for geographic lookup, forecast or streaming, not for the ordinary local page itself.</p>
+<nav aria-label="Chapter 11 navigation"><a href="#timers-tools-games"><small>Previous</small>Timers, tools &amp; games</a><a href="#power-management"><small>Next</small>Power management</a></nav></section><section class="chapter" id="power-management" aria-labelledby="power-management-title"><header class="chapterhead"><div class="eyebrow">Chapter 12 / 17</div><h1 id="power-management-title">Power management</h1><div class="rule"></div></header><h2 id="power-management-battery-display-and-power-policy">Battery display and power policy</h2>
+<figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/clock_charge_indicator.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/clock_charge_indicator.png" alt="Lightning icon is inferred from battery voltage, not a direct USB/charger sensor. It can lag after connecting or unplugging." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Lightning icon is inferred from battery voltage, not a direct USB/charger sensor. It can lag after connecting or unplugging.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_diagnostics_battery.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_diagnostics_battery.png" alt="Diagnostics → Battery: raw/calculated/filtered voltage estimate, valid samples and age/status. Not a calibrated charge meter." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Diagnostics → Battery: raw/calculated/filtered voltage estimate, valid samples and age/status. Not a calibrated charge meter.</figcaption></figure><figure class="screen"><div class="screenlabel"><span>ON-SCREEN REFERENCE</span><span>640 × 172 · RC1</span></div><a class="screen-link" href="assets/screenshots/settings_system_diagnostics_power.png" target="_blank" rel="noopener"><img loading="lazy" src="assets/screenshots/settings_system_diagnostics_power.png" alt="Diagnostics → Power: configured SET, effective EFF and last-commanded CMD brightness. CMD is not a measured LED current or physical light output." class="screen-img" width="640" height="172"></a><figcaption><strong>DISPLAY</strong>Diagnostics → Power: configured SET, effective EFF and last-commanded CMD brightness. CMD is not a measured LED current or physical light output.</figcaption></figure><p>The battery gauge is voltage-based and smoothed. Charging, load, temperature and recent voltage history can change the indicated percent, even without an equivalent change in stored charge. The lightning bolt uses a two-minute trend and high-voltage heuristic; it can remain after unplugging. Power source may display UNKNOWN because direct charging telemetry is unavailable. Invalid or stale measurements retain an earlier estimate and are marked in diagnostics. Do not rely on exact remaining percentages or a fixed runtime. Charge before the battery gets very low; do not intentionally deep-discharge it or leave it unattended when behaving abnormally. No independent new critical-voltage shutdown threshold was established.</p>
+<p>After warm-up, a valid estimate below 20% can automatically enter the battery brightness restriction (10% ceiling) when charging is not inferred. Three consecutive valid estimates at or above 22% release the episode; a deliberate brightness adjustment above 10% releases the current battery cap. Night Dim independently caps light at 15% during its configured window, and a deliberate adjustment releases the current night window. Darkness overrides both. Lamp has its own temporary intensity; when it closes the usual brightness policy resumes. Brightness changes and estimated battery readings may take a moment to settle.</p>
+<h2 id="power-management-display-off-lock-shutdown">Display-off, lock, shutdown</h2>
+<ul>
+<li>Screen off: panel rendering/backlight are gated. Network, elapsed timers, alarms, audio and other background work can continue. Screen-off does not necessarily mean low-power deep sleep.</li>
+<li>Auto-lock: a configurable inactivity timer locks and darkens. Wake to the swipe guard; optional double-click BOOT unlock. Brightness panel closes after DONE, BOOT or approximately eight idle seconds.</li>
+<li>Automatic screensaver: a visible animated scene, consumes energy and does not shut down Wavy. Auto Page similarly cycles normal scenes.</li>
+<li>Actual shutdown: hold PWR about three seconds; it stops/cancels audio and requests power-latch release. USB can sustain the board after this request. Do not treat screen darkness while on USB as proof of electrical isolation. Disconnect USB and shut down before battery maintenance.</li>
+</ul>
+<p>Battery-powered use, screen-off, lock, audio continuity and startup have been exercised on lab builds, but exact runtime depends on battery condition, brightness, speaker, network, animations and workload; no guaranteed duration is specified. Long-running media/memory and all hardware corner cases remain outside exhaustive acceptance.</p>
+<nav aria-label="Chapter 12 navigation"><a href="#complete-settings-reference"><small>Previous</small>Complete Settings reference</a><a href="#offline-operation-storage"><small>Next</small>Offline operation &amp; storage</a></nav></section><section class="chapter" id="offline-operation-storage" aria-labelledby="offline-operation-storage-title"><header class="chapterhead"><div class="eyebrow">Chapter 13 / 17</div><h1 id="offline-operation-storage-title">Offline operation &amp; storage</h1><div class="rule"></div></header><table>
+<thead>
+<tr>
+<th>Works without Wi-Fi</th>
+<th>Requires Wi-Fi / Internet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Clock and local alarm after trusted manual/RTC time, timers, Focus, Hourglass, ordinary Settings, themes, lock, tools and games</td>
+<td>NTP synchronization uses internet when available</td>
+</tr>
+<tr>
+<td>MD-349 with a readable SD card, local file playback and library</td>
+<td>Internet radio requires an internet-capable network</td>
+</tr>
+<tr>
+<td>Agenda local view and offline create/edit/delete</td>
+<td>LAN browser Agenda editor and local settings require network peer connectivity (not necessarily internet)</td>
+</tr>
+<tr>
+<td>Ambient scenes and automatic saver; a previously fetched weather sample may remain visible</td>
+<td>Fresh forecast and IP/online city lookup require internet</td>
+</tr>
+</tbody>
+</table>
+<p>Wavy uses internal flash for firmware, assets and persistent preferences/appointments. The SD card holds music and the rebuildable music index. No card is required for basic clock, weather display, games, tools or Agenda. Wi-Fi profiles, device name, language, display settings, page choices, alarm and Agenda are ordinarily retained over restarts. Media browser position and playback queues are session state; restart is not a guaranteed playback-resume feature. Clock retained time is distinguished from fresh synchronization. Use backups before updates because retention does not equal data safety.</p>
+<p>Local Wi-Fi profile deletion and Agenda record deletion remove logical records only. Copies can remain in flash or prior backups, and recoverable Agenda generations may contain older content. The RC1 is intentionally unenrolled/ordinary storage, not hardened for sensitive information. A factory erase, enrollment or security transition is not part of this owner's manual.</p>
+<nav aria-label="Chapter 13 navigation"><a href="#power-management"><small>Previous</small>Power management</a><a href="#care-maintenance"><small>Next</small>Care &amp; maintenance</a></nav></section><section class="chapter" id="care-maintenance" aria-labelledby="care-maintenance-title"><header class="chapterhead"><div class="eyebrow">Chapter 14 / 17</div><h1 id="care-maintenance-title">Care &amp; maintenance</h1><div class="rule"></div></header><p>Clean the enclosure and screen with a soft dry microfiber cloth; disconnect USB and power off first. If necessary use a slightly damp cloth, avoiding openings and excess liquid. Do not spray cleaners inside, immerse the device, use abrasive materials, or apply pressure to the glass. Avoid heat, dampness, strong sunlight, metal debris in ports, shocks and tightly bending cables. Keep a safe workspace when changing a card. See Hardware &amp; battery for mandatory polarity and handling advice.</p>
+<p>Back up irreplaceable SD files on your PC. Use the full verified flash backup procedure before updating, and keep it outside the distribution folder. Don't overwrite a previous backup. Prefer the normal compatible partial firmware update; no Internet OTA installation is needed for this distribution. Don't install upstream firmware simply because a notification refers to a different project release. The Christmas fork includes distinct functions and storage assumptions.</p>
+<nav aria-label="Chapter 14 navigation"><a href="#offline-operation-storage"><small>Previous</small>Offline operation &amp; storage</a><a href="#firmware-updates-recovery"><small>Next</small>Firmware updates &amp; recovery</a></nav></section><section class="chapter" id="firmware-updates-recovery" aria-labelledby="firmware-updates-recovery-title"><header class="chapterhead"><div class="eyebrow">Chapter 15 / 17</div><h1 id="firmware-updates-recovery-title">Firmware updates &amp; recovery</h1><div class="rule"></div></header><p>The following complete guide is the canonical standalone flashing guide, rendered from the identical Markdown source. You can also read a plain Markdown copy in the distribution's <code>Update</code> folder. This is not a connection to Wavy, and the manual never executes any commands. Copy one block at a time into PowerShell, check its results, and honor the stop conditions. Never skip the backup stage.</p>
+<div class="guideblock"><h1 id="firmware-updates-recovery-guide-phosphor-christmas-magic-2026-firmware-update-recovery">PHOSPHOR / Christmas Magic 2026 — Firmware update &amp; recovery</h1>
+<p><strong>Revision:</strong> Christmas-2026-RC1 · <code>v2.0.3-126-g7134d85</code> · ESP32-S3-Touch-LCD-3.49 V2 (Rev1.1), Case A</p>
+<p>This guide is for the Wavy prepared for Robin. The normal route is a <strong>partial update</strong>, not a factory reset. Read the whole procedure before connecting the device. Do not mix instructions from another board, firmware release or video tutorial. No Arduino IDE, compiler or source checkout is required.</p>
+<blockquote>
+<p><strong>Important security limitation:</strong> This is the ordinary-storage personal Christmas build, not a protected or enrolled build. Wi-Fi profiles and appointments are not encrypted at rest; the local web interface uses trusted-network HTTP, not HTTPS. Secure Boot and flash encryption are off. Use an isolated guest network with disposable credentials and avoid sensitive appointments. A screen lock only prevents accidental local input. Keep all backups private. Do not use these instructions on an enrolled, secured or otherwise modified device.</p>
+</blockquote>
+<h2 id="firmware-updates-recovery-guide-1-prepare-windows">1. Prepare Windows</h2>
+<p>Extract the distribution ZIP into your Windows user profile folder. In File Explorer, enter <code>%USERPROFILE%</code> in the address bar. You should see a <code>Wavy</code> directory containing <code>START.html</code>, <code>Firmware</code>, <code>Manual</code> and <code>Update</code>. Avoid <code>Wavy\Wavy</code>. Preserve any old distribution separately. Backups will live outside it, in <code>%USERPROFILE%\WavyBackups</code>.</p>
+<p>Open <strong>Windows PowerShell</strong> from the Start menu (ordinary user account, not Administrator). If Python is missing, install a supported Windows Python 3 release from python.org, making sure the <code>python</code> command is available, then reopen PowerShell. Use these commands individually and check each result before proceeding.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python --version
+python -m pip install esptool==5.7.0
+python -m esptool version
+</code></pre></div>
+<p>The final command must show esptool <strong>5.7.0</strong>. If Python opens the Store, repair the Python installation or PATH and reopen PowerShell. If pip fails, stop and resolve installation first. The installation needs Internet; all subsequent local verification and USB update steps can be offline.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$wavy = Join-Path $env:USERPROFILE 'Wavy'
+$fw = Join-Path $wavy 'Firmware'
+Set-Location $wavy
+Get-ChildItem -LiteralPath $fw
+</code></pre></div>
+<p>Keep the same PowerShell window open throughout. Variables beginning with <code>$</code> belong to this session. A fresh window requires redefining them. Close serial monitors and other USB programming tools. Charge Wavy, keep it on reliable USB power, and use a known USB-C <strong>data</strong> cable connected directly to the PC.</p>
+<h2 id="firmware-updates-recovery-guide-2-identify-wavy-s-com-port">2. Identify Wavy's COM port</h2>
+<p>Connect Wavy normally, without opening the case or holding buttons. Run:</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">[System.IO.Ports.SerialPort]::GetPortNames()
+</code></pre></div>
+<p>Disconnect Wavy; run the same command. Reconnect it normally; run it again. The port that disappears and returns belongs to Wavy. Example: <code>COM3 COM7</code>, then <code>COM3</code>, then <code>COM3 COM7</code> means COM7. Your number may differ.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$port = Read-Host 'Enter the COM port that disappeared and returned (e.g. COM7)'
+if ($port -notmatch '^COM[1-9][0-9]*$') { throw 'Invalid COM port' }
+</code></pre></div>
+<p>If no port changes, try another data cable or USB socket, check Device Manager and wait for enumeration. Do not select an unrelated COM port. esptool handles automatic entry into download mode. <code>--after no-reset</code> leaves the device in the programming session after an operation; it does <strong>not</strong> disable the normal automatic connection reset. Do not add <code>--before no-reset</code>.</p>
+<h2 id="firmware-updates-recovery-guide-3-read-only-hardware-and-security-checks">3. Read-only hardware and security checks</h2>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --after no-reset flash-id
+if ($LASTEXITCODE -ne 0) { throw 'Hardware identification failed' }
+python -m esptool --chip esp32s3 --port $port --no-stub --after no-reset get-security-info
+if ($LASTEXITCODE -ne 0) { throw 'Security inspection failed' }
+python -m espefuse --chip esp32s3 --port $port --after no-reset summary SECURE_BOOT_EN SPI_BOOT_CRYPT_CNT SECURE_VERSION DIS_DOWNLOAD_MODE ENABLE_SECURITY_DOWNLOAD DIS_USB_SERIAL_JTAG DIS_USB_SERIAL_JTAG_DOWNLOAD_MODE KEY_PURPOSE_0 KEY_PURPOSE_1 KEY_PURPOSE_2 KEY_PURPOSE_3 KEY_PURPOSE_4 KEY_PURPOSE_5
+if ($LASTEXITCODE -ne 0) { throw 'Read-only eFuse inspection failed' }
+</code></pre></div>
+<p>Expect <strong>ESP32-S3</strong>, revision <strong>v0.2</strong>, flash detected as <strong>16 MB</strong> (16,777,216 bytes), embedded 8 MiB PSRAM where the identification reports it, and USB Serial/JTAG. Check the physical board/case identification against Rev1.1/V2 and Case A without dismantling the unit. Note the chip MAC printed during identification privately so you can recognize this same unit during a recovery.</p>
+<p>The security report must establish Secure Boot disabled, flash encryption disabled, normal/open download mode, no secure-version/anti-rollback requirement, and no provisioned security keys (all six key purposes zero/USER, not HMAC or secure-boot keys). In the named eFuse summary, SECURE_BOOT_EN, DIS_DOWNLOAD_MODE, ENABLE_SECURITY_DOWNLOAD, DIS_USB_SERIAL_JTAG and DIS_USB_SERIAL_JTAG_DOWNLOAD_MODE must be false, SPI_BOOT_CRYPT_CNT and SECURE_VERSION must be zero, and all six KEY_PURPOSE values must be USER/zero. This is a read-only summary of explicitly named configuration fields, not a key dump or a provisioning instruction. The known ordinary-storage firmware/layout is also required in section 6. This release is for an <strong>unenrolled</strong> board only. If any protection is enabled, the report is incomplete, a key purpose is unfamiliar, the hardware differs or you cannot establish the history of the device, <strong>stop and contact Alex</strong>. Do not try to change eFuses, unlock security, force writes or downgrade firmware. A subsequent protected configuration can make old backups incompatible.</p>
+<h2 id="firmware-updates-recovery-guide-4-make-and-independently-verify-a-full-backup">4. Make and independently verify a full backup</h2>
+<p>This is mandatory for normal update, full installation and recovery. The backup holds every byte in the device's flash, including settings, Wi-Fi credentials, appointments, firmware and possibly deleted data. It does not include SD contents or irreversible eFuse state. Copy important SD files separately after safely ejecting the card. Do not share or upload a device backup. Keep it on a protected local disk.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$backup = Join-Path (Join-Path $env:USERPROFILE 'WavyBackups') ('Wavy-pre-update-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+New-Item -ItemType Directory -Path $backup -ErrorAction Stop
+</code></pre></div>
+<p>Read twice at the established 921600 baud. Do not power off, unplug or operate the device between reads.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --baud 921600 --after no-reset read-flash 0x000000 0x1000000 &quot;$backup\flash-full.bin&quot;
+if ($LASTEXITCODE -ne 0) { throw 'Backup read failed' }
+python -m esptool --chip esp32s3 --port $port --baud 921600 --after no-reset read-flash 0x000000 0x1000000 &quot;$backup\flash-verify.bin&quot;
+if ($LASTEXITCODE -ne 0) { throw 'Independent read failed' }
+</code></pre></div>
+<p>Check lengths and SHA-256 (a fingerprint of the entire file):</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$a = Get-Item -LiteralPath &quot;$backup\flash-full.bin&quot; -ErrorAction Stop
+$b = Get-Item -LiteralPath &quot;$backup\flash-verify.bin&quot; -ErrorAction Stop
+if ($a.Length -ne 16777216 -or $b.Length -ne 16777216) { throw 'Incorrect backup size: STOP' }
+$hashA = (Get-FileHash -Algorithm SHA256 -LiteralPath $a.FullName).Hash
+$hashB = (Get-FileHash -Algorithm SHA256 -LiteralPath $b.FullName).Hash
+if ($hashA -ne $hashB) { throw 'Backup hashes differ: STOP' }
+$hashA | Set-Content -LiteralPath &quot;$backup\backup.sha256&quot; -Encoding ascii
+Write-Host &quot;Verified backup: $backup&quot;
+Write-Host &quot;SHA-256: $hashA&quot;
+</code></pre></div>
+<p>Proceed only when both sizes are exactly 16,777,216 and hashes match. Keep the two images, checksum and private note identifying this physical Wavy together. If reads fail or differ, keep the files for your own investigation and start again in a new timestamped folder; never write until verification succeeds.</p>
+<h2 id="firmware-updates-recovery-guide-5-verify-the-supplied-firmware-package">5. Verify the supplied firmware package</h2>
+<p>The six original binary components must match the release manifest. These independent expected digests are for <strong>Christmas-2026-RC1 only</strong>. Never edit the binary files. The package also contains <code>firmware.json</code>, <code>firmware.sig</code>, <code>unit.json</code> and <code>unit.sig</code>; preserve these unchanged. Hashes detect corruption or mix-ups; they do not prove the identity of an unknown sender.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$expected = @{
+  'firmware.ino.bootloader.bin' = '84bb365666003b051f564d04380d0cf5d9d85c420ddafe9fc863071b49e49bfc'
+  'firmware.ino.partitions.bin' = '37a892ce917cc09c676a2fe235f5cbe09ef7ced3eea2d8e8bfa922a49f54ee13'
+  'boot_app0.bin' = 'f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0'
+  'firmware.ino.bin' = '184d7f55f1dad413f4febe179162359d1d58ea86c13f03d6c0ad53baa60411e7'
+  'firmware.ino.app1.bin' = '184d7f55f1dad413f4febe179162359d1d58ea86c13f03d6c0ad53baa60411e7'
+  'assets.bin' = '57e9069293dae441290ff25b9e95725df9502fb29d2bab60cc1dc9aee5c0f86b'
+}
+foreach ($name in $expected.Keys) {
+  $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $fw $name) -ErrorAction Stop).Hash
+  if ($actual -ne $expected[$name]) { throw &quot;Firmware checksum mismatch: $name&quot; }
+  Write-Host &quot;OK $name&quot;
+}
+</code></pre></div>
+<p>All six must say OK. A mismatch means stop and obtain a fresh trusted copy of the exact distribution. Never bypass these checks.</p>
+<h2 id="firmware-updates-recovery-guide-6-check-partial-update-compatibility">6. Check partial update compatibility</h2>
+<p>The supplied release explicitly supports the original shipped development firmware <code>v2.0.3-30-g4d42d7e</code>, that application with the RC1 assets, and the RC1 itself. Both application slots are supported if the selected slot is known. A version label alone is insufficient. Verify the backup's partition table, bootloader region, active OTA slot, application and assets. This command <strong>only reads local files</strong>. It does not connect to or modify Wavy. No personal bytes are printed.</p>
+<p>Paste this entire block once. It uses the two previously verified files and the known release manifest; it rejects unknown security/storage patterns or ambiguous boot selection. The result is <code>app0 MATCH</code>, <code>app0 DIFFERENT</code>, <code>app1 MATCH</code> or <code>app1 DIFFERENT</code>.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$env:WAVY_BACKUP = &quot;$backup\flash-full.bin&quot;
+$env:WAVY_FIRMWARE = $fw
+$check = @'
+import hashlib, json, os, pathlib, struct, zlib, sys
+b = pathlib.Path(os.environ['WAVY_BACKUP']).read_bytes()
+f = pathlib.Path(os.environ['WAVY_FIRMWARE'])
+m = json.loads((f/'firmware.json').read_text(encoding='utf-8'))
+def sha(x): return hashlib.sha256(x).hexdigest()
+def need(condition, reason):
+    if not condition: raise SystemExit('STOP: '+reason)
+need(len(b)==0x1000000, 'incorrect backup length')
+need(m['sourceCommit']=='7134d858b3adf13ff285afb1412578ae2b5eb2f9', 'wrong manifest')
+need(b[0x8000:0x9000]==(f/'firmware.ino.partitions.bin').read_bytes().ljust(4096,b'\xff'), 'unknown table')
+need(sha(b[:0x8000])=='6969c8b9476d2d7db5c995f15426f7d83fcca2ef892a33c3e88c61d0f185a3ee', 'unknown bootloader region')
+need(b[0xff0000:]==b'\xff'*65536 and b'phos-enroll' not in b[0x9000:0xe000], 'possible enrollment')
+valid=[]
+for off in (0xe000,0xf000):
+    e=b[off:off+32]
+    if e==b'\xff'*32 or e==b'\0'*4+b'\xff'*28: continue
+    seq,state,crc=struct.unpack('&lt;I20xII',e)
+    need(0&lt;seq&lt;0xffffffff and state in (2,0xffffffff) and crc==zlib.crc32(e[:4],0xffffffff), 'unsafe OTA selection')
+    valid.append(seq)
+need(valid and len(set(valid))==len(valid), 'ambiguous OTA selection')
+slot=(max(valid)-1)%2
+known=[(2207120,'ed8698517bff8f97b8e319bc10873346de227672c5eb1cc028f8347585333cd6'),(2268464,'184d7f55f1dad413f4febe179162359d1d58ea86c13f03d6c0ad53baa60411e7')]
+offsets=(0x10000,0x490000)
+def app_id(i):
+    o=offsets[i]
+    return next((h for n,h in known if sha(b[o:o+n])==h),None)
+active=app_id(slot)
+need(active is not None, 'unrecognized active application')
+other=offsets[1-slot]
+need(b[other:other+0x480000]==b'\xff'*0x480000 or app_id(1-slot), 'unrecognized fallback slot')
+old=sha(b[0x910000:0x910000+932532])=='2f2bf1b6ff4eb71e53026e84f0ee0343dfebcf046717fdb21072772eb80e52c4'
+new=(f/'assets.bin').read_bytes()
+match=b[0x910000:0x910000+len(new)]==new
+need(old or match, 'unknown asset pack')
+need(active==known[0][1] or match, 'unrecognized app/asset combination')
+print('app'+str(slot), 'MATCH' if match else 'DIFFERENT')
+'@ | python -
+if ($LASTEXITCODE -ne 0 -or $check -notmatch '^app[01] (MATCH|DIFFERENT)$') { throw 'Compatibility check failed: STOP' }
+$check
+$slot = ($check -split ' ')[0]
+$assetState = ($check -split ' ')[1]
+if ($slot -eq 'app0') { $appAddress = '0x10000'; $appFile = Join-Path $fw 'firmware.ino.bin' }
+elseif ($slot -eq 'app1') { $appAddress = '0x490000'; $appFile = Join-Path $fw 'firmware.ino.app1.bin' }
+else { throw 'Unknown application slot' }
+</code></pre></div>
+<p>If this reports STOP, do not flash either slot or guess a fix. Ask Alex. The backup may be perfectly valid but from an unsupported version. A compatible result is not a substitute for the physical/security checks in section 3.</p>
+<h2 id="firmware-updates-recovery-guide-7-preferred-partial-update-writes-flash">7. Preferred partial update — writes flash</h2>
+<p><strong>Only after sections 1–6 pass:</strong> this replaces the selected application image and, if necessary, the assets. The other OTA slot, bootloader, partition table, OTA selection, ordinary NVS and writable internal filesystem are not intentionally written. Settings and appointments are therefore retained by the layout, subject to normal firmware migration/initialization and storage health. The SD card is not written by esptool. A working backup is still mandatory. Do not disconnect until all verification is complete.</p>
+<p>Review <code>$check</code>, <code>$appAddress</code> and <code>$appFile</code>; for Robin's original app0, the address is <code>0x10000</code>. For app1 it is <code>0x490000</code>. Run the following only if you intend to install this release.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$check; $appAddress; $appFile; $assetState
+</code></pre></div>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset write-flash --flash-mode dio --flash-freq 80m --flash-size 16MB $appAddress $appFile
+if ($LASTEXITCODE -ne 0) { throw 'Application write failed: STOP' }
+</code></pre></div>
+<p>The successful write should report validation of the written data. If and only if <code>DIFFERENT</code>, update the asset pack at <code>0x910000</code>. If <code>MATCH</code>, the following block will skip the asset write.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">if ($assetState -eq 'DIFFERENT') {
+  python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset write-flash 0x910000 &quot;$fw\assets.bin&quot;
+  if ($LASTEXITCODE -ne 0) { throw 'Asset write failed: STOP' }
+} elseif ($assetState -ne 'MATCH') { throw 'Unknown asset status: STOP' }
+</code></pre></div>
+<p>Verify both components against the actual local files before starting Wavy. <code>verify-flash</code> is a read-only comparison.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset verify-flash $appAddress $appFile 0x910000 &quot;$fw\assets.bin&quot;
+if ($LASTEXITCODE -ne 0) { throw 'Post-write verification failed: STOP' }
+</code></pre></div>
+<p>Go to section 10 to restart. Do <strong>not</strong> continue to full installation or restoration merely because those procedures follow on the page.</p>
+<h2 id="firmware-updates-recovery-guide-8-full-firmware-installation-separate-recovery-route">8. Full firmware installation — separate recovery route</h2>
+<p><strong>Warning: this is not the normal update.</strong> It writes the bootloader, partition table, boot selector, app0 and assets. It selects app0 for boot, replacing the previous OTA selection; app1 is not written in this manifest's full plan. The supplied package has a compatible-layout <code>preserve-v1</code> full plan, so these instructions require a successful sections 1–6 preflight, a healthy ordinary-storage device and a verified backup. The NVS and writable filesystem are not explicitly erased, but settings/appointments could still be lost after a boot or due to existing damage. It is not a factory reset. No reset-storage installation is provided here: the supplied clean-install manifest does not replace the required unit-specific storage and security validation in this guide. If the device is unrecognized, its layout differs, or the preflight cannot run, ask Alex to assess it instead of forcing this command.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Flash address</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bootloader</td>
+<td><code>0x0</code></td>
+<td>firmware.ino.bootloader.bin</td>
+</tr>
+<tr>
+<td>Partition table</td>
+<td><code>0x8000</code></td>
+<td>firmware.ino.partitions.bin</td>
+</tr>
+<tr>
+<td>OTA selector</td>
+<td><code>0xE000</code></td>
+<td>boot_app0.bin</td>
+</tr>
+<tr>
+<td>Application (app0)</td>
+<td><code>0x10000</code></td>
+<td>firmware.ino.bin</td>
+</tr>
+<tr>
+<td>Assets</td>
+<td><code>0x910000</code></td>
+<td>assets.bin</td>
+</tr>
+</tbody>
+</table>
+<p>Do not run this unless Alex has advised the full installation in place of section 7. Check the hardware, security state, backup, compatibility and all component hashes again if a new session or connection was started.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset write-flash --flash-mode dio --flash-freq 80m --flash-size 16MB 0x0 &quot;$fw\firmware.ino.bootloader.bin&quot; 0x8000 &quot;$fw\firmware.ino.partitions.bin&quot; 0xe000 &quot;$fw\boot_app0.bin&quot; 0x10000 &quot;$fw\firmware.ino.bin&quot; 0x910000 &quot;$fw\assets.bin&quot;
+if ($LASTEXITCODE -ne 0) { throw 'Full installation failed: STOP' }
+</code></pre></div>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset verify-flash --flash-mode dio --flash-freq 80m --flash-size 16MB 0x0 &quot;$fw\firmware.ino.bootloader.bin&quot; 0x8000 &quot;$fw\firmware.ino.partitions.bin&quot; 0xe000 &quot;$fw\boot_app0.bin&quot; 0x10000 &quot;$fw\firmware.ino.bin&quot; 0x910000 &quot;$fw\assets.bin&quot;
+if ($LASTEXITCODE -ne 0) { throw 'Full installation verification failed: STOP' }
+</code></pre></div>
+<p>Only after success, use section 10. The full installation writes defined files only; <strong>never issue a whole-chip erase</strong> as a shortcut.</p>
+<h2 id="firmware-updates-recovery-guide-9-restore-a-verified-device-backup-last-resort-recovery">9. Restore a verified device backup — last-resort recovery</h2>
+<p><strong>DANGER: overwrites all 16 MiB</strong>, including existing Wi-Fi profiles, appointments, settings, applications, assets and previously saved state. Do not use as a routine diagnostic. A full backup is device-specific, not a firmware installer. The backup must belong to this exact physical Wavy and must predate the problem. A backup cannot restore eFuses or undo security enrollment. If the device's security state has ever changed or its history is uncertain, stop and seek assistance. Restoring legacy firmware can also leave the retained RTC time needing correction; after rollback check date, time and time zone before alarms or appointments.</p>
+<p>First make and verify a NEW full backup of the current flash (sections 1–4), even if it is malfunctioning. Keep it separately. Confirm current security state, chip identity/MAC and original backup provenance privately. Restore only with explicit operator approval and a compatible, ordinary-storage, unenrolled Wavy. Select the earlier known-good backup folder using its full path; do not select the new backup by mistake.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">$restoreDir = Read-Host 'Full path to the EARLIER verified backup folder'
+$restoreFile = Join-Path $restoreDir 'flash-full.bin'
+$restoreCheck = Join-Path $restoreDir 'flash-verify.bin'
+$recorded = (Get-Content -LiteralPath (Join-Path $restoreDir 'backup.sha256') -Raw -ErrorAction Stop).Trim()
+if ($recorded -notmatch '^[0-9a-fA-F]{64}$') { throw 'Invalid original checksum' }
+foreach ($path in @($restoreFile,$restoreCheck)) {
+  if ((Get-Item -LiteralPath $path -ErrorAction Stop).Length -ne 16777216 -or (Get-FileHash -Algorithm SHA256 -LiteralPath $path -ErrorAction Stop).Hash -ne $recorded) { throw 'Original backup failed verification: STOP' }
+}
+Write-Host 'Both original images match recorded SHA-256'
+</code></pre></div>
+<p>After confirming the same physical unit and unchanged security configuration, and only with the operator's approval, restore the exact original bytes. <code>keep</code> preserves the backup's boot header settings; do not substitute other flash options or force a write.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset write-flash --flash-mode keep --flash-freq keep --flash-size keep 0x0 $restoreFile
+if ($LASTEXITCODE -ne 0) { throw 'Restore write failed: STOP' }
+</code></pre></div>
+<p>Independently read the whole flash before restarting and compare with the original hash. Save this into the NEW backup folder, not the old one.</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port --baud 921600 --after no-reset read-flash 0x0 0x1000000 &quot;$backup\restored-verify.bin&quot;
+if ($LASTEXITCODE -ne 0) { throw 'Restore readback failed: STOP' }
+if ((Get-Item -LiteralPath &quot;$backup\restored-verify.bin&quot; -ErrorAction Stop).Length -ne 16777216 -or (Get-FileHash -Algorithm SHA256 -LiteralPath &quot;$backup\restored-verify.bin&quot; -ErrorAction Stop).Hash -ne $recorded) { throw 'Restore verification mismatch: STOP' }
+Write-Host 'Restored flash matches original verified backup'
+</code></pre></div>
+<p>Restart per section 10. Expect the <strong>earlier backup's</strong> version, not necessarily the Christmas Magic revision. Check the clock before relying on scheduled notifications. Never give these images to another Wavy owner.</p>
+<h2 id="firmware-updates-recovery-guide-10-restart-and-confirm">10. Restart and confirm</h2>
+<p>The established restart command is:</p>
+<div class="command"><div class="commandbar"><span>POWERSHELL</span><button class="copy" type="button" aria-label="Copy command" hidden>Copy</button></div><pre><code class="language-powershell">python -m esptool --chip esp32s3 --port $port run
+if ($LASTEXITCODE -ne 0) { throw 'Restart command failed; seek assistance' }
+</code></pre></div>
+<p>Wait for normal startup. Open Settings (upward swipe starting right at the lower edge of a normal page) → System → About. After a Christmas update expect <code>v2.0.3-126-g7134d85</code>; release/build labels may be UNSET. Check time/time zone, Agenda, Wi-Fi, sound, MD-349 library and Settings. On this firmware the browser settings address is in About/Network. Do not expose private information while reporting a problem. Keep the verified backup permanently, even after a successful update.</p>
+<h2 id="firmware-updates-recovery-guide-11-if-anything-goes-wrong">11. If anything goes wrong</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Safe response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python or esptool not found</td>
+<td>Reopen PowerShell after installation; run the version checks. Use only 5.7.0 for this procedure.</td>
+</tr>
+<tr>
+<td>COM port absent</td>
+<td>Check the data cable, USB port, Windows Device Manager and enumeration. Disconnect/reconnect normally and repeat the three port listings.</td>
+</tr>
+<tr>
+<td>Access denied / port busy</td>
+<td>Close other serial tools and applications; recheck COM port. Do not elevate privileges as a substitute for correct port ownership.</td>
+</tr>
+<tr>
+<td>Connection failed before any write</td>
+<td>Check adequate power, data cable and port. Retry normal connection once. If still blocked, seek help; no manual BOOT/RESET procedure is required here.</td>
+</tr>
+<tr>
+<td>Capacity, revision, security or compatibility does not match</td>
+<td>Stop. Do not override warnings, repartition, erase or modify eFuses.</td>
+</tr>
+<tr>
+<td>Backup size/hash differs</td>
+<td>Stop. Repeat a fresh paired read in a new folder. Do not use a partial or unverified dump.</td>
+</tr>
+<tr>
+<td>Firmware file checksum differs</td>
+<td>Stop. Replace with the exact trusted RC1 distribution and check all components again.</td>
+</tr>
+<tr>
+<td>A write is interrupted or verification fails</td>
+<td>Stop further writes; leave the cable connected if safe. Keep the verified backup, note the failing stage and seek Alex's help. Do not boot a partially updated image intentionally or try random offsets, force flags or whole-chip erase.</td>
+</tr>
+<tr>
+<td>Restart fails or display stays dark</td>
+<td>Recheck COM port, power and cable. Do not repeatedly flash; seek help with the verified backup available.</td>
+</tr>
+<tr>
+<td>Version differs from expected</td>
+<td>Check System → About again. Confirm the selected slot and package; do not write another slot by guessing.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="firmware-updates-recovery-guide-12-technical-reference">12. Technical reference</h2>
+<p>Release commit: <code>7134d858b3adf13ff285afb1412578ae2b5eb2f9</code>. The supplied, signed-manifest package is a development-storage personal release. This guide verifies the component bytes and compatibility; it does not provision hardware, authenticate a new signing key, or install software over the air.</p>
+<table>
+<thead>
+<tr>
+<th>Flash region</th>
+<th style="text-align:right">Offset</th>
+<th style="text-align:right">Size</th>
+<th>Normal partial update</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bootloader area</td>
+<td style="text-align:right">0x0</td>
+<td style="text-align:right">32 KiB</td>
+<td>Preserved</td>
+</tr>
+<tr>
+<td>Partition table</td>
+<td style="text-align:right">0x8000</td>
+<td style="text-align:right">4 KiB</td>
+<td>Preserved</td>
+</tr>
+<tr>
+<td>NVS</td>
+<td style="text-align:right">0x9000</td>
+<td style="text-align:right">20 KiB</td>
+<td>Preserved</td>
+</tr>
+<tr>
+<td>OTA data</td>
+<td style="text-align:right">0xE000</td>
+<td style="text-align:right">8 KiB</td>
+<td>Preserved</td>
+</tr>
+<tr>
+<td>app0</td>
+<td style="text-align:right">0x10000</td>
+<td style="text-align:right">4.5 MiB</td>
+<td>Only if selected</td>
+</tr>
+<tr>
+<td>app1</td>
+<td style="text-align:right">0x490000</td>
+<td style="text-align:right">4.5 MiB</td>
+<td>Only if selected</td>
+</tr>
+<tr>
+<td>Assets</td>
+<td style="text-align:right">0x910000</td>
+<td style="text-align:right">6 MiB</td>
+<td>Conditional</td>
+</tr>
+<tr>
+<td>Writable filesystem</td>
+<td style="text-align:right">0xF10000</td>
+<td style="text-align:right">896 KiB</td>
+<td>Preserved</td>
+</tr>
+<tr>
+<td>Reserved secure NVS</td>
+<td style="text-align:right">0xFF0000</td>
+<td style="text-align:right">64 KiB</td>
+<td>Preserved / unused in this release</td>
+</tr>
+</tbody>
+</table>
+<p>The open-source Phosphor firmware is based on Melih Koray's project and the Christmas branch of Alex's fork. See the accompanying manual for attribution and source information. Further technical reference: Espressif's esptool documentation (docs.espressif.com/projects/esptool/) and Waveshare's ESP32-S3-Touch-LCD-3.49 documentation (docs.waveshare.com/ESP32-S3-Touch-LCD-3.49). No network connection is needed to read this guide.</p>
+</div><nav aria-label="Chapter 15 navigation"><a href="#care-maintenance"><small>Previous</small>Care &amp; maintenance</a><a href="#troubleshooting"><small>Next</small>Troubleshooting</a></nav></section><section class="chapter" id="troubleshooting" aria-labelledby="troubleshooting-title"><header class="chapterhead"><div class="eyebrow">Chapter 16 / 17</div><h1 id="troubleshooting-title">Troubleshooting</h1><div class="rule"></div></header><table>
+<thead>
+<tr>
+<th>What you see</th>
+<th>What to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Device will not start on battery</td>
+<td>Hold PWR ~3 seconds; connect a reliable USB supply to charge. Verify the compatible cell if replacement is required; don't pry or reverse the battery. If startup continues to fail, seek help.</td>
+</tr>
+<tr>
+<td>Display dark but music still plays</td>
+<td>Screen is off or locked, not necessarily shutdown. PWR/BOOT wake as applicable; swipe unlock if locked. BOOT hold changes brightness.</td>
+</tr>
+<tr>
+<td>Swipe unexpectedly changes volume</td>
+<td>Start Settings entry at very bottom, move substantially straight up; use a gentle swipe. Modal views own touch; cancel/save the current editor first.</td>
+</tr>
+<tr>
+<td>Cannot return from Settings</td>
+<td>Finish staged edit or confirmation. Shortcut-opened Settings returns via top-edge downward swipe; ordinary Settings can exit sideways.</td>
+</tr>
+<tr>
+<td>Wrong time/date or alarm missing</td>
+<td>Check Date &amp; Time status, correct zone and valid manual/RTC/NTP time. Review AM/PM and enabled bell. Alarm is daily time-of-day, not a catch-up or calendar reminder.</td>
+</tr>
+<tr>
+<td>Forecast doesn't update</td>
+<td>Select correct weather city and save. Check Internet; wait for refresh. Device may be offline or data unavailable. Time zone is a separate setting.</td>
+</tr>
+<tr>
+<td>Wi-Fi scan/join fails</td>
+<td>Ensure enabled, retry nearby scan or manual SSID, check password. Try a trusted isolated guest network. Failed candidate should not replace a working profile.</td>
+</tr>
+<tr>
+<td>Browser cannot connect</td>
+<td>Verify same local network/address, guest isolation and appropriate session. No port forwarding; use trusted peers only.</td>
+</tr>
+<tr>
+<td>NO CARD / CARD ERROR</td>
+<td>Check SD using safe eject/remount. Test a known readable card and file; do not format without independently backing up data.</td>
+</tr>
+<tr>
+<td>Empty/invalid library</td>
+<td>Wait for loading, retry or use live folder browsing. Explicit Create/Update/Rebuild after stopping playback if necessary.</td>
+</tr>
+<tr>
+<td>INVALID TRACK / missing duration</td>
+<td>Test standard MP3, confirm file exists, convert copy of unsupported container. Not all AAC/M4A/WAV variants decode.</td>
+</tr>
+<tr>
+<td>Radio connecting / NO SIGNAL</td>
+<td>Check internet and direct stream format. Retry once or choose another station. Some endpoints stop working.</td>
+</tr>
+<tr>
+<td>MD stops when radio starts</td>
+<td>Expected shared audio ownership: playing a new source replaces the previous one; ordinary page navigation alone does not.</td>
+</tr>
+<tr>
+<td>Agenda empty or time warning</td>
+<td>Verify clock; Manage shows past records too. Review changed-zone conflict and recovery prompts. Do not erase a damaged store.</td>
+</tr>
+<tr>
+<td>Unexpected battery jump/bolt</td>
+<td>Voltage and trend-based estimate, not direct USB sense. Check battery/power diagnostics; wait for readings to settle. Do not use estimates as charging confirmation.</td>
+</tr>
+<tr>
+<td>Saver seems stuck</td>
+<td>Tap once to exit; motion alone is not dismissal. If lock is active, wake and unlock. A stuck/unresponsive unit may need a restart after ensuring no writes in progress.</td>
+</tr>
+<tr>
+<td>Firmware update fails</td>
+<td>Follow the separate step-by-step firmware recovery section, keep backups private, stop on a mismatch. Do not force flash or erase.</td>
+</tr>
+</tbody>
+</table>
+<p>If you encounter persistent overheating, smell, damaged battery insulation, electrical damage or unusual charging behavior, stop using the device and seek appropriate hardware assistance; firmware flashing is not a remedy for a hardware safety problem.</p>
+<nav aria-label="Chapter 16 navigation"><a href="#firmware-updates-recovery"><small>Previous</small>Firmware updates &amp; recovery</a><a href="#technical-reference-acknowledgements"><small>Next</small>Technical reference &amp; acknowledgements</a></nav></section><section class="chapter" id="technical-reference-acknowledgements" aria-labelledby="technical-reference-acknowledgements-title"><header class="chapterhead"><div class="eyebrow">Chapter 17 / 17</div><h1 id="technical-reference-acknowledgements-title">Technical reference &amp; acknowledgements</h1><div class="rule"></div></header><h2 id="technical-reference-acknowledgements-terms">Terms</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VFD</td>
+<td>Vacuum fluorescent display; Phosphor's retro-inspired visual identity, rendered on IPS pixels rather than a real VFD.</td>
+</tr>
+<tr>
+<td>RTC</td>
+<td>Real-time clock retaining time independently of Internet synchronization; its validity/accuracy must still be checked.</td>
+</tr>
+<tr>
+<td>Wi-Fi / LAN / NTP</td>
+<td>Wireless local network; local area network; Internet time synchronization protocol.</td>
+</tr>
+<tr>
+<td>NVS</td>
+<td>Non-volatile storage for small flash settings and Wi-Fi profiles; ordinary/unencrypted in RC1.</td>
+</tr>
+<tr>
+<td>PSRAM</td>
+<td>External working memory for UI and audio buffers; 8 MiB fitted on this board.</td>
+</tr>
+<tr>
+<td>Firmware / assets</td>
+<td>Executable application and separately flashable read-only image/font/visual asset pack.</td>
+</tr>
+<tr>
+<td>OTA slot</td>
+<td>One of two application regions; the selector determines which image boots.</td>
+</tr>
+<tr>
+<td>SD / TF</td>
+<td>Removable microSD card; separate from internal firmware flash.</td>
+</tr>
+<tr>
+<td>COM port</td>
+<td>Windows serial device identifier used by esptool.</td>
+</tr>
+<tr>
+<td>SHA-256</td>
+<td>A 256-bit file fingerprint used to verify exact bytes.</td>
+</tr>
+<tr>
+<td>Secure Boot / flash encryption</td>
+<td>Separate hardware/software security protections; neither enabled in the personal RC1.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="technical-reference-acknowledgements-release-identification-and-credits">Release identification and credits</h2>
+<p>Phosphor is based on the open-source project by <strong>Melih Koray</strong> (github.com/melihkoray/phosphor), customized in Alex's fork (github.com/CallexSC/phosphor), branch <code>christmas-2026</code>. Exact Christmas source: <code>7134d858b3adf13ff285afb1412578ae2b5eb2f9</code>; firmware <code>v2.0.3-126-g7134d85</code>. Phosphor is distributed under GPL-3.0; retain the copyright and license of the original project and compatible third-party components. Hardware and product reference photos are associated with Waveshare. Other marks and media remain the property of their respective owners. This private gift edition includes locally prepared cosmetic content with wider redistribution rights not established; please do not publicly distribute its asset pack or extracted artwork.</p>
+<p>The firmware package and manual are separate from physical-test certification. RC1 component hashes match the released manifest and recorded build; host captures are authentic rendering, not evidence that every physical scenario was exercised. Exact battery orientation in the actual compartment, electrical cutoff/charging specifications, all radio endpoints, full large-library performance and encrypted storage qualification are intentionally not claimed. Source and license information accompany this distribution; external links are references only and not required for offline reading. For updated product documentation, see docs.waveshare.com/ESP32-S3-Touch-LCD-3.49; for technical flashing reference see docs.espressif.com/projects/esptool/.</p>
+<p>Made for Robin, Christmas 2026. Enjoy your Wavy — and let the surprises surprise you.</p>
+<nav aria-label="Chapter 17 navigation"><a href="#troubleshooting"><small>Previous</small>Troubleshooting</a></nav></section></main></div><footer class="footer">PHOSPHOR · Christmas Magic 2026 · Owner’s edition · Offline documentation · v2.0.3-126-g7134d85</footer><dialog class="lightbox" id="lightbox" aria-label="Enlarged illustration"><button type="button">Close ×</button><img alt=""><p></p></dialog><script src="assets/scripts/manual.js" defer></script></body></html>

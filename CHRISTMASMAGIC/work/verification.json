@@ -1,0 +1,25 @@
+{
+  "verified_extract": "C:\\Users\\lexko\\repos\\phosphor\\CHRISTMASMAGIC\\work\\verified-j0r9_5ki",
+  "firmware_members": 10,
+  "firmware_components": 6,
+  "screenshots": 109,
+  "svg_count": 4,
+  "local_links": 279,
+  "guide_commands": 20,
+  "compatibility_cases": 9,
+  "files": 133,
+  "deliverables": {
+    "Phosphor_Christmas_Magic_2026.zip": {
+      "size": 5663029,
+      "sha256": "ee65d5aedab08a22656c3973e747f6d1964516d91904868eaa2671fb2bbadffe"
+    },
+    "Phosphor_Christmas_Magic_Manual.zip": {
+      "size": 514319,
+      "sha256": "9adfa2bce433d217769cb03b9d484f423be4f498c7c8439973177e4442e391e6"
+    },
+    "FLASHING_GUIDE.md": {
+      "size": 24263,
+      "sha256": "a25af33526cd622a725b12ceb5c4806732728a008435cb82f112ee96bdb39e50"
+    }
+  }
+}

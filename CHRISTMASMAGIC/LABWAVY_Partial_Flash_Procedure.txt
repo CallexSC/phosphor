@@ -1,0 +1,63 @@
+Partial Flash Procedure
+
+# Step 1: Select Phosphor root:
+
+Set-Location 'C:\Users\lexko\repos\phosphor'
+
+# Step 2: Check COM port:
+
+[System.IO.Ports.SerialPort]::GetPortNames()
+
+(If you're unsure, unplug the Wavy, run the command again, plug the Wavy back in, run the command again, the port that disappeared and returned is the Wavy COM port)
+
+# Step 3: Select the COM port:
+
+$port = 'COM5'
+
+# Step 4: Define the backup path:
+
+$backup = "$env:USERPROFILE\WavyBackups\Wavy02-pre-Round13-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
+
+# Step 5: Create the backup directory:
+
+New-Item -ItemType Directory -Path $backup
+
+# Step 6: Identify and verify the flash capacity:
+
+python -m esptool --chip esp32s3 --port $port flash-id
+
+# Step 7: Full flash backup:
+
+python -m esptool --chip esp32s3 --port $port --baud 921600 --after no-reset read-flash 0x000000 0x1000000 "$backup\flash-full.bin"
+
+# Step 8: Independent verification read:
+
+python -m esptool --chip esp32s3 --port $port --baud 921600 --after no-reset read-flash 0x000000 0x1000000 "$backup\flash-verify.bin"
+
+# Step 9: Compare SHA-256 checksums:
+
+Get-FileHash -Algorithm SHA256 -Path "$backup\flash-full.bin","$backup\flash-verify.bin"
+
+# Step 10: Select the corrected round 13 development build: (example!)
+
+$rc = '.git\round13-development-7102160'
+
+# Step 11: Verify the firmware and asset checksums:
+
+Get-FileHash -Algorithm SHA256 -Path "$rc\firmware.ino.bin","$rc\assets.bin"
+
+# Step 12: Check whether the installed assets need updating as well:
+
+python -c "import sys,pathlib; f=pathlib.Path(sys.argv[1]).read_bytes(); a=pathlib.Path(sys.argv[2]).read_bytes(); print('MATCH' if f[0x910000:0x910000+len(a)]==a else 'DIFFERENT')" "$backup\flash-full.bin" "$rc\assets.bin"
+
+# Step 13: Flash the application: 
+
+python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset write-flash --flash-mode dio --flash-freq 80m --flash-size 16MB 0x10000 "$rc\firmware.ino.bin"
+
+# Step 14: Flash the assets:
+
+python -m esptool --chip esp32s3 --port $port --baud 460800 --after no-reset write-flash 0x910000 "$rc\assets.bin"
+
+# Step 15: Restart the Wavy:
+
+python -m esptool --chip esp32s3 --port $port run

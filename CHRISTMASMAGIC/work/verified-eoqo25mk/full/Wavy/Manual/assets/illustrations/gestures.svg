@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="370" viewBox="0 0 920 370" role="img" aria-labelledby="title desc">
+<title id="title">Phosphor swipe and touch guide</title><desc id="desc">Swipe sideways on normal pages, drag up from the bottom strip for Settings and down from the top strip to return, or swipe the unlock handle from left to right.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto-start-reverse"><path d="M0 0 9 4 0 8Z" fill="#efb875"/></marker><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#253d3c" stroke-width=".6"/></pattern></defs>
+<rect x="1" y="1" width="918" height="368" rx="8" fill="#101c1d" stroke="#3b6662"/><rect x="18" y="18" width="884" height="334" fill="url(#grid)"/>
+<g fill="#162f32" stroke="#71c5ba" stroke-width="2"><rect x="37" y="54" width="396" height="106" rx="9"/><rect x="487" y="54" width="396" height="106" rx="9"/><rect x="37" y="235" width="396" height="106" rx="9"/><rect x="487" y="235" width="396" height="106" rx="9"/></g>
+<rect x="488" y="147" width="394" height="12" fill="#45726a"/><rect x="38" y="236" width="394" height="12" fill="#45726a"/>
+<g font-family="Consolas,monospace" font-size="17" fill="#a6d9cd" font-weight="bold"><text x="37" y="41">01  PAGE RING</text><text x="487" y="41">02  OPEN SETTINGS</text><text x="37" y="222">03  RETURN FROM SETTINGS</text><text x="487" y="222">04  UNLOCK</text></g>
+<g fill="none" stroke="#efb875" stroke-width="4" stroke-linecap="round" marker-end="url(#arrow)"><path d="M126 107H340" marker-start="url(#arrow)"/><path d="M684 151V75"/><path d="M235 241v77"/><path d="M538 288h292"/></g>
+<g fill="#efb875"><circle cx="684" cy="151" r="7"/><circle cx="235" cy="241" r="7"/><rect x="508" y="269" width="35" height="38" rx="7"/></g>
+<g font-family="Consolas,monospace" font-size="13" fill="#9dc5b9"><text x="235" y="179" text-anchor="middle">LEFT / RIGHT</text><text x="685" y="179" text-anchor="middle">START ON BOTTOM EDGE</text><text x="235" y="359" text-anchor="middle">START ON TOP EDGE</text><text x="685" y="359" text-anchor="middle">DRAG HANDLE; RELEASE FAR RIGHT</text></g>
+</svg>

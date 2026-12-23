@@ -1,0 +1,547 @@
+{
+  "vfd_clock.png": {
+    "sha256": "1e0463ba060a5cd86a5167acf82e025e8ff92a48d2cab2ead1d35681d6ab8597",
+    "manifest_match": true,
+    "id": "RC1-266"
+  },
+  "c64_clock.png": {
+    "sha256": "d3c1eea3697a4568bf5dad9aa1f3a9a3c1934086ea0b46421335ffede3a0012c",
+    "manifest_match": true,
+    "id": "RC1-186"
+  },
+  "amiga_clock.png": {
+    "sha256": "8b9e410b25e673fc279e9fe003f4105f6ed0fb5fd5a1d398a2913a600012c4cf",
+    "manifest_match": true,
+    "id": "RC1-108"
+  },
+  "atari_clock.png": {
+    "sha256": "c641e4216eff989b83967c5c5862ca5a4d05ac68a598156268c353ecad41fb17",
+    "manifest_match": true,
+    "id": "RC1-142"
+  },
+  "startup_system_welcome.png": {
+    "sha256": "9e2a00e6531c9ef26b9580edc102cc5fdc661b5a981c1db71f873ff921214644",
+    "manifest_match": true,
+    "id": "RC1-080"
+  },
+  "settings_display_overview.png": {
+    "sha256": "7f43dccc6dca1d21774910fdc1560a549d38e8c3b9d0c89a8946ba8e6081c01d",
+    "manifest_match": true,
+    "id": "RC1-001"
+  },
+  "wifi_networks.png": {
+    "sha256": "35d63faf58060fddc2b7ad07331c3c0dde86b550304802b5d69eeb77c811580e",
+    "manifest_match": true,
+    "id": "RC1-342"
+  },
+  "wifi_password.png": {
+    "sha256": "c3ea4ed88887ee3d2ff2fa40680c6cdb828f781060e51f8102d8bc8c9d6bb52c",
+    "manifest_match": true,
+    "id": "RC1-346"
+  },
+  "lock_locked.png": {
+    "sha256": "cb5d884502b44dad23bcccf7ba7cb26ddd307408f76aac949312af684ec57e4a",
+    "manifest_match": true,
+    "id": "RC1-022"
+  },
+  "brightness_boot_slider.png": {
+    "sha256": "e3f193d83832581cee91a1a5ba9214449bc7476e5e875a0fc79d04876d999b22",
+    "manifest_match": true,
+    "id": "RC1-455"
+  },
+  "vfd_clock_12h.png": {
+    "sha256": "0d418039dcb1e5be23c52b9a2d11981abe46dfe25d6f1a553662718f647aafc0",
+    "manifest_match": true,
+    "id": "RC1-267"
+  },
+  "c64_clock_12h.png": {
+    "sha256": "5fa3ddad5cd1e531dc70ffdf7676968077e7767cd8783dd42028939b881494f3",
+    "manifest_match": true,
+    "id": "RC1-187"
+  },
+  "amiga_clock_12h.png": {
+    "sha256": "b59ca40e15ec20a15177401e992d317d93da79b73fdf8b93a27c92dec4e66173",
+    "manifest_match": true,
+    "id": "RC1-109"
+  },
+  "atari_clock_12h.png": {
+    "sha256": "d4a85896fe04f1c806e373a724906fa1f5c190bf0d2e3d61441e5f09685b6db6",
+    "manifest_match": true,
+    "id": "RC1-143"
+  },
+  "vfd_clock_ringing.png": {
+    "sha256": "0c9d809b081f210f54aff2939f31bea6966b2559cbe23ed7a600df370dec36c4",
+    "manifest_match": true,
+    "id": "RC1-268"
+  },
+  "clock_unset.png": {
+    "sha256": "2f9737a3a7eb81513a22cd06a6691fd63d885c126ab6bac6abe10845e83a545b",
+    "manifest_match": true,
+    "id": "RC1-221"
+  },
+  "settings_date_time_set_time_edit.png": {
+    "sha256": "560d7134d33dad6cac633c51999176382695dbfbc27975ac6046a5b5c464ac28",
+    "manifest_match": true,
+    "id": "RC1-072"
+  },
+  "settings_date_time_time_zone.png": {
+    "sha256": "086fde3dbf6eeef50bc001c1c6e5a4549000e2999b2b5b0a7b95dca6cf875772",
+    "manifest_match": true,
+    "id": "RC1-075"
+  },
+  "vfd_weather_clouds.png": {
+    "sha256": "5288731b0e2bb77d7c13ee8008fbdb8cd4d80e81687cf046e9a753eb9281cfcd",
+    "manifest_match": true,
+    "id": "RC1-296"
+  },
+  "c64_weather_clouds.png": {
+    "sha256": "d844cc0d75d6c2126f8b7d13d5c4827206c345f5a74c066891711ab06ebeded3",
+    "manifest_match": true,
+    "id": "RC1-218"
+  },
+  "amiga_weather_clouds.png": {
+    "sha256": "f362d25c2413ea61157acf67a4cf5b33c43269f8556ac9bf667d2898fd049d9a",
+    "manifest_match": true,
+    "id": "RC1-140"
+  },
+  "atari_weather_clouds.png": {
+    "sha256": "b2d619b2f0fc62ef2ba0846bc5285c020c0f9fd43e81b5a172de32fbfab82cc9",
+    "manifest_match": true,
+    "id": "RC1-174"
+  },
+  "vfd_weather_forecast.png": {
+    "sha256": "bf8def2dfb80993399487fabc7847badff553171c50cc867a0a74654bbc574a6",
+    "manifest_match": true,
+    "id": "RC1-297"
+  },
+  "md349_playing.png": {
+    "sha256": "5ba1d2a6c5d4b459415e1a1338e00b27f13b0814cef534fbd6c9b4337f128acc",
+    "manifest_match": true,
+    "id": "RC1-037"
+  },
+  "md349_library_root.png": {
+    "sha256": "605f5ba6a259847a1f9fb5012ed71d11dea66258939cfc56de31d1d7b45a784c",
+    "manifest_match": true,
+    "id": "RC1-035"
+  },
+  "md349_library_nested.png": {
+    "sha256": "dd836d6463a9bdd58bdeb08efeae992307147602af972e27ca1f6b841d4e6ed1",
+    "manifest_match": true,
+    "id": "RC1-041"
+  },
+  "md349_library_options.png": {
+    "sha256": "8fc5ecf3f5ca8e3456d1559b3975388eafae4274a3a7bd29bbfd78141f648226",
+    "manifest_match": true,
+    "id": "RC1-042"
+  },
+  "md349_paused.png": {
+    "sha256": "4748fbac1adff8537eee982ea50e1759a55c4b91f6a98797338a1435ead09627",
+    "manifest_match": true,
+    "id": "RC1-040"
+  },
+  "md349_repeat_one.png": {
+    "sha256": "1999fe2ab9d6cae0fc73d3b0ef59798114ddfbddae648db54249dea2ff6ca976",
+    "manifest_match": true,
+    "id": "RC1-395"
+  },
+  "md349_invalid.png": {
+    "sha256": "8f78e8529442f18e627ee6e43cb3177899a5fd3eebf6f79c7716a173c7dbc838",
+    "manifest_match": true,
+    "id": "RC1-386"
+  },
+  "md349_safe.png": {
+    "sha256": "1b3d53a6ef49408bf1f55e01a1d1ee46452c3701f752e7d17d5be5cafb1132d1",
+    "manifest_match": true,
+    "id": "RC1-396"
+  },
+  "md349_no_card.png": {
+    "sha256": "24a3decfc4407faae729b4ff3c67b1fa76000065be178035414c5bcb73f2105a",
+    "manifest_match": true,
+    "id": "RC1-043"
+  },
+  "md349_library_unavailable.png": {
+    "sha256": "81edc59fefba813443de26b00f9a85f200ad28b4b96a972ba818714a37d9f35c",
+    "manifest_match": true,
+    "id": "RC1-038"
+  },
+  "radio_bars.png": {
+    "sha256": "7a26169895d292b37164b440bf9e06903e091a8466d68aeb4c128f68f7f0a919",
+    "manifest_match": true,
+    "id": "RC1-440"
+  },
+  "radio_c64.png": {
+    "sha256": "a88715483d036446abf2cf61efaf8f3c8192f62392baded3f6246469c1fff2a4",
+    "manifest_match": true,
+    "id": "RC1-441"
+  },
+  "radio_amiga.png": {
+    "sha256": "4e8793110e626e3355f0808cc499238a80380074fcbd39a8988416174f8ac5c7",
+    "manifest_match": true,
+    "id": "RC1-438"
+  },
+  "radio_atari.png": {
+    "sha256": "bb7dfbbd74a2147c13b2dc79cfbe5e140b465f6006b3b969a378faef525396c0",
+    "manifest_match": true,
+    "id": "RC1-439"
+  },
+  "radio_connecting.png": {
+    "sha256": "073a4374bd6bf8cba77f5efcdbb6be46042844d27492bd2651c5248ea345ce15",
+    "manifest_match": true,
+    "id": "RC1-032"
+  },
+  "radio_failed.png": {
+    "sha256": "341daa7436a3e11ad07056da881b373878434d694deee19a287b5127f3b752ac",
+    "manifest_match": true,
+    "id": "RC1-033"
+  },
+  "radio_dancer_cat.png": {
+    "sha256": "e0b246b0d4bd7ba741a6090fd56be667a08333153d4512b85055939fafe9c8e2",
+    "manifest_match": true,
+    "id": "RC1-031"
+  },
+  "radio_scope.png": {
+    "sha256": "19b25e0c9f2be5e4c0c1c0e955f298f0f3a5623e22a772b6da53dc73c9aa7634",
+    "manifest_match": true,
+    "id": "RC1-447"
+  },
+  "agenda_multiple.png": {
+    "sha256": "16d7b85510aa44a3fde8c6fabd21c39f9c1c84a49c52f416b35c6b0df1eaa610",
+    "manifest_match": true,
+    "id": "RC1-048"
+  },
+  "agenda_manage.png": {
+    "sha256": "067c2d1c302e61f96159d463a1077942f7e634f088470eb008bab324de02bd38",
+    "manifest_match": true,
+    "id": "RC1-101"
+  },
+  "agenda_create.png": {
+    "sha256": "e8c9751d962b01e3c3dac6042050eae9bb697cbad343ef3d1de6d95f97cc825e",
+    "manifest_match": true,
+    "id": "RC1-103"
+  },
+  "agenda_keyboard_uppercase.png": {
+    "sha256": "158b2be3ab25c5d1771145e8d0ce5a5c6f919bb58dd7cb46b9aeddf19a0923eb",
+    "manifest_match": true,
+    "id": "RC1-330"
+  },
+  "agenda_edit.png": {
+    "sha256": "f5364ea51be0372e6448c2caf1e9db8fe54fcaf87bd384ccf17f0e2392a32bb4",
+    "manifest_match": true,
+    "id": "RC1-102"
+  },
+  "agenda_delete.png": {
+    "sha256": "ee6c898e13aba3cf7034ee997e88a067c468afd6fcf2fd01f4122a9422a5d1d6",
+    "manifest_match": true,
+    "id": "RC1-104"
+  },
+  "agenda_lan_pairing.png": {
+    "sha256": "769d03741bfed6cedefc15837ea910e9fdd661795c114c3d50dc98bdf048e560",
+    "manifest_match": true,
+    "id": "RC1-326"
+  },
+  "vfd_fish_tank.png": {
+    "sha256": "1eedc6c5fc58c36d4c307be26fcabe839e7de8438308ff02bb59e453622d2d4c",
+    "manifest_match": true,
+    "id": "RC1-272"
+  },
+  "c64_fish_tank.png": {
+    "sha256": "bd733124fb5fc4b0bb5747c0d92dcc94dba28d927a521f3d04e3e9caf11f0fbb",
+    "manifest_match": true,
+    "id": "RC1-192"
+  },
+  "amiga_fish_tank.png": {
+    "sha256": "64e38c3696a0cb0298849cf05ef92320b796c9f07ff5920aef661a48865345c7",
+    "manifest_match": true,
+    "id": "RC1-114"
+  },
+  "atari_fish_tank.png": {
+    "sha256": "506af6979ca44006d4cb3b893b65048641559dfd8db72d64bfdd4ba84bc75071",
+    "manifest_match": true,
+    "id": "RC1-148"
+  },
+  "natural_fish_tank.png": {
+    "sha256": "b67936f5c8d8934e58dd506130d2b85b2b5a75e7ce733773975bba30d981f68d",
+    "manifest_match": true,
+    "id": "RC1-241"
+  },
+  "vfd_snow_cabin.png": {
+    "sha256": "bf398bc5208352fdabf3b28d60cd9eadf341fdfb0a7e3434d9daad9f00ed2489",
+    "manifest_match": true,
+    "id": "RC1-288"
+  },
+  "c64_snow_cabin.png": {
+    "sha256": "1fd5b5b0afd42f5f8a82c1417b3ea26946c1ddae6aebae6277d988e676c52507",
+    "manifest_match": true,
+    "id": "RC1-209"
+  },
+  "amiga_snow_cabin.png": {
+    "sha256": "8269e55065a987e82ed73f2cb707cbb26fad7ed7705dfba29d858a942e423657",
+    "manifest_match": true,
+    "id": "RC1-131"
+  },
+  "atari_snow_cabin.png": {
+    "sha256": "e68720721b432c78fde8eb84b5ffead99f4f5d11b5dd31a04d1026f64ef624e8",
+    "manifest_match": true,
+    "id": "RC1-165"
+  },
+  "vfd_fireplace.png": {
+    "sha256": "56084b8341fa8a3c692b70c3084816dc7fbef8dbf4b6db8a2a8371a982396d35",
+    "manifest_match": true,
+    "id": "RC1-269"
+  },
+  "c64_fireplace.png": {
+    "sha256": "906adb4cb7045f01ee4b0ddc7a3c5ee031787fe154d77217aaebd23efdbacbce",
+    "manifest_match": true,
+    "id": "RC1-189"
+  },
+  "amiga_fireplace.png": {
+    "sha256": "a8256f14fc6427c3c36371ad0b84d6f2c46c6cff92c6d6e15fa9a7e6fb989aca",
+    "manifest_match": true,
+    "id": "RC1-111"
+  },
+  "atari_fireplace.png": {
+    "sha256": "7a20e645b2badb50fefe52d510cfce926bf20150ffb8df89ebc71b7da67bf7f6",
+    "manifest_match": true,
+    "id": "RC1-145"
+  },
+  "natural_fireplace.png": {
+    "sha256": "f3c0f81062698c8986548f5f0e724c6d30bb99ebe682072ba459e045da2368ea",
+    "manifest_match": true,
+    "id": "RC1-238"
+  },
+  "vfd_lighthouse.png": {
+    "sha256": "ad3ce35a043365c1c205cb763b8559efc41f0db8edf96bc9dfc0e4d49f59bfc5",
+    "manifest_match": true,
+    "id": "RC1-282"
+  },
+  "vfd_ship.png": {
+    "sha256": "746d2cd2f4d16fd962d8d0ab37408f2d8a3d0e68c79b59c589042ebc33c87eb8",
+    "manifest_match": true,
+    "id": "RC1-285"
+  },
+  "vfd_lava_palette_1.png": {
+    "sha256": "130a9b96f06d8f8e93491cf5b81069189c08ba0202f78880805c9aea2f99de34",
+    "manifest_match": true,
+    "id": "RC1-279"
+  },
+  "settings_display_screensaver_single.png": {
+    "sha256": "a69d208fcddf26f296c26effe2bc02cde69e1473d7609fed8dbcc46f74cbf1a8",
+    "manifest_match": true,
+    "id": "RC1-010"
+  },
+  "settings_display_screensaver_cycle.png": {
+    "sha256": "2176375f2ff12b3407352d351c069c61f8b2a3d6fe4c7571741813173467a9fb",
+    "manifest_match": true,
+    "id": "RC1-012"
+  },
+  "vfd_timer_idle.png": {
+    "sha256": "9df6f4960711dfb57e41ea61bdb83e37ce8ffa6e5c6e08b1ac27e7bc8afeb558",
+    "manifest_match": true,
+    "id": "RC1-293"
+  },
+  "c64_timer_idle.png": {
+    "sha256": "f7aa310e3b09350d01fdce976bd78fe6bc9ef90e16fb5bf2863547c71a246800",
+    "manifest_match": true,
+    "id": "RC1-214"
+  },
+  "amiga_timer_idle.png": {
+    "sha256": "9ae433d745891c3a1d8da2f00f9abae9f76c46560f10c12a5a0f46916b31ff13",
+    "manifest_match": true,
+    "id": "RC1-136"
+  },
+  "atari_timer_idle.png": {
+    "sha256": "835a4912555a011c0af306b6c7b86365c7c196637e2d24fe412f8befb4aa3983",
+    "manifest_match": true,
+    "id": "RC1-170"
+  },
+  "vfd_focus_active.png": {
+    "sha256": "5b5dbe3f7f279ba03f88a52a36de7b29aba951450cf261d82702ccf9d6c1aedc",
+    "manifest_match": true,
+    "id": "RC1-276"
+  },
+  "hourglass_vertical.png": {
+    "sha256": "1094bade4fe1bd7dbdc3ed1ffade4ee1f4762de8f1e7ac92a5edf2b2f447b6f8",
+    "manifest_match": true,
+    "id": "RC1-229"
+  },
+  "tools.png": {
+    "sha256": "822a1ea9ff646c4b65c74f48bf0c59dad86ba31d1a19f78f009e87d90b7bc949",
+    "manifest_match": true,
+    "id": "RC1-265"
+  },
+  "c64_tools.png": {
+    "sha256": "188426dddb27ba7d114b850c90c7bb87654a553e7049e081a8041a4958b6318f",
+    "manifest_match": true,
+    "id": "RC1-217"
+  },
+  "amiga_tools.png": {
+    "sha256": "c5a1851290b22be002e40b124aa5b12f6b56f39fa1be939a63b96b09bca74d76",
+    "manifest_match": true,
+    "id": "RC1-139"
+  },
+  "atari_tools.png": {
+    "sha256": "8b9171250e86406ec5515d6ebfac7f070f6c96fdb702ef7715d14b2c3afdca7f",
+    "manifest_match": true,
+    "id": "RC1-173"
+  },
+  "level.png": {
+    "sha256": "145a616de5fc9f1fc9ab9ef7ee9e37b6915300f01e9aa832fb1db782ed0021dd",
+    "manifest_match": true,
+    "id": "RC1-234"
+  },
+  "score.png": {
+    "sha256": "55c5b2ac8e18d2c5a91709e404dfbe1048da2551532b5b607c74c35e268adac3",
+    "manifest_match": true,
+    "id": "RC1-262"
+  },
+  "lamp_brightness_50.png": {
+    "sha256": "77521721a0824de893f47949538d82a534bb0fe5f5b5f41a6becf42f57cbab28",
+    "manifest_match": true,
+    "id": "RC1-095"
+  },
+  "play.png": {
+    "sha256": "c83a7cfe08cbb2f598fe94fb1fab4a26206d4d8f40f0fb9bd54c90b7519c7e08",
+    "manifest_match": true,
+    "id": "RC1-257"
+  },
+  "c64_play.png": {
+    "sha256": "0fd7d6fea0c404df5aecbbd0cc2946d9cf226ac1474498c68e81850aff01d204",
+    "manifest_match": true,
+    "id": "RC1-205"
+  },
+  "amiga_play.png": {
+    "sha256": "47d7deccbb97196a587f45b487cb0b5bb8492ff67756cb59315c9059d9bb87a5",
+    "manifest_match": true,
+    "id": "RC1-127"
+  },
+  "atari_play.png": {
+    "sha256": "a236d14b9e65a5911731c0385453886ed97f776ecc9b9596b94263b9574d4083",
+    "manifest_match": true,
+    "id": "RC1-161"
+  },
+  "keeper_ready.png": {
+    "sha256": "c6488bdd268f237f0adf869f03b67b97ab54983e80b5f33ba585a36fb65dc792",
+    "manifest_match": true,
+    "id": "RC1-231"
+  },
+  "blackjack_play.png": {
+    "sha256": "548221dc9c53151b42f5fe1c36ce12cfa4fc4227c43402ccbb3d234e04a5a1e8",
+    "manifest_match": true,
+    "id": "RC1-177"
+  },
+  "runner_run.png": {
+    "sha256": "d4f41976bd7d014a7c5a90add3ccfaf910a993a4d03c677493af74f1bfab338a",
+    "manifest_match": true,
+    "id": "RC1-261"
+  },
+  "settings_display_theme.png": {
+    "sha256": "4438e70c99fe6a8dfae41f565d46a057496e2b90150a37085b392ef77c2eb2f3",
+    "manifest_match": true,
+    "id": "RC1-049"
+  },
+  "settings_display_night_dim_scheduled.png": {
+    "sha256": "d79adc249b9e31c4eb04b30d7df2a7013b55c8d54f8cc358cb91308902a2101b",
+    "manifest_match": true,
+    "id": "RC1-360"
+  },
+  "settings_date_time_set_time_status.png": {
+    "sha256": "b7462c0f3b657a61658a9f1f936e38f3908a305b5a39c63f7b7f2c8513335626",
+    "manifest_match": true,
+    "id": "RC1-361"
+  },
+  "settings_region_city.png": {
+    "sha256": "36dc045c76ea32fdbba8435771a1ac379d8db1ea18793edf63761b40340a9148",
+    "manifest_match": true,
+    "id": "RC1-054"
+  },
+  "settings_pages_enabled.png": {
+    "sha256": "c085bf6493484b5c35efee720855a8138a314442ae87b449ad10fbc50bd651b1",
+    "manifest_match": true,
+    "id": "RC1-058"
+  },
+  "settings_network_wifi.png": {
+    "sha256": "594c3815cac371d77ed0684d7998e60bd059852c9dc2507e5ac086cc8be7257b",
+    "manifest_match": true,
+    "id": "RC1-070"
+  },
+  "wifi_saved.png": {
+    "sha256": "25c0ed8dd952930c64313b56b591481e42b8ad80ac0758101ef141797e5d83a0",
+    "manifest_match": true,
+    "id": "RC1-348"
+  },
+  "wifi_profile.png": {
+    "sha256": "c52baa9db1c401c32394f0bca1c6e702ce8f57626db2c0c363b5fe8fececf146",
+    "manifest_match": true,
+    "id": "RC1-347"
+  },
+  "settings_storage_sd_mounted.png": {
+    "sha256": "d26c7805cbd417cd03137f03c6a8845c4ae5325944ee94a1c4b46d21a374af41",
+    "manifest_match": true,
+    "id": "RC1-405"
+  },
+  "settings_personal_device_name.png": {
+    "sha256": "8e7f9d38d30fcbf0840ea5827601c3c1052c1d96edbde77cb03e85ca7500c08d",
+    "manifest_match": true,
+    "id": "RC1-078"
+  },
+  "settings_personal_startup_system.png": {
+    "sha256": "8827137eace4acc36d55d35ce281194b5f64c21dcbf50f35012feee72794177c",
+    "manifest_match": true,
+    "id": "RC1-076"
+  },
+  "settings_personal_lock_screen.png": {
+    "sha256": "1cbb7cd39b39e004a8645c9252d73ec735191625ff34b0a319a544aacc574709",
+    "manifest_match": true,
+    "id": "RC1-014"
+  },
+  "settings_personal_radio_dancers.png": {
+    "sha256": "735102d8b4181cbd0caadc2674602bca4b692813e70cd4e8397b0f572b2f4168",
+    "manifest_match": true,
+    "id": "RC1-015"
+  },
+  "settings_system_about.png": {
+    "sha256": "3683a4d1f248f5ab4c790a72302f409014d1c1da98b833e87b8ac7a0a849a767",
+    "manifest_match": true,
+    "id": "RC1-071"
+  },
+  "settings_system_diagnostics_cpu.png": {
+    "sha256": "4a64f38af7894f3f2693addae0070b0dfebbf0128031a95b1248fce57a922635",
+    "manifest_match": true,
+    "id": "RC1-016"
+  },
+  "settings_system_diagnostics_ram.png": {
+    "sha256": "87c122ee6c71e107445e59a86277184155eac4495676640d2cef371194872b88",
+    "manifest_match": true,
+    "id": "RC1-017"
+  },
+  "settings_system_diagnostics_psram.png": {
+    "sha256": "6ea1ab5987662fb09fd8fde312394e1fc5300497c8a4745cf6e98c31a209dbc5",
+    "manifest_match": true,
+    "id": "RC1-018"
+  },
+  "settings_system_diagnostics_storage.png": {
+    "sha256": "49b767eb708ea591533b146aa346dec039c00c756bddc727c1bcec69f86e9bca",
+    "manifest_match": true,
+    "id": "RC1-019"
+  },
+  "settings_system_diagnostics_system.png": {
+    "sha256": "3145155d8ef5effb514a936105d098190c47bddd4de66629afd9b5974876e64c",
+    "manifest_match": true,
+    "id": "RC1-079"
+  },
+  "clock_charge_indicator.png": {
+    "sha256": "5b70748eb0e84541b6856b8aac312d3445354b63b70bab9493fa9ea7f8e0e311",
+    "manifest_match": true,
+    "id": "RC1-413"
+  },
+  "settings_system_diagnostics_battery.png": {
+    "sha256": "f9ead3deee6f233e958b52524df71c3f0cc00b85d4158830f66decde6274eaef",
+    "manifest_match": true,
+    "id": "RC1-020"
+  },
+  "settings_system_diagnostics_power.png": {
+    "sha256": "50c1e9619478b5f58a750695cca6299946732a4062e28edafef4c39c87213ff2",
+    "manifest_match": true,
+    "id": "RC1-021"
+  }
+}

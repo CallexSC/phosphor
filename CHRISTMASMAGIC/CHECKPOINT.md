@@ -1,0 +1,7 @@
+# Christmas Magic checkpoint — 23 December 2026
+
+**Recoverable:** input ZIPs and guides remain untouched; Wavy/Firmware contains the 10 original package members. Six component sizes and hashes verified against manifest. Wavy/Update/FLASHING_GUIDE.md is canonical. Wavy/Manual/index.html, Wavy/Update/index.html and Wavy/START.html generated from work/build_manual.py, work/manual.md and the canonical guide. 109 authentic screenshot files copied and matched against source screenshot manifest; no missing references. No firmware, hardware, branch or source changes.
+
+**Final recoverable checkpoint:** Created both full and standalone distributions, canonical standalone Markdown, and verification report. All ZIP integrity checks, original release-byte comparisons, screenshot manifest checks, offline references, command equivalence, 20 PowerShell parser checks, and 9 compatibility cases passed. Edge local-file rendering and interaction checks passed as documented, with print PDF generated. No physical test or firmware change. See work/verification.json for exact final hashes and extraction location. User reported 30% five-hour allowance before packaging; automated checker unavailable.
+
+**Deliverables:** Phosphor_Christmas_Magic_2026.zip, Phosphor_Christmas_Magic_Manual.zip, FLASHING_GUIDE.md, Phosphor_Christmas_Magic_Verification.md. Preserve the staged Wavy directory and work files for corrections.
